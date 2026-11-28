@@ -128,6 +128,7 @@ function Gem({ track }: { track: Track }) {
       <div className="gem-inner">
         <div className="gem-cover">
           <img src={track.album.cover_xl ?? track.album.cover_big ?? track.album.cover_medium} alt="" width={500} height={500} />
+          <span className="badge">Emerging artist</span>
           <button className="gem-play" onClick={() => toggle(track)} aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}>
             <Icon name={playing ? 'pause' : 'play'} size={26} />
           </button>
@@ -138,7 +139,6 @@ function Gem({ track }: { track: Track }) {
           )}
         </div>
         <div className="gem-text">
-          <span className="badge">Emerging artist</span>
           <h2 className="gem-artist">{track.artist.name}</h2>
           <p className="gem-title">{track.title}</p>
           {typeof track.artist.nb_fan === 'number' && (

@@ -4,6 +4,16 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### La revue finale de la web app, et DESIGN.md (20 h 40 – 20 h 47)
+
+- **Pourquoi** : `impeccable` ne tient une surface pour finie qu'après la revue des captures, le verdict et `DESIGN.md`. Ses relectures passent par des sous-agents, que le `CLAUDE.md` d'Aurian interdit : faites ici, à part, d'après les captures et le contrat.
+- **Captures** (`impeccable first-viewport`, 1440 × 900 et 390 × 844) : les premières étaient invalides, prises pendant l'animation d'entrée ; elles montraient un vrai défaut : la phrase et le bouton de l'ouverture partaient invisibles et n'apparaissaient qu'après une seconde. Corrigé : le contenu est visible dès la première image, le mouvement ne fait que le poser. Recapturé : tout passe (le bouton principal est entièrement visible et répond au clic).
+- **Revue : fix**, deux corrections :
+  - l'oculaire de la longue-vue imitait le laiton avec un dégradé CSS : remplacé par un vrai rendu d'anneau de laiton (GPT Image 2.6), dont le verre est posé dans le trou mesuré ;
+  - l'étiquette « Emerging artist » était un surtitre au-dessus du nom : elle est passée sur la pochette.
+- **Contre-revue : ship** pour ces deux corrections. La Spyglass (oculaire, ta veine, le mix) a été vérifiée en simulant dans le navigateur la connexion et la progression de la fouille, avec le vrai mix du moteur : ce n'est pas un test de la connexion Deezer.
+- **DESIGN.md** et `.impeccable/design.json` écrits d'après le code : 18 couleurs toutes utilisées (deux jetons morts retirés), 5 rôles typographiques, les règles tirées de la revue.
+
 ### La web app de démo : Mo qui mine, la Treasure map et la Spyglass (20 h 05 – 20 h 39)
 
 - **Demande d'Aurian** : une web app « béton » et impeccable, qui s'ouvre sur la mascotte en train de miner ; deux parcours, l'exploration guidée (3 titres choisis, les critères) et l'exploration large (3 titres likés très proches entre eux) ; la taupe tient une carte pour l'une, une longue-vue pour l'autre. Ses réponses : une web app dédiée, la Spyglass sur son compte Deezer, Mo généré puis animé, les noms Treasure map et Spyglass.

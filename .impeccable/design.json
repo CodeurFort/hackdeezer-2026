@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T21:10:00+01:00",
+  "title": "Design System: Keymotion",
+  "extensions": {
+    "northStar": "Mo's underground",
+    "rules": [
+      "The One Light Rule: Headlamp Violet is the only strong light on a screen, the primary action and what the listener chose.",
+      "The Gem Rule: the crystal gradient belongs to emerging artists alone, as a cut edge and a tag.",
+      "The No-Eyebrow Rule: nothing sits above a heading; a label rides on its media.",
+      "The Real Material Rule: materials are rendered assets or drawn in their own technique, never imitated with CSS gradients."
+    ],
+    "colorMeta": {
+      "headlamp-violet": { "role": "primary", "displayName": "Headlamp Violet", "canonical": "#a238ff" },
+      "headlamp-deep": { "role": "primary", "displayName": "Headlamp Deep", "canonical": "#8c24e8" },
+      "lamp-glow": { "role": "primary", "displayName": "Lamp Glow", "canonical": "#c995ff" },
+      "gem-pink": { "role": "secondary", "displayName": "Gem Pink", "canonical": "#ff5c8a" },
+      "gem-blue": { "role": "secondary", "displayName": "Gem Blue", "canonical": "#3d5afe" },
+      "parchment": { "role": "tertiary", "displayName": "Parchment", "canonical": "#f2dcab" },
+      "parchment-deep": { "role": "tertiary", "displayName": "Parchment Deep", "canonical": "#dcbb7c" },
+      "map-ink": { "role": "tertiary", "displayName": "Map Ink", "canonical": "#5b3a1d" },
+      "map-red": { "role": "tertiary", "displayName": "Map Red", "canonical": "#cf3d27" },
+      "underground": { "role": "neutral", "displayName": "Underground", "canonical": "#0f0d13" },
+      "mine-dark": { "role": "neutral", "displayName": "Mine Dark", "canonical": "#0d0516" },
+      "raised-earth": { "role": "neutral", "displayName": "Raised Earth", "canonical": "#17131d" },
+      "sunk-tunnel": { "role": "neutral", "displayName": "Sunk Tunnel", "canonical": "#09070d" },
+      "stratum": { "role": "neutral", "displayName": "Stratum", "canonical": "#2a2234" },
+      "stratum-soft": { "role": "neutral", "displayName": "Stratum Soft", "canonical": "#1f1a27" },
+      "lamplit-white": { "role": "neutral", "displayName": "Lamplit White", "canonical": "#f5eff9" },
+      "dusk-lilac": { "role": "neutral", "displayName": "Dusk Lilac", "canonical": "#bdb1ca" },
+      "faint-lilac": { "role": "neutral", "displayName": "Faint Lilac", "canonical": "#958aa4" }
+    },
+    "gradients": [
+      { "name": "crystal", "value": "linear-gradient(135deg, #ff5c8a 0%, #a238ff 52%, #3d5afe 100%)", "purpose": "Emerging artists only: the gem card's edge and its tag." }
+    ],
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The Keymotion wordmark on the opening only." },
+      "headline": { "displayName": "Headline", "purpose": "The one question or statement of each screen." },
+      "title": { "displayName": "Title", "purpose": "Path names and an emerging artist's name." },
+      "body": { "displayName": "Body", "purpose": "Explanations, reasons, song rows." },
+      "label": { "displayName": "Label", "purpose": "The gem tag on a cover." }
+    },
+    "shadows": [
+      { "name": "lamp-glow", "value": "0 14px 34px -14px rgb(162 56 255 / 0.85)", "purpose": "The primary button." },
+      { "name": "lifted-control", "value": "0 12px 26px -8px rgb(0 0 0 / 0.7)", "purpose": "The play button on a gem cover." },
+      { "name": "object-on-field", "value": "drop-shadow(0 26px 40px rgb(0 0 0 / 0.55))", "purpose": "The parchment map (a filter, not a box-shadow)." },
+      { "name": "tunnel-depth", "value": "inset 0 0 0 1px #2a2234, inset 0 -50px 70px -30px rgb(0 0 0 / 0.7)", "purpose": "The inside of a tunnel mouth." }
+    ],
+    "motion": [
+      { "name": "ease-arrive", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Every arrival and state change." },
+      { "name": "lamp-swing", "value": "1400ms, 350ms delay, once", "purpose": "The focal moment: Mo's lamp glow swings onto the wordmark." },
+      { "name": "settle", "value": "translateY(10px) to none, 640ms", "purpose": "Text and actions settle into place; they are visible from the first frame." },
+      { "name": "unearth", "value": "opacity 0.45 and translateY(18px) to none, 700ms, second card +120ms", "purpose": "Gem cards arriving on the mix." },
+      { "name": "view-transition", "value": "380ms root, 560ms for Mo", "purpose": "Continuity between screens." },
+      { "name": "governed-loops", "value": "dust drift, lens strip 14s, mining video 5s", "purpose": "Paused in a hidden tab, off screen, after 30s idle (dust), and under reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "stack", "value": "860px" },
+      { "name": "narrow", "value": "520px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action of a screen: a violet pill lit by Mo's lamp.",
+      "html": "<button class=\"ds-btn\">Start digging</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border:0;border-radius:999px;background:#a238ff;color:#fff;font:650 1.02rem/1 'Onest Variable',system-ui,sans-serif;box-shadow:0 14px 34px -14px rgb(162 56 255 / .85)}.ds-btn:hover{background:#8c24e8}"
+    },
+    {
+      "name": "Gem Tag",
+      "kind": "chip",
+      "refersTo": "badge-gem",
+      "description": "Marks an emerging artist, on the cover, never above the name.",
+      "html": "<span class=\"ds-gem\">Emerging artist</span>",
+      "css": ".ds-gem{display:inline-block;padding:5px 11px;border-radius:999px;background:linear-gradient(135deg,#ff5c8a 0%,#a238ff 52%,#3d5afe 100%);color:#fff;font:750 .72rem/1 'Onest Variable',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}"
+    }
+  ]
+}

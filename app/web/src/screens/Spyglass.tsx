@@ -134,6 +134,7 @@ function Lens({ dig }: { dig: Dig | null }) {
             </div>
           )}
         </div>
+        <img className="lens-ring" src="/mo/oculaire.webp" alt="" width={720} height={720} />
       </div>
       <h1>Mo is looking through your favourites</h1>
       <p className="num" aria-live="polite">

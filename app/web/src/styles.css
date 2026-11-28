@@ -17,12 +17,10 @@
   --gem-pink: #ff5c8a;
   --gem-blue: #3d5afe;
   --gem: linear-gradient(135deg, var(--gem-pink) 0%, var(--lamp) 52%, var(--gem-blue) 100%);
-  --earth: #5c3a2e;
   --parchment: #f2dcab;
   --parchment-deep: #dcbb7c;
   --ink: #5b3a1d;
   --map-red: #cf3d27;
-  --brass: #d6a94f;
   --display: 'Bricolage Grotesque Variable', 'Avenir Next', system-ui, sans-serif;
   --face: 'Onest Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -277,7 +275,7 @@ a {
   view-transition-name: wordmark;
 }
 
-/* The focal moment: Mo's lamp swings onto the name, once. */
+/* The focal moment: Mo's lamp swings onto the name, once. The name itself is readable from the first frame. */
 .wordmark::before {
   content: '';
   position: absolute;
@@ -290,11 +288,6 @@ a {
 
 .wordmark-text {
   display: inline-block;
-  -webkit-mask-image: linear-gradient(90deg, #000 45%, rgb(0 0 0 / 0.18) 55%);
-  mask-image: linear-gradient(90deg, #000 45%, rgb(0 0 0 / 0.18) 55%);
-  -webkit-mask-size: 260% 100%;
-  mask-size: 260% 100%;
-  animation: lit 1300ms var(--ease) 420ms both;
 }
 
 @keyframes lamp-swing {
@@ -308,34 +301,23 @@ a {
   }
 }
 
-@keyframes lit {
-  from {
-    -webkit-mask-position: 100% 0;
-    mask-position: 100% 0;
-  }
-  to {
-    -webkit-mask-position: 0 0;
-    mask-position: 0 0;
-  }
-}
-
 .opening-line {
   max-width: 26rem;
   color: var(--text-soft);
   font-size: clamp(1.08rem, 1.5vw, 1.3rem);
   line-height: 1.5;
-  animation: rise 700ms var(--ease) 900ms both;
+  animation: settle 640ms var(--ease) both;
 }
 
 .opening-copy .btn {
   margin-top: 10px;
-  animation: rise 700ms var(--ease) 1050ms both;
+  animation: settle 640ms var(--ease) 80ms both;
 }
 
-@keyframes rise {
+/* Text and actions are visible from the first frame: they only settle into place, they never wait to appear. */
+@keyframes settle {
   from {
-    opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(10px);
   }
 }
 
@@ -961,20 +943,26 @@ html.is-hidden .dust span {
   text-align: center;
 }
 
-/* The eyepiece: favourite covers slide through it while Mo listens. A lens is round, so its mask is too. */
+/* The eyepiece: favourite covers slide through its glass while Mo listens. The brass rim is a rendered asset
+   (mo/oculaire.webp); the glass sits in its measured hole. A lens is round, so its mask is too. */
 .lens {
   position: relative;
-  width: min(72vw, 340px);
+  width: min(76vw, 380px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  padding: 12px;
-  background: conic-gradient(from 210deg, #8a6424, var(--brass), #f4dc9c, var(--brass), #7a561c, var(--brass), #8a6424);
-  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.7);
+  filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.6));
+}
+
+.lens-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .lens-glass {
-  position: relative;
-  height: 100%;
+  position: absolute;
+  inset: 15.4% 16.4% 15.0% 14.2%;
   border-radius: 50%;
   background: var(--sunk);
   overflow: hidden;
@@ -1178,8 +1166,8 @@ html.is-hidden .lens-strip {
 
 @keyframes unearth {
   from {
-    opacity: 0;
-    transform: translateY(22px);
+    opacity: 0.45;
+    transform: translateY(18px);
   }
 }
 
@@ -1255,8 +1243,12 @@ html.is-hidden .lens-strip {
   min-width: 0;
 }
 
+/* On the cover, never above the name: the found gem carries its tag like a label on a specimen. */
 .badge {
-  justify-self: start;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.8);
   padding: 5px 11px;
   border-radius: 999px;
   background: var(--gem);
@@ -1267,7 +1259,7 @@ html.is-hidden .lens-strip {
 }
 
 .gem-artist {
-  margin-top: 6px;
+  margin-top: 2px;
   font-size: clamp(1.7rem, 2.8vw, 2.4rem);
   overflow-wrap: anywhere;
 }
