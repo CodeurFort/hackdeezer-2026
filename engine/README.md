@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 53 tests, sans audio : la logique (46) et le jeu de données (7) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 54 tests, sans audio : la logique (47) et le jeu de données (7) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -124,7 +124,7 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | Route | Entrée | Sortie |
 | --- | --- | --- |
 | `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 50000}` |
-| `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…", "poids": {…}}` ou `"reglages": {…}` | `veine`, `profil`, `poids`, `reglages`, `tracks` (5 objets `Track` Deezer, avec `emerging`, `raisons`, `score` et `similarites`), `candidats_analyses`, `duree_s` |
+| `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…", "poids": {…}, "n_emergents": 2}` ou `"reglages": {…}`. `n_emergents` (de 1 à 10, 2 par défaut, idée de Maxence) demande plus d'émergents, classés du plus proche au moins proche, pour en tirer 2 au sort | `veine`, `profil`, `poids`, `reglages`, `tracks` (3 titres aimés puis `n_emergents` émergents, des objets `Track` Deezer, avec `emerging`, `raisons`, `score` et `similarites`), `candidats_analyses`, `duree_s` |
 | `POST /similarites` | `{"seeds": [ids], "ids": [ids], "poids": {…}}` | pour chaque titre de `ids` : `score` et `similarites`, couche par couche |
 | `POST /squelette` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
 | `POST /test-ecoute` | `{"seeds": [ids Deezer], "poids": {…}}` | une paire « squelette » et des paires « couche », voir le test d'écoute |
@@ -166,7 +166,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 53 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 54 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```
@@ -181,7 +181,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 
 ## Ce qui a été vérifié, le 28 novembre
 
-- **Les 53 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro. Pour la mémoire des réponses de Deezer : un même appel ne repart pas, une copie est rendue, on redemande après 10 minutes, et ce qui a expiré est oublié.
+- **Les 54 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro. Pour la mémoire des réponses de Deezer : un même appel ne repart pas, une copie est rendue, on redemande après 10 minutes, et ce qui a expiré est oublié.
 - **8 extraits de référence** :
   - Stand by Me sort la suite des années 50, en la majeur ;
   - Despacito et Let It Be sortent la boucle pop ;

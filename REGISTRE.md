@@ -4,6 +4,14 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Plus d'émergents à la demande, l'idée de Maxence (18 h 34 – 18 h 36)
+
+- **Demande d'Aurian** : appliquer le patch de Maxence (`n-emergents.patch`). `/playlist` accepte `n_emergents`, pour que l'appli en tire 2 au sort et varie la playlist sans sortir de la veine.
+- **Vérifié avant** : identique à ce que Maxence a envoyé ; il s'applique proprement sur notre `serveur.py` ; une valeur invalide répond 400.
+- **Retouché** : la valeur est vérifiée en tête de requête, avant les appels à Deezer, comme les poids ; un test (2 par défaut, bornes 1 et 10, refus avant Deezer).
+- **Vérifié** : 54 tests. Sur les 5 titres d'Aurian : sans le paramètre, rien ne change (« Balade », « GTB ») ; avec 5, cinq émergents classés du plus proche au moins proche (de 0,761 à 0,651) ; « abc » refusé en 0,0 s.
+- **Reste côté appli** : le tirage au sort de 2 émergents parmi ceux reçus (pas dans ce patch).
+
 ### La mémoire des réponses de Deezer, proposée par un coéquipier (18 h 00 – 18 h 05)
 
 - **Demande d'Aurian** : appliquer un patch d'un coéquipier « pour gagner en temps » (`memoire-deezer.patch`, 38 lignes, dans `engine/keymotion/deezer.py`).

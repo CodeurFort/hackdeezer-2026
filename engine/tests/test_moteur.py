@@ -338,6 +338,31 @@ class MemoireDeezer(unittest.TestCase):
         self.assertEqual(list(sv.deezer._memoire), [sv.deezer.BASE + "/track/nouveau"])
 
 
+
+class NombreDEmergents(unittest.TestCase):
+    """n_emergents (idée de Maxence) : 2 par défaut, borné de 1 à 10, et vérifié avant tout appel à Deezer."""
+
+    def test_borne_et_verifie_avant_deezer(self):
+        demandes = []
+
+        def playlist(seeds, cands, base, reglages, langue, poids, n_emergents):
+            demandes.append(n_emergents)
+            return {"veine": [], "profil": {}, "poids": {}, "reglages": [], "aimes": [], "emergents": []}
+
+        with mock.patch.object(sv, "_seeds", lambda ids: []), \
+                mock.patch.object(sv, "candidats_emergents", lambda titres: ([], {})), \
+                mock.patch.object(sv.cache, "squelettes", lambda titres: {}), \
+                mock.patch.object(sv, "base", lambda: []), \
+                mock.patch.object(sv.veine, "playlist", playlist):
+            for n in (None, 0, 5, 50):
+                sv.route_playlist({"seeds": [1]} if n is None else {"seeds": [1], "n_emergents": n})
+        self.assertEqual(demandes, [2, 1, 5, 10])
+        with mock.patch.object(sv, "_seeds", side_effect=AssertionError("Deezer appelé avant la vérification")):
+            for mauvais in ("beaucoup", None, [3]):
+                with self.assertRaises((ValueError, TypeError)):
+                    sv.route_playlist({"seeds": [1], "n_emergents": mauvais})
+
+
 class Candidats(unittest.TestCase):
     def test_chaque_trait_a_sa_phrase_anglaise(self):
         self.assertEqual(set(sq.TRAITS_EN), set(sq.TRAITS))

@@ -7,7 +7,8 @@ GET  /sante
 POST /squelette    {"ids": [3135556]}                       → le squelette de chaque titre
 POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent", "poids": {"rythme": 0.75, "basse": 0.25}}
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
-                   (poids : facultatif ; une couche absente vaut 0 ; sans poids, chaque couche compte autant)
+                   (poids : facultatif ; une couche absente vaut 0 ; sans poids, chaque couche compte autant ;
+                    n_emergents : 2 par défaut, de 1 à 10, classés du plus proche au moins proche)
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
 POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
 POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
@@ -150,6 +151,9 @@ def route_squelette(corps):
 def route_playlist(corps):
     debut = time.monotonic()
     veine.normaliser_poids(corps.get("poids"))  # vérifiés avant d'appeler Deezer : une erreur répond 400 tout de suite
+    # n_emergents (2 par défaut, 10 au plus) : un client peut demander plus d'émergents, classés du plus proche
+    # au moins proche, pour en tirer 2 au sort et varier la playlist sans sortir de la veine. Vérifié lui aussi avant Deezer.
+    n_emergents = max(1, min(int(corps.get("n_emergents", 2)), 10))
     langue = _langue(corps)
     titres = _seeds(corps.get("seeds"))
     candidats, _ = candidats_emergents(titres)
@@ -157,7 +161,7 @@ def route_playlist(corps):
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
     cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
-    res = veine.playlist(seeds, cands, base(), reglages, langue=langue, poids=corps.get("poids"))
+    res = veine.playlist(seeds, cands, base(), reglages, langue=langue, poids=corps.get("poids"), n_emergents=n_emergents)
     par_id = {t["id"]: t for t in titres + candidats}
     tracks = [{**par_id[a["id"]], "emerging": False, "raisons": [], "score": a["score"], "similarites": a["similarites"]}
               for a in res["aimes"]]
