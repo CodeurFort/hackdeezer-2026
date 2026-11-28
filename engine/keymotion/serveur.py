@@ -12,12 +12,15 @@ POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent", 
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
 POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
 POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
+POST /grappes      {"ids": [ids], "seuil": 0.9}               → les veines de ces titres : familles qui se ressemblent,
+                   avec leur trio, leurs traits communs et un nom (la Spyglass s'en sert sur les favoris)
 GET  /retours                                                → le bilan du test d'écoute
 GET  /voix?texte=…                                         → la phrase dite par Gradium (WAV), pour présenter un artiste
 GET  /artiste/<id>                                           → l'artiste (fans, photo) et ses 5 titres les plus écoutés, pour Verynext
 GET  /compte                                                 → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
 GET  /compte/connexion  puis  GET /callback                  → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
-POST /longue-vue   {"n_emergents": 5, "langue": "en"}        → lance la Spyglass sur les favoris ; GET /longue-vue/<id> la suit
+POST /longue-vue   {"n_emergents": 5, "langue": "en", "veine": 0} → lance la Spyglass sur les favoris ; GET /longue-vue/<id> la suit
+                   (veine : facultatif, le numéro de la veine à creuser ; sinon une veine tirée au sort, les grandes plus souvent)
 POST /compte/playlist {"titre": "…", "description": "…", "ids": [ids]} → écrit la playlist dans le compte Deezer connecté
                    (titres dans l'ordre donné ; chaque appel crée une nouvelle playlist) → {"id", "lien"}
 GET  /donnees                                                → le résumé du jeu de données
@@ -38,7 +41,7 @@ from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import cache, compte, deezer, donnees, veine, voix
+from . import cache, compte, deezer, donnees, grappes, veine, voix
 from .squelette import LANGUES
 
 # 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
@@ -217,6 +220,25 @@ def composer(titres, corps, n_emergents, langue, debut):
             "candidats_analyses": len(cands), "base": len(base()), "duree_s": round(time.monotonic() - debut, 1)}
 
 
+def route_grappes(corps):
+    """Les veines de n'importe quels titres Deezer, sans compte : pour régler le seuil et vérifier à l'oreille."""
+    langue = _langue(corps)
+    seuil = corps.get("seuil")  # facultatif : sans lui, le seuil est trouvé pour ces titres (grappes.seuil_auto)
+    if seuil is not None and (isinstance(seuil, bool) or not isinstance(seuil, (int, float)) or not 0 <= seuil <= 1):
+        raise ValueError("seuil : un nombre entre 0 et 1")
+    titres = [t for t in _seeds(corps.get("ids")) if t.get("preview")]
+    sq = cache.squelettes(titres)
+    mesures = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
+    r = grappes.grappes(mesures, base(), seuil, langue)
+    noms = {t["id"]: f"{t['title']} · {t['artist']['name']}" for t in titres}
+    for v in r["veines"]:
+        v["titres"] = [noms[i] for i in v["ids"]]
+        v["trio"]["titres"] = [noms[i] for i in v["trio"]["ids"]]
+    r["isoles_titres"] = [noms[i] for i in r["isoles"]]
+    r["analyses"] = len(mesures)
+    return r
+
+
 def route_test(corps):
     veine.normaliser_poids(corps.get("poids"))  # vérifiés avant d'appeler Deezer : une erreur répond 400 tout de suite
     langue = _langue(corps)
@@ -290,11 +312,23 @@ def _longue_vue(fouille, id_session, corps, n_emergents, langue):
         fouille.update(etape="veine", fait=len(mesures), total=len(titres))
         if len(mesures) < 3:
             raise ValueError("Mo could not listen to 3 of your favourite songs: Deezer has no preview for them")
-        t3 = veine.trio(mesures, base())
+        # Les veines de l'auditeur (grappes.py) : ses favoris regroupés par squelette. On en creuse une, tirée au sort
+        # (ou choisie par l'appli) ; sans famille d'au moins 3 titres, le trio le plus soudé de tous les favoris.
+        fam = grappes.grappes(mesures, base(), langue=langue)
+        choix = corps.get("veine")
+        if fam["veines"]:
+            v = (fam["veines"][choix] if isinstance(choix, int) and not isinstance(choix, bool) and 0 <= choix < len(fam["veines"])
+                 else grappes.tirer(fam["veines"]))
+            t3 = {**v["trio"], "veine": v["nom"], "numero": fam["veines"].index(v)}
+        else:
+            t3 = veine.trio(mesures, base())
+        fouille["veines"] = [{"nom": v["nom"], "taille": v["taille"], "cohesion": v["cohesion"], "ids": v["ids"]}
+                             for v in fam["veines"]]
         par_id = {t["id"]: t for t in titres}
         fouille.update(etape="exploration")
         mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut)
-        fouille.update(etape="fini", resultat={**mix, "trio": t3, "favoris": {"total": fav["total"], "ecoutes": len(mesures)}})
+        fouille.update(etape="fini", resultat={**mix, "trio": t3, "veines": fouille["veines"],
+                                                "favoris": {"total": fav["total"], "ecoutes": len(mesures)}})
     except compte.ErreurCompte as e:
         fouille.update(etape="erreur", erreur=str(e), reconnecter=True)
     except Exception as e:  # une fouille en arrière-plan dit toujours pourquoi elle s'arrête
@@ -336,7 +370,7 @@ ROUTES_COMPTE = {"/longue-vue": route_longue_vue, "/compte/deconnexion": route_d
                  "/compte/playlist": route_playlist_deezer}
 
 ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour,
-          "/similarites": route_similarites}
+          "/similarites": route_similarites, "/grappes": route_grappes}
 
 
 class Api(BaseHTTPRequestHandler):
