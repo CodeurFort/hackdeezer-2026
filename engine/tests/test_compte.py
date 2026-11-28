@@ -108,6 +108,34 @@ class Connexion(unittest.TestCase):
         id_ = self.connecter()
         self.assertEqual(compte.favoris(id_, n=2), {"ids": [30, 20], "total": 512})
 
+    def test_creer_la_playlist_dans_le_compte(self):
+        self.poster((200, {"access_token": "acces-1", "expires_in": 3600}),
+                    (200, {"data": {"createPlaylist": {"playlist": {"id": "16020380143"}}}}),
+                    (200, {"data": {"addTracksToPlaylist": {"__typename": "PlaylistAddTracksOutput"}}}))
+        id_ = self.connecter()
+        r = compte.creer_playlist(id_, "Keymotion", "Ta veine", [3099606, "137"])
+        self.assertEqual(r, {"id": "16020380143", "lien": "https://www.deezer.com/playlist/16020380143"})
+        creer, ajouter = self.envois[1][1], self.envois[2][1]
+        self.assertIn("createPlaylist", creer["query"])
+        self.assertEqual(creer["variables"]["input"]["title"], "Keymotion")
+        self.assertEqual(ajouter["variables"]["input"], {"playlistId": "16020380143", "trackIds": ["3099606", "137"]})
+        self.assertEqual(self.envois[2][2], "acces-1")  # avec le jeton de l'auditeur
+
+    def test_titres_refuses_on_le_dit(self):
+        self.poster((200, {"access_token": "acces-1", "expires_in": 3600}),
+                    (200, {"data": {"createPlaylist": {"playlist": {"id": "9"}}}}),
+                    (200, {"data": {"addTracksToPlaylist": {"__typename": "PlaylistAddTracksError"}}}))
+        id_ = self.connecter()
+        with self.assertRaisesRegex(compte.ErreurCompte, "9"):
+            compte.creer_playlist(id_, "Keymotion", "", [1])
+
+    def test_creer_sans_titre_refuse_sans_appeler_deezer(self):
+        self.poster((200, {"access_token": "acces-1", "expires_in": 3600}))
+        id_ = self.connecter()
+        with self.assertRaises(ValueError):
+            compte.creer_playlist(id_, "Keymotion", "", [])
+        self.assertEqual(len(self.envois), 1)  # seulement la connexion
+
 
 if __name__ == "__main__":
     unittest.main()

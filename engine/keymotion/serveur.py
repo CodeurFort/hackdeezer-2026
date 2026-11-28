@@ -18,6 +18,8 @@ GET  /artiste/<id>                                           → l'artiste (fans
 GET  /compte                                                 → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
 GET  /compte/connexion  puis  GET /callback                  → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
 POST /longue-vue   {"n_emergents": 5, "langue": "en"}        → lance la Spyglass sur les favoris ; GET /longue-vue/<id> la suit
+POST /compte/playlist {"titre": "…", "description": "…", "ids": [ids]} → écrit la playlist dans le compte Deezer connecté
+                   (titres dans l'ordre donné ; chaque appel crée une nouvelle playlist) → {"id", "lien"}
 GET  /donnees                                                → le résumé du jeu de données
 GET  /donnees/trait?nom=basse_descend&emergents=1            → les morceaux qui ont ce trait
 GET  /recherche?q=…                                          → la recherche Deezer (pour la page du test)
@@ -319,8 +321,19 @@ def route_deconnexion(corps, id_session):
     return {"connecte": False}
 
 
+def route_playlist_deezer(corps, id_session):
+    """Écrit la playlist dans le compte Deezer de l'auditeur : le titre, une description, les titres dans l'ordre."""
+    if not compte.connecte(id_session):
+        raise compte.ErreurCompte("pas connecté à Deezer")
+    ids = corps.get("ids")
+    if not isinstance(ids, list) or not ids or len(ids) > 100:
+        raise ValueError("ids : une liste de 1 à 100 titres Deezer")
+    return compte.creer_playlist(id_session, corps.get("titre") or "Keymotion", corps.get("description") or "", ids)
+
+
 # Les routes qui ont besoin de la session du navigateur (le cookie posé à la connexion Deezer).
-ROUTES_COMPTE = {"/longue-vue": route_longue_vue, "/compte/deconnexion": route_deconnexion}
+ROUTES_COMPTE = {"/longue-vue": route_longue_vue, "/compte/deconnexion": route_deconnexion,
+                 "/compte/playlist": route_playlist_deezer}
 
 ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour,
           "/similarites": route_similarites}

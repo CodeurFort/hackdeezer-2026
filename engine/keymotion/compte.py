@@ -25,6 +25,10 @@ COOKIE = "keymotion_session"
 DUREE_S = 12 * 3600  # une session vit une demi-journée : le temps d'une démo
 
 FAVORIS = "query MesFavoris { me { favorites { estimatedTracksCount rawTracks { id favoritedAt } } } }"
+# Écrire la playlist dans le compte (vérifié sur le compte de l'équipe le 28 novembre, par Maxence) :
+# createPlaylist crée la playlist vide, addTracksToPlaylist y met les titres dans l'ordre donné.
+CREER = "mutation Creer($input: PlaylistCreateMutationInput!) { createPlaylist(input: $input) { playlist { id } } }"
+AJOUTER = "mutation Ajouter($input: PlaylistAddTracksMutationInput!) { addTracksToPlaylist(input: $input) { __typename } }"
 
 _sessions = {}
 _verrou = threading.Lock()
@@ -167,6 +171,24 @@ def favoris(id_session, n=40):
         if len(ids) == n:
             break
     return {"ids": ids, "total": f.get("estimatedTracksCount") or len(bruts)}
+
+
+def creer_playlist(id_session, titre, description, ids):
+    """Crée la playlist dans le compte Deezer de l'auditeur, avec ces titres dans cet ordre.
+    Renvoie {"id", "lien"}. Chaque appel crée une nouvelle playlist : c'est à l'appli de ne pas l'appeler deux fois."""
+    ids = [str(int(i)) for i in ids]  # des identifiants de titres Deezer, en texte
+    if not ids:
+        raise ValueError("il faut au moins un titre dans ids")
+    cree = pipe(id_session, CREER, {"input": {"title": str(titre)[:100], "description": str(description or "")[:500],
+                                              "isPrivate": False, "isCollaborative": False}})
+    id_playlist = str(((cree.get("createPlaylist") or {}).get("playlist") or {}).get("id") or "")
+    if not id_playlist:
+        raise ErreurCompte("Deezer n'a pas créé la playlist")
+    ajout = pipe(id_session, AJOUTER, {"input": {"playlistId": id_playlist, "trackIds": ids}})
+    if "Error" in ((ajout.get("addTracksToPlaylist") or {}).get("__typename") or ""):
+        # La playlist existe mais reste vide : on le dit, avec son lien pour la supprimer à la main.
+        raise ErreurCompte(f"Deezer a créé la playlist {id_playlist} mais refusé ses titres")
+    return {"id": id_playlist, "lien": f"https://www.deezer.com/playlist/{id_playlist}"}
 
 
 def deconnecter(id_session):
