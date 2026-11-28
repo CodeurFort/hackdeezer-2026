@@ -7,12 +7,12 @@ import { MiniPlayer } from './mini-player';
 
 export default function AppTabs() {
   const theme = useTheme();
-  const { current } = useStore();
+  const { current, promo } = useStore();
 
   return (
     <NativeTabs tintColor={theme.accent} minimizeBehavior="onScrollDown">
       {/* iOS 26+ only; older systems show the floating player on the playlist and artist screens. */}
-      {current && (
+      {(current || promo) && (
         <NativeTabs.BottomAccessory>
           <MiniPlayer />
         </NativeTabs.BottomAccessory>

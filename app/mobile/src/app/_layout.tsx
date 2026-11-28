@@ -19,6 +19,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="playlist" options={{ title: 'Your mix' }} />
           <Stack.Screen name="artist/[id]" options={{ title: '', headerTransparent: true }} />
+          <Stack.Screen name="player" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen
             name="support"
             options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, headerShown: false }}

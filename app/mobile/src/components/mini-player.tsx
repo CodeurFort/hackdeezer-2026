@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,30 +14,25 @@ import { T } from './ui';
 export function MiniPlayer({ floating }: { floating?: boolean }) {
   const theme = useTheme();
   const { bottom } = useSafeAreaInsets();
-  const { current, playing, togglePlay } = useStore();
+  const { playing, togglePlay, promo } = useStore();
+  const current = useStore().current ?? promo?.track;
   if (!current) return null;
 
   return (
-    <View
-      style={[
-        styles.bar,
-        floating && [styles.floating, { bottom: bottom + Spacing.two, backgroundColor: theme.backgroundSelected }],
-      ]}>
-      <Image source={current.album.cover_medium} style={styles.cover} />
-      <View style={{ flex: 1 }}>
-        <T type="small" numberOfLines={1} style={{ fontWeight: '700' }}>
-          {current.title}
-        </T>
-        <T type="small" color="textSecondary" numberOfLines={1}>
-          {current.artist.name}
-        </T>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={playing ? 'Pause' : 'Play'}
-        hitSlop={12}
-        onPress={togglePlay}>
-        <Icon name={playing ? 'pause' : 'play'} size={24} />
+    <View style={[styles.bar, floating && [styles.floating, { bottom: bottom + Spacing.two, backgroundColor: theme.backgroundSelected }]]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open player" onPress={() => router.push('/player')} style={styles.info}>
+        <Image source={current.album.cover_medium} style={styles.cover} />
+        <View style={{ flex: 1 }}>
+          <T type="small" numberOfLines={1} style={{ fontWeight: '700' }}>
+            {current.title}
+          </T>
+          <T type="small" color="textSecondary" numberOfLines={1}>
+            {promo ? `About ${current.artist.name}` : current.artist.name}
+          </T>
+        </View>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={promo ? 'Skip' : playing ? 'Pause' : 'Play'} hitSlop={12} onPress={togglePlay}>
+        <Icon name={promo ? 'next' : playing ? 'pause' : 'play'} size={24} />
       </Pressable>
     </View>
   );
@@ -50,6 +46,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingHorizontal: Spacing.three,
   },
+  info: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   floating: {
     flex: 0,
     position: 'absolute',

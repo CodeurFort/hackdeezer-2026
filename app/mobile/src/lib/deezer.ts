@@ -21,6 +21,8 @@ export type Track = {
   album: { title: string; cover_medium: string; cover_xl: string };
   /** Set by the recommendation engine: true for the emerging-artist part of a mix. */
   emerging?: boolean;
+  /** Set by the recommendation engine: why this track is in the mix, one sentence each. */
+  raisons?: string[];
 };
 
 async function dz<T>(path: string): Promise<T> {
@@ -36,6 +38,7 @@ const list = <T>(path: string) => dz<{ data: T[] }>(path).then((r) => r.data);
 export const searchTracks = (q: string) => list<Track>(`/search?q=${encodeURIComponent(q)}&limit=25`);
 export const chartTracks = () => list<Track>('/chart/0/tracks?limit=20');
 export const chartArtists = () => list<Artist>('/chart/0/artists?limit=5');
+export const getTrack = (id: number) => dz<Track>(`/track/${id}`);
 export const getArtist = (id: number) => dz<Artist>(`/artist/${id}`);
 export const artistTop = (id: number, limit = 5) => list<Track>(`/artist/${id}/top?limit=${limit}`);
 export const relatedArtists = (id: number) => list<Required<Artist>>(`/artist/${id}/related?limit=20`);

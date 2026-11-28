@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { MiniPlayer } from '@/components/mini-player';
 import { Status } from '@/components/status';
+import { GoalBar } from '@/components/support-block';
 import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -12,13 +13,13 @@ import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { artistTop, formatFans, getArtist } from '@/lib/deezer';
 import { useStore } from '@/lib/store';
-import { verynextProfile } from '@/lib/verynext';
+import { DOUBLE_AT, rankOf, tierFor, TIERS, verynextProfile } from '@/lib/verynext';
 
-/** The Verynext artist page: who they are, what they are raising money for, and how to back them. */
+/** The Verynext artist page: who they are, what your listening and your money do for them, and their journey so far. */
 export default function ArtistPage() {
   const theme = useTheme();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
-  const { supports } = useStore();
+  const { supports, plays, playlist } = useStore();
   const { data, loading, error } = useAsync(`artist:${id}`, async () => {
     const [artist, top] = await Promise.all([getArtist(id), artistTop(id)]);
     return { artist, top };
@@ -27,10 +28,11 @@ export default function ArtistPage() {
   if (!data) return <View style={styles.pending}><Status loading={loading} error={error} /></View>;
 
   const { artist, top } = data;
-  const profile = verynextProfile(artist.id, artist.name);
+  const profile = verynextProfile(artist.id);
   const mine = supports[artist.id];
-  // A one-off gift counts toward the goal; a monthly pledge does not.
-  const raised = profile.goal.raised + (mine && !mine.monthly ? mine.amount : 0);
+  const heard = [...top, ...(playlist?.tracks ?? [])].some((t) => t.artist.id === artist.id && plays[t.id]);
+  const listeners = profile.listeners + (heard ? 1 : 0);
+  const card = { backgroundColor: theme.backgroundElement };
   const openSupport = () => router.push({ pathname: '/support', params: { id: artist.id, name: artist.name } });
 
   return (
@@ -51,35 +53,59 @@ export default function ArtistPage() {
         </View>
 
         <View style={styles.body}>
-          <T color="textSecondary">{profile.bio}</T>
+          <T type="small" color="textSecondary">
+            Demo: the goal, the numbers and the journey on this page are made up. The artist and the music are real.
+          </T>
 
-          <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+          <View style={[styles.card, card]}>
+            <T type="small" color="textSecondary">
+              YOUR LISTENING COUNTS
+            </T>
+            <T type="heading">
+              {heard ? `You are listener n° ${listeners} of ${DOUBLE_AT}` : `${listeners} of ${DOUBLE_AT} listeners this month`}
+            </T>
+            <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
+              <View style={[styles.fill, { backgroundColor: theme.text, width: `${(listeners / DOUBLE_AT) * 100}%` }]} />
+            </View>
+            <T type="small" color="textSecondary">
+              At {DOUBLE_AT} different listeners in a month, Deezer pays {artist.name} double for every stream.
+              {heard ? '' : ' Play a track to be one of them.'}
+            </T>
+          </View>
+
+          <View style={[styles.card, card]}>
             <T type="small" color="textSecondary">
               CURRENT GOAL
             </T>
             <T type="heading">{profile.goal.title}</T>
-            <View
-              accessibilityRole="progressbar"
-              accessibilityValue={{ min: 0, max: profile.goal.target, now: raised }}
-              style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
-              <View
-                style={[
-                  styles.fill,
-                  { backgroundColor: theme.accent, width: `${Math.min(100, (raised / profile.goal.target) * 100)}%` },
-                ]}
-              />
-            </View>
-            <T type="small" color="textSecondary">
-              {raised} € of {profile.goal.target} €
-            </T>
+            <GoalBar artistId={artist.id} />
           </View>
 
           {mine ? (
-            <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-              <T type="heading">Thank you for backing {artist.name}</T>
+            <View style={[styles.card, card]}>
               <T type="small" color="textSecondary">
-                {mine.monthly ? `${mine.amount} € every month` : `${mine.amount} € toward the goal`}
+                YOUR SUPPORT
               </T>
+              <T type="heading">
+                {mine.amount} € {mine.monthly ? 'every month' : 'toward the goal'}
+              </T>
+              <T>
+                You are n° {rankOf(artist.id, mine).rank} of {rankOf(artist.id, mine).of} supporters.
+              </T>
+              {mine.monthly &&
+                TIERS.map((t) => {
+                  const unlocked = mine.amount >= t.amount;
+                  return (
+                    <T key={t.name} type="small" color={unlocked ? 'text' : 'textSecondary'}>
+                      {unlocked ? '✓' : `${t.amount} €`} {t.perk}
+                    </T>
+                  );
+                })}
+              {mine.monthly && !tierFor(mine) && (
+                <T type="small" color="textSecondary">
+                  {TIERS[0].amount - mine.amount} € more unlocks the first one.
+                </T>
+              )}
               <Button secondary label="Change my support" onPress={openSupport} />
             </View>
           ) : (
@@ -95,16 +121,24 @@ export default function ArtistPage() {
         ))}
 
         <T type="heading" style={styles.section}>
-          Latest posts
+          The journey so far
         </T>
-        {profile.posts.map((p) => (
-          <View key={p.id} style={[styles.card, styles.post, { backgroundColor: theme.backgroundElement }]}>
-            <T type="small" color="textSecondary">
-              {p.when}
-            </T>
-            <T>{p.text}</T>
-          </View>
-        ))}
+        <View style={styles.timeline}>
+          {[
+            { title: profile.goal.title, when: 'In progress', done: false },
+            ...profile.history.map((h) => ({ ...h, done: true })),
+          ].map((step) => (
+            <View key={step.title} style={styles.step}>
+              <View style={[styles.dot, { backgroundColor: step.done ? theme.accent : theme.backgroundSelected }]} />
+              <View style={{ flex: 1 }}>
+                <T>{step.title}</T>
+                <T type="small" color="textSecondary">
+                  {step.done ? `Funded by supporters · ${step.when}` : step.when}
+                </T>
+              </View>
+            </View>
+          ))}
+        </View>
       </ScrollView>
       <MiniPlayer floating />
     </View>
@@ -122,5 +156,7 @@ const styles = StyleSheet.create({
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
   section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },
-  post: { marginHorizontal: Spacing.three, marginBottom: Spacing.two },
+  timeline: { paddingHorizontal: Spacing.three, gap: Spacing.three },
+  step: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
+  dot: { width: 12, height: 12, borderRadius: 6 },
 });

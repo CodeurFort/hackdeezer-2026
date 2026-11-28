@@ -1,29 +1,46 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import type { Track } from './deezer';
+import { getTrack, type Track } from './deezer';
+import { promoText } from './promo';
+import { promoKind, type Play } from './signals';
+import type { Support } from './verynext';
+import { prepare, say, stopSpeaking } from './voice';
 
 export const MIN_PICKS = 3;
 
-export type Support = { amount: number; monthly: boolean };
-/** A generated mix and the picks it was generated from. */
-type Playlist = { seeds: Track[]; tracks: Track[] };
-
-type Store = {
+/** What survives a restart of the app. */
+type Saved = {
   picks: Track[];
-  togglePick: (t: Track) => void;
-  playlist: Playlist | null;
-  setPlaylist: (p: Playlist) => void;
+  /** A generated mix and the picks it was generated from. */
+  playlist: { seeds: Track[]; tracks: Track[] } | null;
   liked: Record<number, true>;
-  toggleLike: (t: Track) => void;
+  plays: Record<number, Play>;
   supports: Record<number, Support & { name: string }>;
+  promosHeard: number;
+};
+const EMPTY: Saved = { picks: [], playlist: null, liked: {}, plays: {}, supports: {}, promosHeard: 0 };
+const STORAGE_KEY = 'store-v1';
+
+type Store = Saved & {
+  togglePick: (t: Track) => void;
+  setPlaylist: (p: NonNullable<Saved['playlist']>) => void;
+  toggleLike: (t: Track) => void;
   support: (artistId: number, name: string, s: Support) => void;
   current: Track | null;
   playing: boolean;
+  /** The spoken promo playing right now, between two tracks. */
+  promo: { track: Track; text: string } | null;
   play: (t: Track, queue?: Track[]) => void;
   togglePlay: () => void;
+  /** Moves to the next (1) or previous (-1) track of the queue. */
+  skip: (by: 1 | -1) => void;
+  /** Seconds played and total seconds of the current track. */
+  progress: () => { time: number; duration: number };
+  seek: (fraction: number) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -40,71 +57,135 @@ export const haptic = (kind: 'tap' | 'success' = 'tap') => {
   else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 };
 
-// shortcut: state lives in memory only, add persistence when the demo needs to survive a reload.
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [picks, setPicks] = useState<Track[]>([]);
-  const [playlist, setPlaylist] = useState<Playlist | null>(null);
-  const [liked, setLiked] = useState<Store['liked']>({});
-  const [supports, setSupports] = useState<Store['supports']>({});
+  const [saved, setSaved] = useState(EMPTY);
+  const [loaded, setLoaded] = useState(false);
   const [current, setCurrent] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [promo, setPromo] = useState<Store['promo']>(null);
   const player = useRef<AudioPlayer | null>(null);
   const queue = useRef<Track[]>([]);
-  const currentId = useRef<number | null>(null);
+  // What the audio callbacks need to read. `turn` grows each time something new starts, so a slow step can tell it was overtaken.
+  const live = useRef({ saved, current: null as Track | null, turn: 0, finished: 0 });
 
-  // Touches only refs and setters, so the listener below can safely keep the first render's copy.
-  const start = (t: Track) => {
-    if (!player.current || !t.preview) return;
-    player.current.replace(t.preview);
-    player.current.play();
-    currentId.current = t.id;
+  useEffect(() => {
+    live.current.saved = saved;
+    if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved)).catch(() => {});
+  }, [saved, loaded]);
+
+  // Returns the changed fields, or nothing to leave the state (and the screen) untouched.
+  const patch = (change: (s: Saved) => Partial<Saved> | undefined) =>
+    setSaved((s) => {
+      const delta = change(s);
+      return delta ? { ...s, ...delta } : s;
+    });
+
+  // start, afterTrack and neighbour touch only refs and setters, so the audio listener can keep the first render's copies.
+  const start = async (t: Track) => {
+    const turn = ++live.current.turn;
+    stopSpeaking();
+    setPromo(null);
+    live.current.current = t;
     setCurrent(t);
+    // Deezer preview links expire after about 15 minutes, so a fresh one is fetched at play time.
+    const preview = await getTrack(t.id).then(
+      (fresh) => fresh.preview,
+      () => t.preview,
+    );
+    if (turn !== live.current.turn || !player.current || !preview) return;
+    player.current.replace(preview);
+    player.current.play();
+  };
+
+  const neighbour = (t: Track, by: number) => queue.current[queue.current.findIndex((x) => x.id === t.id) + by];
+
+  const afterTrack = async (t: Track) => {
+    const s = live.current.saved;
+    const kind = promoKind({ emerging: !!t.emerging, liked: !!s.liked[t.id], supported: !!s.supports[t.artist.id] }, s.promosHeard);
+    if (kind) {
+      const turn = ++live.current.turn;
+      const text = promoText(kind, t, s.promosHeard);
+      setPromo({ track: t, text });
+      patch((p) => ({ promosHeard: p.promosHeard + 1 }));
+      await say(text);
+      if (turn !== live.current.turn) return; // the listener moved on meanwhile
+      setPromo(null);
+    }
+    const next = neighbour(t, 1);
+    if (next) start(next);
   };
 
   useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => raw && setSaved({ ...EMPTY, ...JSON.parse(raw) }))
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+
     // Created here, not at module load: the web build renders on the server first.
     const p = createAudioPlayer();
     player.current = p;
     setAudioModeAsync({ playsInSilentMode: true });
     const sub = p.addListener('playbackStatusUpdate', (s) => {
       setPlaying(s.playing);
-      if (!s.didJustFinish) return;
-      const q = queue.current;
-      const next = q[q.findIndex((t) => t.id === currentId.current) + 1];
-      if (next) start(next);
+      const t = live.current.current;
+      if (!t) return;
+      if (s.didJustFinish) {
+        if (live.current.finished === live.current.turn) return; // the end is reported more than once
+        live.current.finished = live.current.turn;
+        patch((p) => ({ plays: { ...p.plays, [t.id]: 'finished' } }));
+        afterTrack(t);
+      } else if (s.currentTime >= 10) {
+        patch((p) => (p.plays[t.id] ? undefined : { plays: { ...p.plays, [t.id]: 'started' } }));
+      }
     });
     return () => {
       sub.remove();
       p.remove();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the note above start
   }, []);
 
+  const skip: Store['skip'] = (by) => {
+    const from = promo?.track ?? current;
+    const to = from && neighbour(from, by);
+    if (to) start(to);
+  };
+
   const store: Store = {
-    picks,
+    ...saved,
     togglePick: (t) => {
       haptic();
-      setPicks((p) => (p.some((x) => x.id === t.id) ? p.filter((x) => x.id !== t.id) : [...p, t]));
+      patch((s) => ({ picks: s.picks.some((x) => x.id === t.id) ? s.picks.filter((x) => x.id !== t.id) : [...s.picks, t] }));
     },
-    playlist,
-    setPlaylist,
-    liked,
+    setPlaylist: (playlist) => patch(() => ({ playlist })),
     toggleLike: (t) => {
       haptic();
-      setLiked(({ [t.id]: was, ...rest }) => (was ? rest : { ...rest, [t.id]: true }));
+      const { [t.id]: was, ...rest } = saved.liked;
+      patch(() => ({ liked: was ? rest : { ...rest, [t.id]: true } }));
+      // The promo for this track is synthesized now, so it starts the moment the track ends.
+      const kind = promoKind({ emerging: !!t.emerging, liked: !was, supported: !!saved.supports[t.artist.id] }, saved.promosHeard);
+      if (kind) prepare(promoText(kind, t, saved.promosHeard));
     },
-    supports,
     support: (artistId, name, s) => {
       haptic('success');
-      setSupports((prev) => ({ ...prev, [artistId]: { ...s, name } }));
+      patch((p) => ({ supports: { ...p.supports, [artistId]: { ...s, name } } }));
     },
     current,
     playing,
+    promo,
     play: (t, q) => {
       haptic();
       if (q) queue.current = q;
       start(t);
     },
-    togglePlay: () => (playing ? player.current?.pause() : player.current?.play()),
+    togglePlay: () => {
+      if (promo) skip(1);
+      else if (playing) player.current?.pause();
+      else player.current?.play();
+    },
+    skip,
+    progress: () => ({ time: player.current?.currentTime ?? 0, duration: player.current?.duration ?? 0 }),
+    seek: (fraction) => void player.current?.seekTo(fraction * (player.current.duration || 0)),
   };
 
   return <Ctx value={store}>{children}</Ctx>;

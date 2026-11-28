@@ -13,6 +13,9 @@ const ICONS = {
   close: { ios: 'xmark', android: 'close' },
   sparkles: { ios: 'sparkles', android: 'auto_awesome' },
   chevron: { ios: 'chevron.right', android: 'chevron_right' },
+  next: { ios: 'forward.end.fill', android: 'skip_next' },
+  previous: { ios: 'backward.end.fill', android: 'skip_previous' },
+  down: { ios: 'chevron.down', android: 'keyboard_arrow_down' },
 } as const satisfies Record<string, { ios: string; android: string }>;
 
 export type IconName = keyof typeof ICONS;

@@ -83,6 +83,21 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Le nom existe ailleurs**, hors du streaming musical : une appli Windows de clavier, un événement au Sénégal, un artiste et un album sur Apple Music. Les liens sont dans `docs/marque.md`.
 - **À faire** : l'adresse du déploiement ; le nom affiché par l'appli ; la règle 3 + 2 ; la connexion Deezer ; le crédit Gradium ; l'accès au jeu de données.
 
+### L'appli : lecteur complet, promo parlée, soutien libre (15 h – 15 h 40)
+
+- **Demande d'Eugene** : audio en anglais ; une promo après le morceau, pas avant, longue les premières fois puis courte ; un montant de soutien libre et sa place parmi les soutiens ; la page de soutien accessible depuis le morceau ; une playlist qui survit au redémarrage ; un récap qui dépend de ce qui a vraiment été écouté.
+- **Fait** :
+  - le lecteur complet (pochette, barre de lecture, précédent / suivant, favori, la raison du morceau, et le bloc de soutien pour un artiste émergent) ;
+  - la promo parlée par Gradium (voix « Garrett »), après un morceau émergent aimé et écouté jusqu'au bout : 3 fois en version longue, puis en une phrase ;
+  - la clé Gradium reste côté serveur (route `/voice`), dans `app/mobile/.env.local`, ignoré par Git ;
+  - le soutien à montant libre, mensuel ou en une fois, avec le palier débloqué et le rang parmi les soutiens ;
+  - la page d'artiste : le compteur « auditeur n° x sur 500 » (le seuil où Deezer double la rémunération), l'objectif, le parcours des objectifs passés ;
+  - le récap ne cite plus que les morceaux écoutés ou aimés ;
+  - tout est gardé sur le téléphone ; les liens d'extraits, qui expirent en 15 minutes, sont redemandés à chaque lecture ;
+  - `recommend.ts` appelle le moteur si `EXPO_PUBLIC_ENGINE_URL` est renseignée.
+- **Vérifié** : le parcours complet dans un navigateur, promo comprise à l'écran ; la route `/voice` rend bien un fichier audio de Gradium en 1,3 seconde ; 8 tests. **Pas vérifié** : que la voix s'entend sur le téléphone, et l'appel au moteur réel.
+- **Données fictives** : objectifs, parcours, nombre d'auditeurs et autres soutiens sont inventés à partir de l'identifiant de l'artiste, et la page le dit.
+
 ### L'application de démo, première version
 
 - **Demande d'Eugene** : une application Expo qui ressemble à Deezer et qui porte tout le parcours de la démo, en commençant par Verynext, la plateforme de soutien aux artistes émergents.

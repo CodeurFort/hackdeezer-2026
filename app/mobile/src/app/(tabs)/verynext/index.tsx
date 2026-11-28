@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { chartArtists, formatFans, type Artist } from '@/lib/deezer';
 import { emergingArtists } from '@/lib/recommend';
 import { useStore } from '@/lib/store';
+import { rankOf } from '@/lib/verynext';
 
 export default function Verynext() {
   const theme = useTheme();
@@ -20,7 +21,7 @@ export default function Verynext() {
   // After a mix exists, show the emerging artists the listener just heard; before that, ones near the charts.
   const fromMix = playlist?.tracks.filter((t) => t.emerging).map((t) => t.artist);
   const discover = useAsync(fromMix?.length ? null : 'discover', async () =>
-    emergingArtists((await chartArtists()).map((a) => a.id)),
+    emergingArtists(await chartArtists()),
   );
   const artists: Artist[] | undefined = fromMix?.length ? fromMix : discover.data;
   const supported = Object.entries(supports);
@@ -49,7 +50,8 @@ export default function Verynext() {
               <View style={{ flex: 1 }}>
                 <T numberOfLines={1}>{s.name}</T>
                 <T type="small" color="textSecondary">
-                  {s.monthly ? `${s.amount} € every month` : `${s.amount} € gift`}
+                  {s.monthly ? `${s.amount} € every month` : `${s.amount} € gift`} · n° {rankOf(Number(id), s).rank} of{' '}
+                  {rankOf(Number(id), s).of} supporters
                 </T>
               </View>
               <Icon name="chevron" size={14} color={theme.textSecondary} />

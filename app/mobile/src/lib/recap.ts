@@ -1,4 +1,6 @@
 import { formatFans, type Artist, type Track } from './deezer';
+import { recapPicks, type RecapKind, type Signals } from './signals';
+import { verynextProfile } from './verynext';
 
 export type Slide = {
   title: string;
@@ -6,37 +8,58 @@ export type Slide = {
   image?: string;
   /** When set, the slide offers a button to this artist's Verynext page. */
   artist?: Artist;
-  /** Narration for the slide (Gradium TTS), once the recap agent provides it. */
-  audioUrl?: string;
+};
+
+const LINE: Record<RecapKind, (t: Track) => string> = {
+  likedPlayed: (t) => `You played "${t.title}" and liked it. ${formatFans(t.artist.nb_fan)} fans on Deezer so far. You are early.`,
+  finished: (t) => `You played "${t.title}" to the end. ${formatFans(t.artist.nb_fan)} fans on Deezer so far.`,
+  liked: (t) => `You liked "${t.title}". Give it a full listen: every different listener counts for them.`,
+  started: (t) => `You discovered "${t.title}". Worth another listen?`,
+  backed: (t) => `You back ${t.artist.name}. Their goal, ${verynextProfile(t.artist.id).goal.title.toLowerCase()}, is closer because of you.`,
 };
 
 /**
- * Seam for the recap agent (task 3): playlist and likes in, slides out.
- * shortcut: slides are templated on the device; replace the body with a call to the agent service when it exists.
+ * Slides about what the listener actually did with the mix. Which slides exist and every fact come from here.
+ * shortcut: fixed sentences; the recap agent can rewrite `text` and add a generated `image`, and these stay as the fallback.
  */
-export function buildRecap(tracks: Track[], liked: Record<number, true>): Slide[] {
+export function buildRecap(tracks: Track[], signals: Signals): Slide[] {
   const emerging = tracks.filter((t) => t.emerging);
   if (emerging.length === 0) return [];
-  // Liked artists come first: those are the ones the listener is most likely to back.
-  const featured = [...emerging.filter((t) => liked[t.id]), ...emerging.filter((t) => !liked[t.id])].slice(0, 3);
-
+  const picks = recapPicks(emerging, signals);
+  const played = tracks.filter((t) => signals.plays[t.id]).length;
+  const intro: Slide = {
+    title: 'Your mix, in short',
+    text: `${tracks.length} tracks, ${played} played. ${emerging.length} are by artists most people have not found yet.`,
+    image: tracks[0].album.cover_xl,
+  };
+  if (picks.length === 0) {
+    const first = emerging[0];
+    return [
+      intro,
+      {
+        title: `Start with ${first.artist.name}`,
+        text: `You have not played the emerging artists yet. "${first.title}" is a good first one.`,
+        image: first.artist.picture_xl ?? first.album.cover_xl,
+        artist: first.artist,
+      },
+    ];
+  }
+  const ask = picks.find((p) => p.kind !== 'backed');
   return [
-    {
-      title: 'Your mix, in short',
-      text: `${tracks.length} tracks. ${emerging.length} of them by artists most people have not found yet.`,
-      image: tracks[0].album.cover_xl,
-    },
-    ...featured.map((t) => ({
+    intro,
+    ...picks.map(({ track: t, kind }) => ({
       title: t.artist.name,
-      text: `${liked[t.id] ? 'You liked' : 'You heard'} "${t.title}". ${formatFans(t.artist.nb_fan)} fans on Deezer so far. You are early.`,
+      text: LINE[kind](t),
       image: t.artist.picture_xl ?? t.album.cover_xl,
       artist: t.artist,
     })),
-    {
-      title: 'Streams pay cents',
-      text: `A few euros a month from you does more for ${featured[0].artist.name} than thousands of plays.`,
-      image: featured[0].artist.picture_xl ?? featured[0].album.cover_xl,
-      artist: featured[0].artist,
-    },
+    ask
+      ? {
+          title: 'Streams pay cents',
+          text: `A few euros a month from you does more for ${ask.track.artist.name} than thousands of plays.`,
+          image: ask.track.artist.picture_xl ?? ask.track.album.cover_xl,
+          artist: ask.track.artist,
+        }
+      : { title: 'Thank you', text: 'You already back every artist you played here.', image: tracks[0].album.cover_xl },
   ];
 }

@@ -16,8 +16,8 @@ const SLIDE_MS = 6000;
 /** Story-style recap of the mix: tap right or wait to advance, tap left to go back. */
 export default function Recap() {
   const insets = useSafeAreaInsets();
-  const { playlist, liked } = useStore();
-  const [slides] = useState(() => buildRecap(playlist?.tracks ?? [], liked));
+  const { playlist, liked, plays, supports } = useStore();
+  const [slides] = useState(() => buildRecap(playlist?.tracks ?? [], { liked, plays, supports }));
   const [index, setIndex] = useState(0);
   const [progress] = useState(() => new Animated.Value(0));
   const last = slides.length - 1;

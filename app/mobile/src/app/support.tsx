@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { haptic, useStore, type Support } from '@/lib/store';
-import { ONE_OFF, TIERS, verynextProfile } from '@/lib/verynext';
+import { haptic, useStore } from '@/lib/store';
+import { MAX_AMOUNT, ONE_OFF, rankOf, tierFor, TIERS, verynextProfile, type Support } from '@/lib/verynext';
 
-/** Support sheet: a monthly tier or a one-off gift toward the artist's goal. Demo only, no payment is taken. */
+/** Support sheet: any amount, monthly or once. Shows what it unlocks and where it puts you among supporters. Demo only, no payment. */
 export default function SupportSheet() {
   const theme = useTheme();
   const { bottom } = useSafeAreaInsets();
@@ -17,50 +17,87 @@ export default function SupportSheet() {
   const artistId = Number(params.id);
   const { supports, support } = useStore();
   const [choice, setChoice] = useState<Support>(supports[artistId] ?? { amount: TIERS[1].amount, monthly: true });
-  const goal = verynextProfile(artistId, params.name).goal;
-
-  const option = (s: Support, title: string, detail?: string) => {
-    const selected = choice.amount === s.amount && choice.monthly === s.monthly;
-    return (
-      <Pressable
-        key={title}
-        accessibilityRole="radio"
-        accessibilityState={{ selected }}
-        onPress={() => {
-          haptic();
-          setChoice(s);
-        }}
-        style={[
-          styles.option,
-          { backgroundColor: theme.backgroundElement, borderColor: selected ? theme.accent : 'transparent' },
-          !detail && styles.chip,
-        ]}>
-        <T style={{ fontWeight: '700' }}>{title}</T>
-        {detail && (
-          <T type="small" color="textSecondary">
-            {detail}
-          </T>
-        )}
-      </Pressable>
-    );
+  const set = (change: Partial<Support>) => {
+    haptic();
+    setChoice((c) => ({ ...c, ...change }));
   };
+  const setAmount = (n: number) => set({ amount: Math.min(MAX_AMOUNT, Math.max(1, Math.round(n) || 1)) });
+
+  const { goal } = verynextProfile(artistId);
+  const tier = tierFor(choice);
+  const nextTier = choice.monthly ? TIERS.find((t) => t.amount > choice.amount) : undefined;
+  const { rank, of } = rankOf(artistId, choice);
+  const presets = choice.monthly ? TIERS.map((t) => ({ amount: t.amount, label: t.name })) : ONE_OFF.map((amount) => ({ amount, label: '' }));
+
+  const chip = (label: string, selected: boolean, onPress: () => void, sub?: string) => (
+    <Pressable
+      key={label}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: theme.backgroundElement, borderColor: selected ? theme.accent : 'transparent' }]}>
+      <T style={{ fontWeight: '700' }}>{label}</T>
+      {!!sub && (
+        <T type="small" color="textSecondary">
+          {sub}
+        </T>
+      )}
+    </Pressable>
+  );
+  const step = (label: string, a11y: string, by: number) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      hitSlop={8}
+      onPress={() => setAmount(choice.amount + by)}
+      style={[styles.step, { backgroundColor: theme.backgroundSelected }]}>
+      <T type="heading">{label}</T>
+    </Pressable>
+  );
 
   return (
     <View style={[styles.sheet, { paddingBottom: bottom + Spacing.three }]}>
       <T type="heading">Support {params.name}</T>
 
-      <T type="small" color="textSecondary">
-        EVERY MONTH
-      </T>
-      <View accessibilityRole="radiogroup" style={{ gap: Spacing.two }}>
-        {TIERS.map((t) => option({ amount: t.amount, monthly: true }, `${t.name} · ${t.amount} € / month`, t.perk))}
+      <View accessibilityRole="radiogroup" style={styles.row}>
+        {chip('Every month', choice.monthly, () => set({ monthly: true }))}
+        {chip('One gift', !choice.monthly, () => set({ monthly: false }))}
       </View>
 
-      <T type="small" color="textSecondary">
-        ONE GIFT TOWARD: {goal.title.toUpperCase()}
-      </T>
-      <View accessibilityRole="radiogroup" style={styles.chips}>
-        {ONE_OFF.map((amount) => option({ amount, monthly: false }, `${amount} €`))}
+      <View style={styles.amount}>
+        {step('−', 'Less', -1)}
+        <View style={styles.row}>
+          <TextInput
+            accessibilityLabel="Amount in euros"
+            keyboardType="number-pad"
+            value={String(choice.amount)}
+            onChangeText={(v) => setAmount(Number(v.replace(/\D/g, '')))}
+            selectTextOnFocus
+            // Sized to its digits: a web input is otherwise wide enough to push the + button off the sheet.
+            style={[styles.input, { color: theme.text, width: String(choice.amount).length * 28 + 8 }]}
+          />
+          <T type="title" color="textSecondary">
+            €{choice.monthly ? ' / month' : ''}
+          </T>
+        </View>
+        {step('+', 'More', 1)}
+      </View>
+
+      <View accessibilityRole="radiogroup" style={styles.row}>
+        {presets.map((p) => chip(`${p.amount} €`, choice.amount === p.amount, () => set({ amount: p.amount }), p.label))}
+      </View>
+
+      <View style={[styles.effect, { backgroundColor: theme.backgroundElement }]}>
+        <T>
+          You would be n° {rank} of {of} supporters.
+        </T>
+        <T type="small" color="textSecondary">
+          {choice.monthly
+            ? tier
+              ? `${tier.name}: ${tier.perk.toLowerCase()}${nextTier ? `. ${nextTier.amount - choice.amount} € more for ${nextTier.name}.` : ', and everything below.'}`
+              : `${TIERS[0].amount - choice.amount} € more unlocks ${TIERS[0].name}: ${TIERS[0].perk.toLowerCase()}.`
+            : `Goes straight to the goal: ${goal.title.toLowerCase()}.`}
+        </T>
       </View>
 
       <Button
@@ -71,7 +108,7 @@ export default function SupportSheet() {
         }}
       />
       <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
-        Demo: no payment is taken.
+        Demo: no payment is taken, and the other supporters are made up.
       </T>
     </View>
   );
@@ -79,7 +116,10 @@ export default function SupportSheet() {
 
 const styles = StyleSheet.create({
   sheet: { padding: Spacing.four, gap: Spacing.three },
-  option: { padding: Spacing.three, borderRadius: 14, borderWidth: 2, gap: 2 },
-  chips: { flexDirection: 'row', gap: Spacing.two },
-  chip: { flex: 1, alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  chip: { flex: 1, alignItems: 'center', padding: Spacing.two, borderRadius: 14, borderWidth: 2, minHeight: 48, justifyContent: 'center' },
+  amount: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  step: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  input: { fontSize: 44, fontWeight: '800', textAlign: 'right', padding: 0 },
+  effect: { padding: Spacing.three, borderRadius: 14, gap: Spacing.one },
 });

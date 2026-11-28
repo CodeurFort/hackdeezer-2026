@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { MiniPlayer } from '@/components/mini-player';
 import { Status } from '@/components/status';
+import { SupportBlock } from '@/components/support-block';
 import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
-import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/deezer';
 import { recommend } from '@/lib/recommend';
 import { MIN_PICKS, useStore } from '@/lib/store';
@@ -16,7 +16,6 @@ import { MIN_PICKS, useStore } from '@/lib/store';
 const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
 
 export default function Playlist() {
-  const theme = useTheme();
   const { picks, playlist, setPlaylist, liked, toggleLike, play } = useStore();
 
   // Build a mix only from enough picks, and only when they differ from the ones the stored mix came from.
@@ -51,20 +50,11 @@ export default function Playlist() {
           onPress: () => toggleLike(t),
         }}
       />
-      {/* The promo: liking an emerging artist's track is the moment to offer supporting them. */}
+      {/* Liking an emerging artist's track is the moment to offer supporting them. */}
       {t.emerging && liked[t.id] && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push(`/artist/${t.artist.id}`)}
-          style={[styles.promo, { backgroundColor: theme.backgroundElement }]}>
-          <Image source={t.artist.picture_medium} style={styles.promoAvatar} />
-          <T type="small" style={{ flex: 1 }}>
-            You liked {t.artist.name}. Help them make the next one.
-          </T>
-          <T type="small" color="accent" style={{ fontWeight: '700' }}>
-            Support
-          </T>
-        </Pressable>
+        <View style={styles.promo}>
+          <SupportBlock artist={t.artist} text={`You liked ${t.artist.name}. Help them make the next one.`} />
+        </View>
       )}
     </View>
   );
@@ -120,15 +110,6 @@ const styles = StyleSheet.create({
   tile: { width: 100, height: 100 },
   section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },
   badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  promo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    marginHorizontal: Spacing.three,
-    marginBottom: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: 14,
-  },
-  promoAvatar: { width: 32, height: 32, borderRadius: 16 },
+  promo: { marginHorizontal: Spacing.three, marginBottom: Spacing.two },
   footer: { padding: Spacing.four, gap: Spacing.three },
 });
