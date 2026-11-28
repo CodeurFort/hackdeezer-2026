@@ -41,11 +41,12 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] **La web app de démo** ([`app/web`](app/web/README.md)) : elle s'ouvre sur Mo, la taupe, qui mine ; puis la Treasure map (de 1 à 3 titres et ce qui compte) et la Spyglass (tes favoris Deezer, puis 5 artistes émergents et aucun titre connu).
 - [x] **La voix de Mo** (Gradium, la voix choisie par Eugene) : dans la web app, Mo présente chaque artiste émergent juste avant son titre, avec ce qui est mesuré.
 - [x] **Jusqu'au soutien dans la web app** : chaque artiste émergent a sa page Verynext et son soutien (mêmes objectifs, paliers et chiffres que l'appli d'Eugene ; données fictives et sans paiement, écrit à l'écran).
-- [ ] L'appli d'Eugene demande encore au moins 3 titres : la passer à 1 minimum, comme la web app (Eugene n'a pas encore poussé son dernier travail).
+- [x] **L'appli d'Eugene est la base de la démo, avec Mo** : Mo mine à l'ouverture ; deux parcours, Coherence (Mo trie des gemmes) et Exploration (Mo creuse un tunnel, un sac de gemmes sur le dos), tirés du tableau d'Aurian ; de 1 à 3 titres.
+- [x] **Plus d'écran de préférences** : Mo apprend ce qui compte pour l'auditeur d'après ce qu'il fait (réécoute, durée d'écoute, like, ajout à sa playlist ; quitter avant 10 s compte contre).
+- [x] Les branches de Maxence (playlist écrite dans Deezer, veines des favoris) et d'Eugene (le mix lancé dès le choix d'un titre, appels Deezer en parallèle) sont dans `main`.
 - [ ] La connexion au compte Deezer est branchée dans la web app (Spyglass, sur `localhost:3000`) : à essayer avec un vrai compte.
 - [ ] Prendre les candidats dans le jeu de données d'Unaite (aujourd'hui : les artistes proches selon Deezer).
 - [x] Écrire la playlist dans le compte Deezer de l'auditeur : `POST /compte/playlist` (Maxence, testé sur le compte de l'équipe) ; reste à mettre le bouton dans l'appli.
-- [ ] La branche d'Eugene `perf/mix-head-start` (le mix démarre dès le choix d'un titre) attend ses corrections avant d'entrer dans `main`.
 - [ ] La pub audio : la voix Gradium dans le récap de fin de playlist (sa place est prête dans l'appli).
 - [ ] Le pitch et la démo, puis le rendu sur Discord avant dimanche midi.
 

@@ -1,6 +1,7 @@
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
+import { MoIntro } from "@/components/mo";
 import { useTheme } from "@/hooks/use-theme";
 import { StoreProvider } from "@/lib/store";
 
@@ -29,7 +30,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="playlist" options={{ title: "Your mix" }} />
-          <Stack.Screen name="preferences" options={{ title: "What to match", presentation: "modal" }} />
+          <Stack.Screen name="explore" options={{ title: "Exploration" }} />
           <Stack.Screen
             name="artist/[id]"
             options={{ title: "", headerTransparent: true }}
@@ -62,6 +63,7 @@ export default function RootLayout() {
             }}
           />
         </Stack>
+        <MoIntro />
       </StoreProvider>
     </ThemeProvider>
   );

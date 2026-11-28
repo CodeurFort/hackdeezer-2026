@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Platform, StyleSheet, TextInput, View } from 'react-native';
 
+import { MoEmpty } from '@/components/mo';
 import { PicksBar } from '@/components/picks-bar';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
@@ -9,7 +10,8 @@ import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { searchTracks } from '@/lib/deezer';
-import { MIN_PICKS, useStore } from '@/lib/store';
+import { MAX_PICKS, useStore } from '@/lib/store';
+import { T } from '@/components/ui';
 
 const PLACEHOLDER = 'Songs, artists, albums';
 
@@ -62,17 +64,16 @@ export default function Search() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          <Status
-            loading={results.loading}
-            error={results.error}
-            label={
-              results.loading
-                ? undefined
-                : query
-                  ? `Nothing found for "${query}".`
-                  : `Search for ${MIN_PICKS} songs you love and tap + on each.`
-            }
-          />
+          // Status shows only loading and errors: the two other cases need their own words.
+          results.loading || results.error ? (
+            <Status loading={results.loading} error={results.error} />
+          ) : query ? (
+            <T type="small" color="textSecondary" style={styles.none}>
+              Nothing found for “{query}”.
+            </T>
+          ) : (
+            <MoEmpty title="Where should Mo dig?" line={`Search for up to ${MAX_PICKS} songs you love and tap + on each. One is enough.`} />
+          )
         }
         renderItem={({ item }) => {
           const picked = picks.some((p) => p.id === item.id);
@@ -97,4 +98,5 @@ export default function Search() {
 
 const styles = StyleSheet.create({
   input: { margin: Spacing.three, height: 44, borderRadius: 12, paddingHorizontal: Spacing.three, fontSize: 16 },
+  none: { textAlign: 'center', padding: Spacing.five },
 });

@@ -4,6 +4,17 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### L'appli d'Eugene devient la base : Mo dedans, deux parcours animés, l'apprentissage invisible (23 h 15 – 23 h 55)
+
+- **Demandes d'Aurian** : partir de l'appli d'Eugene (son interface, le défilement), garder Mo comme mascotte, au lancement et aux moments où il a du sens ; reprendre les animations des deux parcours de son tableau (cohérence : Mo trie des gemmes ; exploration : Mo creuse un tunnel, un sac de gemmes sur le dos) ; enlever l'écran des préférences, et apprendre des gestes de l'auditeur (réécoutes, durée d'écoute, likes, ajouts à une playlist ; quitter avant 10 s fait l'effet inverse).
+- **Branches** : celle d'Eugene, corrigée d'après le PDF (les 4 points vérifiés un à un), et les veines de Maxence (`POST /grappes`) sont dans `main` ; 101 tests du moteur ; un mix d'un titre analysé passe de 10 s à 6,4 s quand la mémoire Deezer est vide.
+- **Mo** : deux images (GPT Image 2.6) et deux boucles de 5 s (Seedance 2.5), faites à partir de son rendu de référence ; la boucle d'exploration a été refaite une fois (ses gemmes étaient éteintes au début, raccord 0,888 → 0,937 ; cohérence 0,956). 168 crédits Higgsfield ; il en reste 344.
+- **Dans l'appli** : Mo mine à l'ouverture ; l'accueil propose Coherence et Exploration, chacun avec sa scène ; Mo trie les gemmes pendant que le mix se construit, creuse son tunnel pendant l'exploration, tient sa carte quand la recherche est vide ; 1 à 3 titres ; un bouton « ajouter à ta playlist » dans le lecteur ; un nouvel écran Exploration (5 émergents tirés parmi les 10 plus proches d'une veine, aucun titre connu).
+- **L'apprentissage** (`app/mobile/src/lib/learning.ts`, 7 tests) : chaque geste donne une note au titre (like +1, ajout +1, réécoute +0,5, écoute au-delà de 10 s jusqu'à +0,5, départ avant 10 s −1) ; elle renforce les couches où ce titre ressemblait le plus aux choix. Un titre aimé fait passer sa couche forte de 0,20 à 0,32, trois titres à 0,60 ; un quart du poids reste toujours réparti. Les poids ne servent qu'au mix suivant : celui à l'écran ne change jamais sous les doigts.
+- **Bugs trouvés en route** : les états vides de la recherche et du mix ne s'affichaient jamais (le composant `Status` n'affiche que le chargement et les erreurs) ; la vidéo de Mo débordait de sa case sur le web (une vidéo ne s'étire pas entre des positions : il faut lui donner sa taille) ; une taille lue sur la fenêtre faisait diverger le rendu du serveur et celui du navigateur (bandeau rouge d'hydratation) ; la boucle restait en pause, l'ordre de lecture partant avant que la vidéo n'existe.
+- **Vérifié** : typage, lint et 24 tests de l'appli ; dans Chrome, les boucles avancent (3,43 → 4,14 s en 0,7 s), l'ouverture montre Mo de 1,9 s à 4,6 s puis s'efface ; captures regardées à 390 px et 1280 px : ouverture, accueil, recherche vide, tri, mix appris (« Mo is learning your ear: Scale matters most to you so far »), exploration en cours et trouvée, lecteur.
+- **Pas vérifié** : sur un vrai téléphone (Expo Go) ; l'exploration avec beaucoup de titres aimés réels.
+
 ### La playlist de Maxence dans `main`, la branche d'Eugene en attente, la vitesse mesurée (22 h 47 – 23 h 05)
 
 - **Demande d'Aurian** : mêler les idées de tous (Maxence et Eugene ont poussé des branches), partir de l'interface de l'appli d'Eugene en gardant Mo ; Supabase réglerait-il la lenteur ? Puis : ne pas intégrer tout de suite la branche d'Eugene, et lui envoyer un PDF simple, en anglais, qui explique ses problèmes.

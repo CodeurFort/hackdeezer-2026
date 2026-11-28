@@ -36,8 +36,16 @@ Eugene a construit une première version de l'appli, qui ressemble à Deezer. El
 
 L'appli est en anglais ; ses boutons sont cités tels quels.
 
-1. Dans les onglets Music ou Search, tu choisis au moins 3 morceaux avec le bouton `+`.
-2. « Create my mix » ouvre la playlist : d'abord des artistes connus, puis des artistes émergents.
+**Depuis le 28 novembre au soir, c'est l'appli d'Eugene qui porte la démo** (décision d'Aurian : son interface, avec Mo comme mascotte). Elle s'ouvre sur Mo qui mine, puis propose deux parcours, dessinés sur le tableau d'Aurian :
+
+- **Coherence** : tu choisis de 1 à 3 morceaux avec le bouton `+` ; pendant que le moteur cherche, Mo **trie des gemmes** (d'un tas de toutes les couleurs, il sort un petit tas d'une seule couleur, la tienne) ;
+- **Exploration** : Mo **creuse un tunnel**, un sac de gemmes sur le dos ; devant lui, des gemmes de couleurs différentes mais de même forme : des styles différents, le même squelette. Il part de ce que tu as aimé dans l'appli, le regroupe en veines (l'idée de Maxence) et ramène 5 artistes émergents, aucun titre que tu connais.
+
+**Plus d'écran de préférences.** Les gens ne veulent pas réfléchir à ce qu'ils aiment dans un son : Mo l'apprend en les regardant écouter. Réécouter un titre depuis le début, l'écouter longtemps, l'aimer, l'ajouter à sa playlist le rapprochent des prochains mix ; le quitter en moins de 10 secondes les en éloigne. Chaque geste renforce les couches du squelette où ce titre ressemblait le plus à tes choix.
+
+La suite du parcours, comme avant :
+
+1. « Create my mix » ouvre la playlist : d'abord des artistes connus, puis des artistes émergents.
 3. Quand tu aimes le titre d'un artiste émergent, une petite pub apparaît dessous, avec un lien pour le soutenir.
 4. À la fin de la playlist, « Watch the recap » lance le **récap** : des écrans qui défilent comme une story pour présenter les artistes.
 5. La page **Verynext** de l'artiste montre ses titres, l'objectif pour lequel l'artiste réunit de l'argent, et comment l'aider : un soutien chaque mois ou un don.

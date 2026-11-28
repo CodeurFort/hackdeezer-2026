@@ -1,19 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { usePriorities } from '@/hooks/use-priorities';
-
 import { getTrack, type Track } from './deezer';
+import { learnedWeights, newListen, QUICK_EXIT_S, weightsKey, type Listen, type Weights } from './learning';
 import { promoText } from './promo';
 import { recommend } from './recommend';
 import { promoKind, type Play } from './signals';
 import type { Support } from './verynext';
 import { playBass, prepare, say, stopSpeaking } from './voice';
 
-export const MIN_PICKS = 3;
+export const MIN_PICKS = 1;
+export const MAX_PICKS = 3;
 
 /** What survives a restart of the app. */
 type Saved = {
@@ -24,14 +24,22 @@ type Saved = {
   plays: Record<number, Play>;
   supports: Record<number, Support & { name: string }>;
   promosHeard: number;
+  /** What the listener did with each track: Mo learns their ear from it (lib/learning.ts). */
+  listens: Record<number, Listen>;
+  /** The listener's own playlist: the tracks they added. */
+  kept: Track[];
 };
-const EMPTY: Saved = { picks: [], playlist: null, liked: {}, plays: {}, supports: {}, promosHeard: 0 };
+const EMPTY: Saved = { picks: [], playlist: null, liked: {}, plays: {}, supports: {}, promosHeard: 0, listens: {}, kept: [] };
 const STORAGE_KEY = 'store-v1';
 
 type Store = Saved & {
   togglePick: (t: Track) => void;
   setPlaylist: (p: NonNullable<Saved['playlist']>) => void;
   toggleLike: (t: Track) => void;
+  /** Adds a track to the listener's playlist, or takes it out. */
+  toggleKeep: (t: Track) => void;
+  /** How much each layer of the skeleton counts for the next mix, learned from what the listener does. {}: all the same. */
+  learned: Weights;
   support: (artistId: number, name: string, s: Support) => void;
   current: Track | null;
   playing: boolean;
@@ -74,25 +82,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const player = useRef<AudioPlayer | null>(null);
   const queue = useRef<Track[]>([]);
   // What the audio callbacks need to read. `turn` grows each time something new starts, so a slow step can tell it was overtaken.
-  const live = useRef({ saved, current: null as Track | null, turn: 0, finished: 0 });
+  // `heard`: the most seconds heard of the current track since it started, for what the listener did with it.
+  const live = useRef({ saved, current: null as Track | null, turn: 0, finished: 0, heard: 0 });
 
   useEffect(() => {
     live.current.saved = saved;
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved)).catch(() => {});
   }, [saved, loaded]);
 
+  // What the listener did teaches Mo which layers matter to them; the next mix is asked with these weights.
+  // They never rebuild the mix on screen: a mix changes only when the picks do, or on Remix.
+  const learned = useMemo(() => learnedWeights(saved.listens, saved.liked), [saved.listens, saved.liked]);
+
   // A pick is usually followed by "Create my mix", so the mix starts building now; the button picks up the same request.
   // The short wait lets a quick run of picks start one build instead of one per tap.
   // Same picks and weights as the playlist screen sends, so both land on one request.
-  const priorities = usePriorities();
   const picksKey = saved.picks.map((t) => t.id).join(',');
-  const built = picksKey === saved.playlist?.seeds.map((t) => t.id).join(',') && priorities.key === priorities.builtWith;
+  const built = picksKey === saved.playlist?.seeds.map((t) => t.id).join(',');
   useEffect(() => {
     if (!loaded || saved.picks.length < MIN_PICKS || built) return;
-    const id = setTimeout(() => recommend(saved.picks, priorities.weights).catch(() => {}), 700);
+    const id = setTimeout(() => recommend(saved.picks, learned).catch(() => {}), 700);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` and `priorities.key` stand for what is sent
-  }, [picksKey, priorities.key, built, loaded]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` and the weights key stand for what is sent
+  }, [picksKey, weightsKey(learned), built, loaded]);
 
   // Returns the changed fields, or nothing to leave the state (and the screen) untouched.
   const patch = (change: (s: Saved) => Partial<Saved> | undefined) =>
@@ -101,8 +113,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return delta ? { ...s, ...delta } : s;
     });
 
+  /** Records what the listener did with `t`, keeping the engine's similarities of the track (what Mo learns from). */
+  const note = (t: Track, change: (l: Listen) => Partial<Listen>) =>
+    patch((s) => {
+      const was = s.listens[t.id] ?? newListen();
+      const sims = t.similarites && Object.keys(t.similarites).length > 0 ? t.similarites : was.sims;
+      return { listens: { ...s.listens, [t.id]: { ...was, sims, ...change(was) } } };
+    });
+
+  /** The listener moves on from `t`: how long they stayed, and whether they left it within 10 s (it counts against it). */
+  const settle = (t: Track) => {
+    const now = live.current.heard;
+    note(t, (l) => {
+      const heard = Math.max(l.heard, now);
+      return { heard, quickExit: heard < QUICK_EXIT_S };
+    });
+  };
+
   // start, afterTrack and neighbour touch only refs and setters, so the audio listener can keep the first render's copies.
   const start = async (t: Track) => {
+    const prev = live.current.current;
+    if (prev && prev.id !== t.id) settle(prev); // the same track again is a replay, not leaving it
+    // Playing a track again from its start, after hearing it before, is a replay: one of the strongest signals.
+    if (prev?.id === t.id || (live.current.saved.listens[t.id]?.heard ?? 0) >= 1) note(t, (l) => ({ restarts: l.restarts + 1 }));
+    live.current.heard = 0;
     const turn = ++live.current.turn;
     stopSpeaking();
     setPromo(null);
@@ -153,13 +187,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPlaying(s.playing);
       const t = live.current.current;
       if (!t) return;
+      const before = live.current.heard;
+      live.current.heard = Math.max(before, s.currentTime);
       if (s.didJustFinish) {
         if (live.current.finished === live.current.turn) return; // the end is reported more than once
         live.current.finished = live.current.turn;
+        live.current.heard = Math.max(live.current.heard, s.duration || 0);
         patch((p) => ({ plays: { ...p.plays, [t.id]: 'finished' } }));
+        settle(t);
         afterTrack(t);
       } else if (s.currentTime >= 10) {
         patch((p) => (p.plays[t.id] ? undefined : { plays: { ...p.plays, [t.id]: 'started' } }));
+        // Written once, when 10 s are crossed: not on every tick.
+        if (before < QUICK_EXIT_S) note(t, (l) => ({ heard: Math.max(l.heard, QUICK_EXIT_S), quickExit: false }));
       }
     });
     return () => {
@@ -196,17 +236,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ...saved,
     togglePick: (t) => {
       haptic();
-      patch((s) => ({ picks: s.picks.some((x) => x.id === t.id) ? s.picks.filter((x) => x.id !== t.id) : [...s.picks, t] }));
+      patch((s) => {
+        if (s.picks.some((x) => x.id === t.id)) return { picks: s.picks.filter((x) => x.id !== t.id) };
+        return s.picks.length < MAX_PICKS ? { picks: [...s.picks, t] } : undefined; // Mo digs from 3 songs at most
+      });
     },
     setPlaylist: (playlist) => patch(() => ({ playlist })),
     toggleLike: (t) => {
       haptic();
       const { [t.id]: was, ...rest } = saved.liked;
       patch(() => ({ liked: was ? rest : { ...rest, [t.id]: true } }));
+      note(t, () => ({})); // a like from the list counts too: the track's similarities are kept with it
       // The promo for this track is synthesized now, so it starts the moment the track ends.
       const kind = promoKind({ emerging: !!t.emerging, liked: !was, supported: !!saved.supports[t.artist.id] }, saved.promosHeard);
       if (kind) prepare(promoText(kind, t, saved.promosHeard));
     },
+    toggleKeep: (t) => {
+      haptic();
+      const was = saved.kept.some((x) => x.id === t.id);
+      patch((s) => ({ kept: was ? s.kept.filter((x) => x.id !== t.id) : [t, ...s.kept] }));
+      note(t, () => ({ added: !was }));
+    },
+    learned,
     support: (artistId, name, s) => {
       haptic('success');
       patch((p) => ({ supports: { ...p.supports, [artistId]: { ...s, name } } }));
@@ -232,7 +283,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     progress: () => ({ time: player.current?.currentTime ?? 0, duration: player.current?.duration ?? 0 }),
     hearing,
     compareBass,
-    seek: (fraction) => void player.current?.seekTo(fraction * (player.current.duration || 0)),
+    seek: (fraction) => {
+      // Back to the very start after hearing some of it: a replay, like playing it again.
+      if (fraction < 0.03 && current && live.current.heard > 3) note(current, (l) => ({ restarts: l.restarts + 1 }));
+      void player.current?.seekTo(fraction * (player.current.duration || 0));
+    },
   };
 
   return <Ctx value={store}>{children}</Ctx>;
