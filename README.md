@@ -28,9 +28,10 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] La concurrence vérifiée : Spotify fait payer les artistes pour être mis en avant ; on n'a trouvé personne qui présente un artiste par le lien musical avec tes morceaux.
 - [ ] Demander au staff le crédit Gradium : il n'est pas attribué à notre équipe.
 - [ ] Demander au staff Unaite l'accès au jeu de données (popularité et empreintes audio des morceaux).
-- [ ] Brancher l'appli sur le moteur : `recommend.ts` appelle `POST /playlist` ([le contrat](engine/README.md#lapi)). Le moteur suit la règle 3 + 2 ; l'appli prend encore 3 artistes populaires proches puis jusqu'à 9 émergents.
+- [x] L'appli appelle le moteur (Eugene, `recommend.ts`).
+- [ ] Appliquer le correctif vérifié [`engine/brancher-l-appli.md`](engine/brancher-l-appli.md) : raisons en anglais, et la commande « Remix ».
 - [x] **Le jeu de données du squelette**, une base SQLite : chaque morceau analysé y entre avec ses informations clés. 120 morceaux et 172 artistes le 28 novembre à 15 h 30 ; le test d'écoute y range ses résultats.
-- [ ] Décider ce qu'« émergent » veut dire. Avec les seules données Deezer, Kacey Musgraves (81 981 fans sur Deezer) passe pour émergente : seuil à 50 000 pour la démo, et vérification à la main.
+- [x] « Émergent » = moins de 50 000 fans sur Deezer (choix d'Aurian). On vérifie quand même à la main les 2 artistes proposés.
 - [ ] Le test d'écoute proposé par Codex : 4 personnes, deux titres proches dont un seul a le trait de leur veine (`POST /test-ecoute`).
 - [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
 - [ ] Connecter l'appli au compte Deezer de l'auditeur. La connexion n'accepte que `localhost:3000/callback` : il faut le relais d'un kit, ou une exception du staff.
@@ -46,6 +47,7 @@ Le détail, les étapes horaires et le partage du travail proposés sont dans [`
 | Document | Pour quoi |
 | --- | --- |
 | [`docs/projet.md`](docs/projet.md) | tout le projet, expliqué simplement, avec un lexique |
+| [`docs/analyse-du-son.md`](docs/analyse-du-son.md) | comment le son est analysé, couche par couche, et avec quel outil |
 | [`docs/ressources-deezer.md`](docs/ressources-deezer.md) | ce que Deezer et Unaite nous fournissent, et comment l'ouvrir |
 | [`docs/marque.md`](docs/marque.md) | les mots du projet, à respecter partout |
 | [`docs/preparation/`](docs/preparation/) | la préparation du 24 au 26 novembre : mesures, concept, architecture |

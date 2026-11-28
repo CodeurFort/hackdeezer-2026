@@ -7,7 +7,7 @@ import math
 from statistics import median
 
 from .deezer import nom_simple
-from .squelette import TRAITS
+from .squelette import TRAITS, phrase
 
 
 def mesurable(s, trait):
@@ -28,9 +28,9 @@ def hasard(k, n, p):
     return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k, n + 1))
 
 
-def veine(seeds, freq, seuil=0.2):
+def veine(seeds, freq, seuil=0.2, langue="fr"):
     traits = []
-    for t, (couche, phrase) in TRAITS.items():
+    for t, (couche, _) in TRAITS.items():
         mesures = [s for s in seeds if mesurable(s, t)]
         chez = [s["id"] for s in mesures if t in s["traits"]]
         n, k = len(mesures), len(chez)
@@ -38,7 +38,7 @@ def veine(seeds, freq, seuil=0.2):
             continue
         p = hasard(k, n, freq[t])
         if p <= seuil:
-            traits.append({"trait": t, "couche": couche, "phrase": phrase, "chez": chez, "part": f"{k} sur {n}",
+            traits.append({"trait": t, "couche": couche, "phrase": phrase(t, langue), "chez": chez, "part": f"{k} sur {n}",
                            "base": round(freq[t], 2), "hasard": round(p, 3),
                            "poids": round(min(3.0, -math.log10(max(p, 1e-6))), 2)})
     return sorted(traits, key=lambda v: v["hasard"])
@@ -75,39 +75,49 @@ def lire_commande(texte):
     """Une phrase de l'auditeur → des réglages. Version à règles ; une IA pourra remplir le même format."""
     t = texte.lower()
     r = {"garder": [], "tempo": None, "air": None}
-    if any(m in t for m in ("garde", "même", "meme", "pareil", "conserve")):
-        for couche, mots in {"basse": ("basse",), "harmonie": ("accord", "harmonie"),
-                             "rythme": ("rythme", "batterie", "groove"), "gamme": ("couleur", "ambiance")}.items():
+    if any(m in t for m in ("garde", "même", "meme", "pareil", "conserve", "keep", "same", "stay")):
+        for couche, mots in {"basse": ("basse", "bass"), "harmonie": ("accord", "harmonie", "chord", "harmony"),
+                             "rythme": ("rythme", "batterie", "groove", "rhythm", "drum"),
+                             "gamme": ("couleur", "ambiance", "colour", "color", "mood")}.items():
             if any(m in t for m in mots):
                 r["garder"].append(couche)
-    if any(m in t for m in ("plus lent", "moins rapide", "ralenti", "plus calme", "plus doux")):
+    if any(m in t for m in ("plus lent", "moins rapide", "ralenti", "plus calme", "plus doux",
+                            "slower", "calmer", "softer", "more chill", "slow down")):
         r["tempo"] = "plus_lent"
-    elif any(m in t for m in ("plus rapide", "plus vite", "accélère", "accelere", "plus énergique")):
+    elif any(m in t for m in ("plus rapide", "plus vite", "accélère", "accelere", "plus énergique",
+                              "faster", "quicker", "speed up", "more energy", "upbeat")):
         r["tempo"] = "plus_rapide"
-    if any(m in t for m in ("aéré", "aere", "plus d'espace", "plus léger", "plus leger")):
+    if any(m in t for m in ("aéré", "aere", "plus d'espace", "plus léger", "plus leger",
+                            "airier", "more space", "lighter", "more room")):
         r["air"] = "plus_aere"
-    elif any(m in t for m in ("plus dense", "plus plein", "plus chargé", "plus charge")):
+    elif any(m in t for m in ("plus dense", "plus plein", "plus chargé", "plus charge", "denser", "fuller", "busier")):
         r["air"] = "plus_dense"
     return r
 
 
-def appliquer(candidats, ve, prof, reglages):
+COUCHES_EN = {"basse": "bass", "harmonie": "harmony", "rythme": "rhythm", "gamme": "colour", "tempo": "tempo"}
+
+
+def appliquer(candidats, ve, prof, reglages, langue="fr"):
     """Filtre les candidats ; un réglage qui ne laisserait pas 2 titres est signalé et relâché."""
+    en = langue == "en"
     filtres = []
     for couche in reglages.get("garder", []):
         trait = next((v["trait"] for v in ve if v["couche"] == couche), None)
         if trait:
-            filtres.append((f"garder : {TRAITS[trait][1]}", lambda c, t=trait: t in c["traits"]))
+            filtres.append((f"{'keep' if en else 'garder'} : {phrase(trait, langue)}", lambda c, t=trait: t in c["traits"]))
         else:
-            filtres.append((f"garder la {couche} : rien de distinctif à garder dans ta veine", None))
+            filtres.append((f"keep the {COUCHES_EN.get(couche, couche)}: nothing distinctive to keep in your vein" if en
+                            else f"garder la {couche} : rien de distinctif à garder dans ta veine", None))
     if reglages.get("tempo") and prof["tempo"]:
         sens = 0.9 if reglages["tempo"] == "plus_lent" else 1.1
         cible = prof["tempo"] * sens
-        filtres.append((f"{'plus lent' if sens < 1 else 'plus rapide'} (tempo ressenti {'≤' if sens < 1 else '≥'} {cible:.0f})",
+        nom = ('slower' if sens < 1 else 'faster') if en else ('plus lent' if sens < 1 else 'plus rapide')
+        filtres.append((f"{nom} ({'felt tempo' if en else 'tempo ressenti'} {'≤' if sens < 1 else '≥'} {cible:.0f})",
                         lambda c, cible=cible, sens=sens: c["tempo"] is not None and (c["tempo"]["ressenti"] - cible) * (1 if sens > 1 else -1) >= 0))
     if reglages.get("air") and prof["air"] is not None:
         sens = 1 if reglages["air"] == "plus_aere" else -1
-        filtres.append((f"{'plus aéré' if sens > 0 else 'plus dense'}",
+        filtres.append((('airier' if sens > 0 else 'denser') if en else ('plus aéré' if sens > 0 else 'plus dense'),
                         lambda c, sens=sens: c["rythme"] is not None and (c["rythme"]["air"] - prof["air"]) * sens >= 0.08))
     notes = []
     for nom, garde in filtres:
@@ -124,7 +134,7 @@ def appliquer(candidats, ve, prof, reglages):
 
 # --- La playlist de 5 titres ------------------------------------------------
 
-def raisons(c, communs, seeds, prof, aimes=()):
+def raisons(c, communs, seeds, prof, aimes=(), langue="fr"):
     """Ce que le titre partage avec tes morceaux, en mots simples ; uniquement ce qui est mesuré.
     L'exemple cité est de préférence un titre de la playlist, pour que l'auditeur puisse comparer."""
     titres = {s["id"]: s.get("titre", "") for s in seeds}
@@ -132,18 +142,21 @@ def raisons(c, communs, seeds, prof, aimes=()):
     for v in sorted(communs, key=lambda v: -v["poids"])[:3]:
         p = v["phrase"]
         exemple = next((i for i in v["chez"] if i in aimes), v["chez"][0])
-        phrases.append(f"{p[0].upper()}{p[1:]}, comme dans « {titres[exemple]} »")
+        phrases.append(f"{p[0].upper()}{p[1:]}, like in “{titres[exemple]}”" if langue == "en"
+                       else f"{p[0].upper()}{p[1:]}, comme dans « {titres[exemple]} »")
     if not phrases and prof["tempo"] and c["tempo"]:
-        phrases.append(f"Un tempo ressenti proche du tien ({c['tempo']['ressenti']:.0f} contre {prof['tempo']:.0f})")
+        t, moi = c["tempo"]["ressenti"], prof["tempo"]
+        phrases.append(f"A felt tempo close to yours ({t:.0f} vs {moi:.0f})" if langue == "en"
+                       else f"Un tempo ressenti proche du tien ({t:.0f} contre {moi:.0f})")
     return phrases
 
 
-def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2):
-    ve = veine(seeds, frequences(base))
+def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, langue="fr"):
+    ve = veine(seeds, frequences(base), langue=langue)
     prof = profil(seeds)
     porte = {s["id"]: sum(v["poids"] for v in ve if s["id"] in v["chez"]) for s in seeds}
     aimes = sorted(seeds, key=lambda s: -porte[s["id"]])[:n_aimes]
-    retenus, notes = appliquer(candidats, ve, prof, reglages or {})
+    retenus, notes = appliquer(candidats, ve, prof, reglages or {}, langue)
     classes = []
     for c in retenus:
         communs = [v for v in ve if v["trait"] in c["traits"]]
@@ -156,15 +169,15 @@ def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2):
             continue
         artistes.add(nom_simple(c["artiste"]["nom"]))
         emergents.append({"id": c["id"], "score": round(score, 2),
-                          "raisons": raisons(c, communs, seeds, prof, ids_aimes)})
+                          "raisons": raisons(c, communs, seeds, prof, ids_aimes, langue)})
         if len(emergents) == n_emergents:
             break
     return {"veine": ve, "profil": prof, "aimes": ids_aimes, "emergents": emergents, "reglages": notes}
 
 
-def paires_test(seeds, candidats, base, n=3):
+def paires_test(seeds, candidats, base, n=3, langue="fr"):
     """Pour le test d'écoute : deux titres proches en tempo et en densité, dont un seul a le trait de ta veine."""
-    ve = veine(seeds, frequences(base))
+    ve = veine(seeds, frequences(base), langue=langue)
     prof = profil(seeds)
     paires = []
     for v in ve[:n]:

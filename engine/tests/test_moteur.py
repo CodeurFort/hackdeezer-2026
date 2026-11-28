@@ -156,6 +156,19 @@ class Veine(unittest.TestCase):
         self.assertIn("La basse descend", cite)
         self.assertIn("« titre 2 »", cite)  # avant le correctif : « titre 0 », absent de la playlist
 
+    def test_commande_en_anglais(self):
+        r = ve.lire_commande("Keep this bass, try something slower")
+        self.assertEqual((r["garder"], r["tempo"], r["air"]), (["basse"], "plus_lent", None))
+        r = ve.lire_commande("faster and denser please")
+        self.assertEqual((r["tempo"], r["air"]), ("plus_rapide", "plus_dense"))
+
+    def test_raisons_en_anglais(self):
+        base = [faux(100 + i, []) for i in range(20)]
+        seeds = [faux(i, ["basse_descend"]) for i in range(3)]
+        r = ve.playlist(seeds, [faux(10, ["basse_descend"])], base, langue="en")
+        self.assertTrue(r["emergents"][0]["raisons"][0].startswith("The bass walks down step by step, like in “titre"))
+        self.assertEqual(r["veine"][0]["phrase"], "the bass walks down step by step")
+
     def test_commande(self):
         r = ve.lire_commande("Garde cette basse, essaie quelque chose de plus lent.")
         self.assertEqual((r["garder"], r["tempo"], r["air"]), (["basse"], "plus_lent", None))
@@ -175,6 +188,15 @@ class Veine(unittest.TestCase):
 
 
 class Candidats(unittest.TestCase):
+    def test_chaque_trait_a_sa_phrase_anglaise(self):
+        self.assertEqual(set(sq.TRAITS_EN), set(sq.TRAITS))
+
+    def test_langue_inconnue_refusee(self):
+        self.assertEqual(sv._langue({}), "fr")
+        self.assertEqual(sv._langue({"langue": "en"}), "en")
+        with self.assertRaises(ValueError):
+            sv._langue({"langue": "de"})
+
     def test_deux_versions_du_meme_morceau_comptent_une_fois(self):
         t = lambda i, titre, nom: {"id": i, "title": titre, "artist": {"id": 1, "name": nom}}
         garde = sv.dedoublonner([t(1, "LES DIAMANTS DE BOKASSA", "Ninho"), t(2, "Les diamants de Bokassa", "NINHO"),

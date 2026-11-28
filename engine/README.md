@@ -18,7 +18,7 @@ flowchart TB
 ```
 
 1. **Tes titres** : le serveur lit chaque titre sur Deezer, et ne compte qu'une fois deux versions du même morceau.
-2. **Les candidats** : les artistes proches des tiens selon Deezer, plus les proches des 6 moins suivis d'entre eux. On garde ceux qui ont moins de 100 000 fans, et jamais tes propres artistes, même sous une autre fiche du même nom. Pour chacun, on prend son titre le plus écouté, 16 au plus.
+2. **Les candidats** : les artistes proches des tiens selon Deezer, plus les proches des 6 moins suivis d'entre eux. On garde ceux qui ont moins de 50 000 fans, et jamais tes propres artistes, même sous une autre fiche du même nom. Pour chacun, on prend son titre le plus écouté, 16 au plus.
 3. **Les squelettes** : chaque extrait est téléchargé, mesuré, puis effacé. Les mesures entrent dans le jeu de données : la deuxième fois, c'est instantané.
 4. **Ta veine** : les traits que tes titres ont plus souvent que la base de comparaison, au point que le hasard l'expliquerait mal.
 5. **Le choix** : chaque candidat marque des points pour chaque trait de ta veine qu'il partage, plus un bonus de proximité (tempo ressenti, air, contretemps). On prend les 2 meilleurs, de 2 artistes différents. Les 3 titres aimés sont ceux qui portent le plus ta veine.
@@ -62,10 +62,10 @@ Chaque morceau analysé entre dans `engine/cache/keymotion.sqlite`, que Git igno
 Les colonnes clés dépendent de nos règles : quand une règle change, `python -m keymotion.donnees --recalculer` les remet à jour, sans réécouter l'audio. Le serveur le fait à chaque démarrage. Exemple de question :
 
 ```sql
--- les titres d'artistes à moins de 100 000 fans dont la basse descend, du plus lent au plus rapide
+-- les titres d'artistes à moins de 50 000 fans dont la basse descend, du plus lent au plus rapide
 SELECT m.titre, m.artiste_nom, a.nb_fan, m.tempo_ressenti FROM traits t
 JOIN morceaux m ON m.id = t.morceau_id JOIN artistes a ON a.id = m.artiste_id
-WHERE t.trait = 'basse_descend' AND a.nb_fan < 100000 ORDER BY m.tempo_ressenti;
+WHERE t.trait = 'basse_descend' AND a.nb_fan < 50000 ORDER BY m.tempo_ressenti;
 ```
 
 ## Ta veine, le calcul
@@ -74,19 +74,19 @@ Un trait entre dans ta veine s'il est présent dans au moins 2 de tes titres et 
 
 ## Les réglages
 
-`lire_commande("Garde cette basse, essaie quelque chose de plus lent")` donne `{"garder": ["basse"], "tempo": "plus_lent", "air": null}`. Les réglages possibles :
+`lire_commande("Garde cette basse, essaie quelque chose de plus lent")`, ou en anglais « Keep this bass, try something slower », donne `{"garder": ["basse"], "tempo": "plus_lent", "air": null}`. Les réglages possibles :
 - garder un trait de ta veine, couche par couche ;
 - plus lent ou plus rapide que ton tempo ressenti (10 % d'écart) ;
 - plus aéré ou plus dense.
 
-Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit (`"tenu": false`). Cette version comprend la phrase par des règles. Une IA peut remplir le même format à partir de n'importe quelle phrase.
+Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit (`"tenu": false`). Cette version comprend la phrase par des règles, en français et en anglais ; avec `"langue": "en"`, les raisons et les réglages sont rendus en anglais. Une IA peut remplir le même format à partir de n'importe quelle phrase.
 
 ## L'API
 
 | Route | Entrée | Sortie |
 | --- | --- | --- |
-| `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 100000}` |
-| `POST /playlist` | `{"seeds": [ids Deezer], "commande": "…"}` ou `"reglages": {…}` | `veine`, `profil`, `reglages`, `tracks` (5 objets `Track` Deezer, avec `emerging` et `raisons`), `candidats_analyses`, `duree_s` |
+| `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 50000}` |
+| `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…"}` ou `"reglages": {…}` | `veine`, `profil`, `reglages`, `tracks` (5 objets `Track` Deezer, avec `emerging` et `raisons`), `candidats_analyses`, `duree_s` |
 | `POST /squelette` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
 | `POST /test-ecoute` | `{"seeds": [ids Deezer]}` | pour chaque trait de ta veine, deux titres proches dont un seul a le trait |
 | `POST /retour` | `{"personne": "P1", "trait": "basse_descend", "avec": id, "sans": id, "garde": id ou null}` | le bilan du test d'écoute ; 400 si `garde` n'est pas un titre de la paire |
@@ -102,34 +102,7 @@ Les objets `tracks` ont la forme du type `Track` de l'appli (`app/mobile/src/lib
 
 ## Brancher l'appli
 
-Dans l'appli d'Eugene, le point de branchement est `recommend(seeds)` dans `app/mobile/src/lib/recommend.ts`. Le moteur renvoie déjà des `Track` au bon format. À coller, puis à vérifier avec `npm run typecheck` :
-
-```ts
-// app/mobile/src/lib/deezer.ts, dans le type Track :
-  /** Ce que le titre partage avec tes morceaux, en mots simples (moteur Keymotion). */
-  raisons?: string[];
-
-// app/mobile/src/lib/recommend.ts
-const MOTEUR = process.env.EXPO_PUBLIC_KEYMOTION_MOTEUR; // par exemple http://192.168.1.20:8787
-
-export async function recommend(seeds: Track[]): Promise<Track[]> {
-  if (MOTEUR) {
-    try {
-      const res = await fetch(`${MOTEUR}/playlist`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seeds: seeds.map((t) => t.id) }),
-      });
-      if (res.ok) return (await res.json()).tracks;
-    } catch {
-      // Moteur injoignable (appli en ligne, autre réseau) : on garde le bouche-trou ci-dessous.
-    }
-  }
-  return recommendSansMoteur(seeds); // l'actuel corps de recommend(), renommé
-}
-```
-
-Pour la commande « garde cette basse, plus lent », envoyer `{"seeds": [...], "commande": texte}` à la même route. Les raisons sont dans `track.raisons` : à afficher sous les titres émergents.
+L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_URL`). Le correctif vérifié qui ajoute les raisons en anglais et la commande « Remix », avec sa configuration, est dans [`brancher-l-appli.md`](brancher-l-appli.md).
 
 ## Lancer
 
@@ -142,7 +115,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 ```
 
 Réglables par variables d'environnement :
-- `KEYMOTION_EMERGENT_MAX` (100 000 fans par défaut) ;
+- `KEYMOTION_EMERGENT_MAX` (50 000 fans par défaut) ;
 - `KEYMOTION_CANDIDATS` (16) ;
 - `KEYMOTION_PROCESSUS` (3) ;
 - `KEYMOTION_CACHE` (`engine/cache/`).
@@ -171,7 +144,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 - La tonalité confond parfois un morceau et sa relative : Someone Like You est lu en fa♯ mineur.
 - Le tempo ressenti est une estimation. Il n'y a pas de trait « rapide », car au-delà de 130 on ne sait pas trancher entre le tempo compté et sa moitié.
 - Les candidats viennent des artistes proches selon Deezer, pas encore du jeu de données d'Unaite.
-- **« Émergent » veut dire « peu suivi sur Deezer », pas « qui débute ».** Kacey Musgraves (81 981 fans) et Lainey Wilson (58 498), stars de la country américaine, passent sous le seuil de 100 000. Le rang de popularité de Deezer ne les distingue pas non plus : 644 504 pour Kacey Musgraves, contre 708 113 pour Fallon et 943 762 pour miki (Deezer Next). Pour la démo, `KEYMOTION_EMERGENT_MAX=50000`, et on vérifie à la main les 2 artistes proposés. Plus tard : un signal extérieur à Deezer, par exemple le nombre de langues de Wikipédia qui ont une page sur l'artiste.
+- **« Émergent » veut dire « peu suivi sur Deezer », pas « qui débute ».** Kacey Musgraves (81 981 fans) et Lainey Wilson (58 498), stars de la country américaine, passaient sous l'ancien seuil de 100 000. Le rang de popularité de Deezer ne les distingue pas non plus : 644 504 pour Kacey Musgraves, contre 708 113 pour Fallon et 943 762 pour miki (Deezer Next). Aurian a fixé le seuil à 50 000 le 28 novembre ; on vérifie quand même à la main les 2 artistes proposés. Plus tard : un signal extérieur à Deezer, par exemple le nombre de langues de Wikipédia qui ont une page sur l'artiste.
 - Dans le test d'écoute, le genre n'est pas contrôlé : une paire peut mélanger rap et country.
 
 ## Les pièges qui ont déjà mordu

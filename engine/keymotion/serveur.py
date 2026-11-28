@@ -21,8 +21,10 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import cache, deezer, donnees, veine
+from .squelette import LANGUES
 
-EMERGENT_MAX = int(os.environ.get("KEYMOTION_EMERGENT_MAX", "100000"))  # 6 des 8 artistes Deezer Next 2025-2026 en ont moins
+# 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
+EMERGENT_MAX = int(os.environ.get("KEYMOTION_EMERGENT_MAX", "50000"))
 N_CANDIDATS = int(os.environ.get("KEYMOTION_CANDIDATS", "16"))
 
 
@@ -85,6 +87,13 @@ def dedoublonner(titres):
     return garde
 
 
+def _langue(corps):
+    langue = corps.get("langue", "fr")
+    if langue not in LANGUES:
+        raise ValueError(f"langue : {'/'.join(LANGUES)}")
+    return langue
+
+
 def _seeds(ids):
     if not ids:
         raise ValueError("il faut au moins un titre dans seeds")
@@ -97,13 +106,14 @@ def route_squelette(corps):
 
 def route_playlist(corps):
     debut = time.monotonic()
+    langue = _langue(corps)
     titres = _seeds(corps.get("seeds"))
     candidats = candidats_emergents(titres)
     sq = cache.squelettes(titres + candidats)
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
     cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
-    res = veine.playlist(seeds, cands, base(), reglages)
+    res = veine.playlist(seeds, cands, base(), reglages, langue=langue)
     par_id = {t["id"]: t for t in titres + candidats}
     tracks = [{**par_id[i], "emerging": False, "raisons": []} for i in res["aimes"]]
     tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"]} for e in res["emergents"]]
@@ -112,11 +122,12 @@ def route_playlist(corps):
 
 
 def route_test(corps):
+    langue = _langue(corps)
     titres = _seeds(corps.get("seeds"))
     candidats = candidats_emergents(titres)
     sq = cache.squelettes(titres + candidats)
     res = veine.paires_test([sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]],
-                            [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]], base())
+                            [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]], base(), langue=langue)
     par_id = {t["id"]: t for t in candidats}
     for p in res["paires"]:
         p["avec"], p["sans"] = par_id[p["avec"]], par_id[p["sans"]]

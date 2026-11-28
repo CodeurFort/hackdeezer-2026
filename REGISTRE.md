@@ -4,6 +4,38 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Seuil à 50 000, code de branchement pour Eugene, compte rendu de l'analyse (15 h 50 – 16 h 00)
+
+- **Demande d'Aurian** :
+  - baisser le seuil « émergent » à 50 000 fans ;
+  - le code à copier-coller qu'Eugene pourra brancher ;
+  - un compte rendu simple de la façon dont le son est analysé, couche par couche, avec l'outil de chacune ;
+  - ensuite, le test d'écoute.
+- **Constat** : Eugene avait déjà branché le moteur à 15 h 36 (`recommend.ts`, `EXPO_PUBLIC_ENGINE_URL`), sans l'avoir essayé contre le vrai moteur. Trois trous :
+  - les raisons arrivaient en français dans une appli en anglais ;
+  - aucun moyen d'envoyer une commande ;
+  - le moteur ne comprenait les commandes qu'en français.
+- **Fait dans le moteur** :
+  - seuil par défaut à 50 000 ;
+  - paramètre `langue` (`fr` ou `en`) pour les raisons, la veine et les réglages ;
+  - commandes en anglais (« Keep this bass, try something slower ») ;
+  - 36 tests, dont un garde-fou qui échoue si un trait n'a pas sa phrase anglaise.
+- **Le code pour Eugene** : [`engine/brancher-l-appli.md`](engine/brancher-l-appli.md) et `engine/brancher-l-appli.patch` (97 lignes). Il ajoute `langue: 'en'`, `recommend(seeds, command)`, et un champ « Tell Keymotion what to change » avec un bouton « Remix », aux couleurs du thème.
+- **Vérifié** dans une copie jetable du dépôt (dépendances installées, puis copie supprimée) :
+  - typage passé, et une erreur glissée exprès est bien attrapée ;
+  - lint passé, les 8 tests d'Eugene passent ;
+  - le correctif s'applique sur `3de9ef9`.
+
+  L'appel exact de l'appli (POST sans `Content-Type`) a été joué contre le vrai moteur : HTTP 200, CORS ouvert, 5 titres complets, raisons en anglais. « Keep this bass, try something slower » remplace 1D1R par Dylan Gossett.
+- **Le compte rendu** : [`docs/analyse-du-son.md`](docs/analyse-du-son.md), couche par couche :
+  - mélodie et gamme : tonalité déduite des accords, mélodie pas encore mesurée ;
+  - harmonie : lv-chordia, plus nos calculs ;
+  - basse : SciPy et librosa, sous 200 Hz, une note par temps ;
+  - rythme : librosa, 3 bandes, grille de 16 pas ;
+  - tempo : Beat This!.
+
+  Relu contre le code : trois phrases trop belles corrigées avant le commit, sur la durée d'analyse, le seuil de la basse et les références.
+
 ### Le jeu de données du squelette, en SQLite (15 h 24 – 15 h 30)
 
 - **Demande d'Aurian** : « pourquoi on a pas une base de données qui recueille les informations clés sur le squelette ».

@@ -59,7 +59,7 @@ Le moteur, c'est le programme qui écoute et qui choisit. Il est dans [`engine/`
 - **Il prépare le test d'écoute** : deux titres proches, dont un seul a le trait de ta veine.
 - **Il garde tout dans notre jeu de données.** C'est une base SQLite sur l'ordinateur : chaque morceau analysé y entre avec les informations clés de son squelette (tonalité, tempo, mouvements de la basse, rythme), plus le nombre de fans des artistes et les résultats du test d'écoute. On peut lui poser des questions, par exemple « quels titres d'artistes émergents ont la basse qui descend ? ». Le 28 novembre à 15 h 30 : 120 morceaux, 172 artistes.
 
-**Attention à « émergent ».** Le moteur juge avec le nombre de fans sur Deezer. Or Kacey Musgraves, une star de la country américaine, n'a que 81 981 fans sur Deezer, parce que son public n'est pas là. Pour le moteur, elle passe pour émergente. Pour la démo, on baisse le seuil à 50 000 fans et on vérifie les deux artistes proposés. Plus tard, il faudra une information extérieure à Deezer.
+**Attention à « émergent ».** Le moteur juge avec le nombre de fans sur Deezer. Or Kacey Musgraves, une star de la country américaine, n'a que 81 981 fans sur Deezer, parce que son public n'est pas là. Pour le moteur, elle passe pour émergente. Aurian a donc fixé le seuil à 50 000 fans, et on vérifie quand même à la main les deux artistes proposés. Plus tard, il faudra une information extérieure à Deezer.
 
 Ce qu'il ne fait pas encore : mesurer la mélodie, reconnaître de façon fiable les boucles de 4 accords, et prendre ses candidats dans le jeu de données d'Unaite. L'appli ne l'appelle pas encore : c'est le prochain branchement.
 
@@ -75,7 +75,7 @@ Un morceau, c'est comme un corps. Il y a ce qu'on remarque tout de suite : la vo
 | Rythme | la batterie et les percussions : le « boum » (kick), le « tchak » (caisse claire), le « tss » (charleston), et les silences entre eux | une musique pleine ou aérée ; des coups placés entre les temps, qui donnent envie de bouger |
 | Tempo | la vitesse | celle qu'on compte, et celle qu'on ressent : un morceau à 144 battements par minute peut se ressentir à 72 |
 
-**Comment on mesure.** On part de l'extrait de 30 secondes que Deezer laisse écouter. Un premier programme sépare les instruments (voix, batterie, basse, le reste), comme si on démontait un gâteau couche par couche. D'autres programmes reconnaissent ensuite les accords, les notes et les temps, c'est-à-dire les pulsations sur lesquelles on tape du pied. Tous ces programmes sont des outils libres ; notre code qui les assemble s'écrit pendant le hackathon.
+**Comment on mesure** (le détail, couche par couche et outil par outil, est dans [`analyse-du-son.md`](analyse-du-son.md)). On part de l'extrait de 30 secondes que Deezer laisse écouter. Un premier programme sépare les instruments (voix, batterie, basse, le reste), comme si on démontait un gâteau couche par couche. D'autres programmes reconnaissent ensuite les accords, les notes et les temps, c'est-à-dire les pulsations sur lesquelles on tape du pied. Tous ces programmes sont des outils libres ; notre code qui les assemble s'écrit pendant le hackathon.
 
 ## Ta veine
 

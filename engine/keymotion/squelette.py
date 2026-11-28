@@ -294,6 +294,36 @@ TRAITS = {  # id : (couche, ce que ça veut dire, en mots simples)
     # Pas de trait « rapide » : au-delà de 130, on ne sait pas trancher entre le tempo compté et sa moitié.
 }
 
+# Les mêmes phrases pour l'appli, qui est en anglais. Un test vérifie qu'aucun trait n'en manque.
+TRAITS_EN = {
+    "basse_descend": "the bass walks down step by step",
+    "basse_monte": "the bass walks up step by step",
+    "basse_saute": "the bass jumps in wide leaps",
+    "accords_descendent": "the chords step down one after another",
+    "IV-V-I": "the IV–V–I cadence, which leads back home",
+    "ii-V-I": "the ii–V–I progression",
+    "cadence_rompue": "the deceptive cadence (V–vi): you expect home and land next door",
+    "bVII-IV-I": "the bVII–IV–I progression",
+    "boucle_pop": "the I–V–vi–IV loop",
+    "annees_50": "the fifties progression (I–vi–IV–V)",
+    "andalouse": "the Andalusian cadence, four chords stepping down",
+    "emprunt_iv": "a borrowed minor chord (the iv) in a major song",
+    "accords_enrichis": "rich chords (sevenths, ninths)",
+    "accords_longs": "chords held for a long time",
+    "accords_rapides": "chords that change every two beats or faster",
+    "mineur": "a minor colour, rather dark",
+    "majeur": "a major colour, rather bright",
+    "syncope": "lots of hits between the beats",
+    "aere": "an airy production, with space",
+    "dense": "a dense, full production",
+    "lent": "a slow tempo",
+}
+LANGUES = ("fr", "en")
+
+
+def phrase(trait, langue="fr"):
+    return TRAITS_EN[trait] if langue == "en" else TRAITS[trait][1]
+
 
 def traits(f):
     """Les traits présents dans un squelette ; un trait d'une couche non mesurée n'est ni présent ni absent."""
