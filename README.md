@@ -1,27 +1,53 @@
 # Hackathon Unaite × Deezer 2026
 
-Le code de l'équipe, écrit pendant le hackathon, du samedi 28 novembre (10 h) au dimanche 29 novembre (12 h), chez Deezer à Paris.
+**On trouve dans quelle veine tu aimes la musique, puis on te fait découvrir deux artistes qui débutent dans cette veine, avec un moyen simple de les soutenir.**
 
-**Track 1 · GenAI, applicatif : hyper-personnalisation**, « une écoute qui s'adapte à chaque personne ». L'évaluation porte sur le pitch (6 minutes) et la démo.
+Équipe : Aurian ([CodeurFort](https://github.com/CodeurFort)), Evgeny Kniazev ([kniazevgeny](https://github.com/kniazevgeny)), [vdmradj06](https://github.com/vdmradj06) et [Maxence-hzx](https://github.com/Maxence-hzx). Track 1 « GenAI, applicatif : hyper-personnalisation », chez Deezer à Paris, du samedi 28 novembre (10 h) au dimanche 29 novembre (12 h). Le jury juge un pitch de 6 minutes et la démo. Le nom du produit reste à choisir.
 
-**Le projet** : le squelette du son (titre provisoire). Mélodie, harmonie, basse, rythme et tempo sont mesurés dans les morceaux qu'on aime ; l'auditeur entend ce qui les relie, puis découvre des morceaux qui ont le même squelette. Le concept, les mesures de faisabilité et l'architecture proposée sont dans le dépôt de préparation [`deezer-hackathon-2026`](https://github.com/CodeurFort/deezer-hackathon-2026).
+## L'idée en une minute
+
+Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq couches : la mélodie et sa gamme, l'harmonie (les accords), la basse, le rythme et le tempo. Les morceaux que tu aimes partagent souvent quelque chose dans ce squelette sans que tu le saches, par exemple une basse qui descend marche par marche. Ce point commun, c'est **ta veine**.
+
+1. **On écoute les morceaux que tu aimes** sur ton compte Deezer.
+2. **On trouve ta veine** en mesurant leur squelette.
+3. **On te fait une playlist de 5 titres :** 3 titres que tu aimes déjà, et 2 titres d'artistes émergents dans ta veine.
+4. **Une pub audio te présente l'un des deux**, avec une voix fabriquée par Gradium. Elle te dit ce que sa musique a en commun avec la tienne.
+5. **Tu peux le soutenir** sur sa page de soutien (données fictives pour la démo).
+
+**Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
+
+## Où on en est (samedi 28 novembre, 14 h)
+
+- [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
+- [x] L'analyse du squelette testée avant l'événement : accords justes 96 % du temps, tempo juste 11 fois sur 11, basse qui descend confirmée à l'oreille 5 fois sur 5.
+- [x] Les accès Deezer de l'équipe ouverts : connexion, catalogue, compte Premium, SDK.
+- [x] La concurrence vérifiée : Spotify fait payer les artistes pour être mis en avant ; on n'a trouvé personne qui présente un artiste par le lien musical avec tes morceaux.
+- [ ] Demander au staff le crédit Gradium : il n'est pas attribué à notre équipe.
+- [ ] Demander au staff Unaite l'accès au jeu de données (popularité et empreintes audio des morceaux).
+- [ ] Choisir le kit de départ, Python ou TypeScript, et le lancer sur `localhost:3000`.
+- [ ] Réécrire l'analyse du squelette : le code de préparation ne peut pas être repris.
+- [ ] Choisir les 2 artistes émergents à partir du jeu de données.
+- [ ] Créer la playlist de 5 titres, si possible dans le compte Deezer.
+- [ ] La pub audio.
+- [ ] La page de soutien.
+- [ ] Le pitch et la démo, puis le rendu sur Discord avant dimanche midi.
+
+Le détail, les étapes horaires et le partage du travail proposés sont dans [`docs/projet.md`](docs/projet.md#comment-on-le-construit).
+
+## Les documents
+
+| Document | Pour quoi |
+| --- | --- |
+| [`docs/projet.md`](docs/projet.md) | tout le projet, expliqué simplement, avec un lexique |
+| [`docs/ressources-deezer.md`](docs/ressources-deezer.md) | ce que Deezer et Unaite nous fournissent, et comment l'ouvrir |
+| [`docs/marque.md`](docs/marque.md) | les mots du projet, à respecter partout |
+| [`docs/preparation/`](docs/preparation/) | la préparation du 24 au 26 novembre : mesures, concept, architecture |
+| [`REGISTRE.md`](REGISTRE.md) | le journal du travail, étape par étape |
+| [`app/`](app/) | le code |
 
 ## Les règles qui touchent ce dépôt
 
-- **Tout le code est écrit pendant le hackathon.** Librairies, API et modèles open source autorisés.
-- **Le SDK, les API et le jeu de données Deezer sont réservés au hackathon** : ni les kits, ni le corpus de playlists, ni aucune donnée Deezer ne doivent être commités ou publiés. Le `.gitignore` bloque les dossiers de données et les secrets.
-- **Rendu** dans le salon « soumissions » du Discord, avant la fin du code, dimanche à midi. Un rendu en retard n'est pas évalué.
-
-## Les outils fournis
-
-D'après la présentation d'ouverture, les accès se récupèrent dans « Mes accès » sur [unaite.deezer.events](https://unaite.deezer.events) :
-
-- **SDK web et mobile** ; lecture intégrale des morceaux avec le compte Premium de l'équipe (Authorization Code + PKCE, scope `all`).
-- **API REST et GraphQL** : catalogue (Client Credentials côté serveur) et données de l'utilisateur connecté ; playground sur `localhost:3000/playground` dans le kit.
-- **Kits Python et TypeScript** : OAuth, API, lecteur web, et un relais local qui garde les secrets côté serveur.
-- **Corpus de playlists** : playlists, titres associés, métadonnées et embeddings.
-- **Gradium** : modèles vocaux temps réel.
-
-## Le suivi
-
-Chaque étape est consignée dans le [registre](REGISTRE.md).
+- **Tout le code s'écrit pendant le hackathon.** Librairies, API et modèles libres autorisés.
+- **Rien de Deezer n'entre dans le dépôt** : ni données, ni kits, ni SDK, ni identifiants. Le `.gitignore` les bloque ; les accès vont dans `prive/`, qui ne quitte pas l'ordinateur.
+- **Après le hackathon**, on supprime tout ce que Deezer a fourni, puis chacun signe l'annexe de suppression.
+- **Le rendu** se fait dans le salon « soumissions » du Discord avant dimanche midi. En retard, il n'est pas évalué.

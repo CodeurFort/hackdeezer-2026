@@ -1,0 +1,246 @@
+# Le projet, expliqué simplement
+
+Mis à jour le samedi 28 novembre 2026 à 14 h. Tout ce qu'on sait du projet et où on en est. C'est écrit pour qu'un collégien comprenne : chaque mot technique est expliqué la première fois, et le [lexique](#lexique) les reprend tous.
+
+## En une phrase
+
+On trouve **dans quelle veine tu aimes la musique** en regardant le squelette des morceaux que tu écoutes, puis on te présente **deux artistes qui débutent** dans cette veine, et on te donne un moyen simple de **les soutenir**.
+
+## Le problème
+
+- **Pour toi.** Les applis te proposent surtout des artistes qui ressemblent à ceux que tu écoutes déjà, ou ce que tout le monde écoute. Elles ne te disent presque jamais *pourquoi* un morceau te plaît.
+- **Pour les artistes qui débutent.** Ils sont noyés dans la masse. En juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés à Deezer chaque jour : environ 90 000 par jour ([Deezer, juillet 2026](https://newsroom-deezer.com/fr/2026/07/musique-ia-depasse-50-pourcent-uploads-deezer/)).
+- **Payer pour se faire entendre ne marche pas pour eux.** Chez Spotify, la pub la plus visible (Marquee, un écran entier à l'ouverture de l'appli) n'est ouverte qu'aux artistes qui ont au moins 5 000 auditeurs par mois dans le pays visé. L'autre outil (Discovery Mode) les met en avant, mais Spotify garde alors 30 % de ce que rapportent ces écoutes ([CD Baby, avril 2026](https://diymusician.cdbaby.com/music-promotion/spotify-for-artists-campaign-kit/)).
+
+## Le parcours
+
+```mermaid
+flowchart LR
+    A["Les morceaux<br/>que tu aimes"] --> B["Ta veine<br/>(leur squelette commun)"]
+    B --> C["Ta playlist de 5 titres<br/>3 que tu aimes + 2 artistes émergents"]
+    C --> D["La pub audio<br/>présente l'un des deux"]
+    D --> E["La page de soutien"]
+```
+
+1. **On écoute les morceaux que tu aimes.** Tu te connectes à ton compte Deezer dans notre appli, et on lit tes titres favoris.
+2. **On trouve ta veine.** On analyse le squelette de chaque morceau, puis on cherche ce qui revient chez toi plus souvent que chez tout le monde.
+3. **On te fait une playlist de 5 titres :** 3 titres que tu aimes déjà, d'artistes connus, et 2 titres d'artistes émergents (qui débutent) choisis parce qu'ils sont dans ta veine.
+4. **Une pub audio te présente l'un des deux.** Une voix fabriquée avec Gradium te dit qui c'est, et ce que sa musique a en commun avec la tienne.
+5. **Tu peux le soutenir.** Un bouton t'emmène sur sa page de soutien. Pour la démo, ses chiffres sont fictifs, et c'est écrit à l'écran.
+
+## Le squelette du son
+
+Un morceau, c'est comme un corps. Il y a ce qu'on remarque tout de suite : la voix, le style, le genre. Et il y a ce qui le tient debout, en dessous : **le squelette**. Il a cinq couches.
+
+| Couche | Ce que c'est | Un exemple de ce qu'on mesure |
+| --- | --- | --- |
+| Mélodie et gamme | l'air qu'on fredonne, et les notes qu'il utilise, qui donnent une couleur plutôt lumineuse ou plutôt sombre | des notes seules ou des accords ; des notes qui « frottent » avant de se poser (les appoggiatures, celles qui donnent des frissons chez Adele) |
+| Harmonie | les accords (plusieurs notes jouées ensemble) et l'ordre dans lequel ils s'enchaînent | une suite qu'on retrouve d'un morceau à l'autre ; des accords enrichis (septièmes, neuvièmes) ; un accord tenu longtemps ou changé souvent |
+| Basse | la ligne la plus grave | elle monte, elle descend marche par marche, elle saute ; une basse de rap (808) ou une basse qui vibre (reese) |
+| Rythme | la batterie et les percussions : le « boum » (kick), le « tchak » (caisse claire), le « tss » (charleston), et les silences entre eux | une musique pleine ou aérée ; des coups placés entre les temps, qui donnent envie de bouger |
+| Tempo | la vitesse | celle qu'on compte, et celle qu'on ressent : un morceau à 144 battements par minute peut se ressentir à 72 |
+
+**Comment on mesure.** On part de l'extrait de 30 secondes que Deezer laisse écouter. Un premier programme sépare les instruments (voix, batterie, basse, le reste), comme si on démontait un gâteau couche par couche. D'autres programmes reconnaissent ensuite les accords, les notes et les temps, c'est-à-dire les pulsations sur lesquelles on tape du pied. Tous ces programmes sont des outils libres ; notre code qui les assemble s'écrit pendant le hackathon.
+
+## Ta veine
+
+C'est le mot d'Aurian. **Ta veine, c'est ce que les morceaux que tu aimes ont en commun dans leur squelette, plus souvent que chez tout le monde.**
+
+Exemple : 4 de tes 5 morceaux préférés ont une basse qui descend marche par marche, alors que c'est rare dans le reste de la musique. C'est un trait de ta veine. On compare toujours avec le reste du catalogue, sinon on ne trouverait que des banalités : presque toutes les chansons ont une batterie.
+
+Ta veine ne dépend pas du genre. Une basse qui descend se retrouve dans le rap d'aujourd'hui comme chez Ray Charles en 1961 : c'est pour ça qu'elle peut te faire découvrir des artistes que les genres ne t'auraient jamais montrés.
+
+## Le jeu de données
+
+Pour trouver des artistes émergents dans ta veine, il faut un grand tableau de morceaux à comparer : un **jeu de données**. Le nôtre a deux parties.
+
+1. **Le jeu de données de Deezer**, fourni pour le hackathon sur la [plateforme Unaite](https://hackdeezer.unaite.fr/info). Pour chaque morceau, il donne :
+    - le titre, l'album et l'artiste ;
+    - un **rang de popularité**, de 1 (le moins écouté) à 1 000 000 (le plus écouté) : c'est lui qui dit qui est connu et qui débute ;
+    - une **empreinte audio** : une liste de nombres qui résume le son du morceau. Deux morceaux qui sonnent pareil ont des empreintes proches ;
+    - une **empreinte d'écoute** : des morceaux souvent écoutés ensemble ont des empreintes proches ;
+    - un extrait des paroles, quand il existe.
+2. **Nos mesures du squelette**, qu'on ajoute nous-mêmes. Séparer les instruments prend environ 23 secondes par extrait sur un ordinateur portable, donc on ne peut pas tout analyser. On fait en deux temps :
+    1. l'empreinte audio repère vite, dans tout le jeu de données, les morceaux d'artistes émergents qui sonnent comme les tiens ;
+    2. on analyse le squelette de ces quelques dizaines de candidats seulement, pour confirmer qu'ils sont dans ta veine et pouvoir dire pourquoi.
+
+**Qui est « émergent » ?** C'est une règle à fixer ensemble. Pour se donner une idée, voici le nombre de fans sur Deezer d'artistes que Deezer a choisis pour son programme Deezer Next, comparés à des artistes connus (API publique Deezer, 28 novembre 2026) :
+
+| Artiste | Statut | Fans sur Deezer |
+| --- | --- | --- |
+| Fallon | Deezer Next 2026 | 5 108 |
+| Heroe | Deezer Next 2026 | 11 942 |
+| Sherifflazone | Deezer Next 2025 | 15 867 |
+| Victorien | Deezer Next 2025 | 16 780 |
+| Miki | Deezer Next 2025 | 58 124 |
+| Marguerite | Deezer Next 2025 | 78 922 |
+| Timar | Deezer Next 2026 | 180 712 |
+| RnBoi | Deezer Next 2025 | 336 168 |
+| Angèle | Deezer Next autrefois, aujourd'hui grand public | 1 768 985 |
+| PLK | Deezer Next autrefois, aujourd'hui grand public | 2 440 335 |
+| Aya Nakamura | grand public, pour comparer | 2 802 523 |
+
+Six des huit artistes Deezer Next 2025-2026 retrouvés ont moins de 100 000 fans ; les artistes connus en ont plus d'un million. Attention : on a cherché par nom, et le premier résultat peut être un homonyme. Il faut le vérifier avant d'utiliser ces chiffres au pitch.
+
+## Ta playlist de 5 titres
+
+- **3 titres que tu aimes déjà**, d'artistes connus. On prend ceux qui représentent le mieux ta veine. Ils servent de repères : la playlist sonne comme chez toi, et les nouveaux venus arrivent entre deux morceaux que tu adores.
+- **2 titres d'artistes émergents**, les plus proches de ta veine dans le jeu de données. Jamais deux fois le même artiste.
+- **Chaque titre porte sa raison**, tirée des mesures : « la basse descend comme dans tes favoris », « des accords tenus deux temps, comme chez toi ».
+- **Si c'est possible, la playlist se crée directement dans ton compte Deezer.** La documentation de Deezer a une page « Playlist management » : il reste à vérifier qu'on peut le faire avec nos accès.
+
+## La pub audio
+
+Une courte présentation, une trentaine de secondes, dite par une voix fabriquée avec **Gradium**, l'entreprise française partenaire du hackathon dont l'IA fait des voix naturelles en français. Elle présente l'un des deux artistes émergents, juste avant son titre, comme une pub à la radio, mais qui parlerait de ta musique.
+
+Une IA écrit le texte, mais elle n'invente rien : elle ne dit que ce qu'on a mesuré et ce que Deezer sait de l'artiste. Exemple de forme (les crochets sont remplis par les vraies données) :
+
+> « Tu aimes quand la basse descend, marche après marche ? [Artiste] aussi. Dans [titre], elle descend comme dans [ton morceau préféré]. [Artiste] a [nombre] fans sur Deezer : tu peux être parmi les premiers. »
+
+**À régler :** le crédit Gradium n'est pas encore attribué à notre équipe. Il faut le demander au staff.
+
+## La page de soutien
+
+C'est la page où tu peux aider l'artiste qu'on vient de te présenter. Aurian l'appelle la « plateforme de rémunération ». Pour la démo, elle utilise des **données fictives**, annoncées comme telles à l'écran. On pourra y voir par exemple :
+
+- s'abonner pour soutenir l'artiste chaque mois, comme sur Patreon ;
+- le suivre sur Deezer et ajouter ses titres à ses favoris ;
+- découvrir ses prochains concerts ;
+- voir combien de personnes le soutiennent déjà.
+
+## Deezer Next, et comment payer les artistes (piste pour le pitch)
+
+Ce que Deezer fait déjà, vérifié sur ses pages :
+
+- **Deezer Next** est le programme de Deezer pour les artistes émergents, depuis 2017. Les équipes éditoriales choisissent chaque année quelques artistes et les mettent en avant : sur la page d'accueil, dans les playlists et dans Flow, sur Instagram et TikTok, avec du mentorat. Angèle, Tiakola, Pomme et PLK y sont passés. En 2025, 5 des 9 artistes choisis sont entrés dans le top 100 de Deezer ([Deezer, mars 2026](https://newsroom-deezer.com/fr/2026/03/deezer-next-2026/)). Deezer Next donne de la visibilité ; on n'a pas trouvé de paiement direct.
+- **Le modèle Artist-Centric**, lancé en France fin 2023 : Deezer paie double les « artistes professionnels », ceux qui font au moins 1 000 écoutes par mois par au moins 500 personnes différentes. Il donne encore un double bonus aux titres que les fans choisissent activement, pour réduire le poids de ce que l'algorithme passe ([Deezer, septembre 2023](https://newsroom-deezer.com/fr/2023/09/universal-music-group-et-deezer-lancent-le-premier-modele-de-streaming-musical-centre-sur-lartiste-artist-centric/)).
+- **Deezer Club** donne aux abonnés payants, en France et au Brésil, des places de concert, des préventes et des écoutes en avant-première, avec des artistes établis comme émergents. En 2025 : 275 concours en France, 4,9 millions de visites par mois ([Deezer, août 2026](https://newsroom-deezer.com/fr/2026/08/deezer-club-concerts-acces-vip-remix/)).
+
+Notre piste, **à explorer au pitch et pas à présenter comme un partenariat** :
+
+- Deezer Next choisit quelques artistes par an et les montre à tout le monde. Notre outil pourrait présenter chaque artiste émergent aux personnes qui sont dans sa veine.
+- Chaque auditeur qu'on lui amène le rapproche du seuil des 500 personnes par mois qui double sa rémunération. Et s'il revient de lui-même, ses écoutes pourraient compter dans le second bonus : à vérifier avec Deezer.
+- La page de soutien pourrait devenir un espace de Deezer Club pour les artistes Deezer Next.
+
+## Ce qui existe déjà ailleurs
+
+| Qui | Quoi | La différence avec nous |
+| --- | --- | --- |
+| Spotify Marquee et Showcase | une pub plein écran ou une bannière, payée par l'artiste ou son label ; Marquee demande au moins 5 000 auditeurs par mois ([CD Baby](https://diymusician.cdbaby.com/music-promotion/spotify-for-artists-campaign-kit/)) | nous, l'artiste ne paie pas, et la pub dit à l'auditeur ce qui, dans la musique, le relie à ses morceaux |
+| Spotify Discovery Mode | plus de place dans les recommandations, contre 30 % des revenus de ces écoutes ; très critiqué par les artistes ([MusicTech, 2023](https://musictech.com/news/music/artists-criticise-spotify-discovery-mode-royalties/)) | nous, la mise en avant doit faire gagner plus à l'artiste, pas moins |
+| Audiomack Supporters | les fans achètent des badges pour soutenir un titre, depuis décembre 2021 ([Wikipédia](https://en.wikipedia.org/wiki/Audiomack)) | le soutien direct existe ; nous, on le relie au moment où tu découvres l'artiste, et à la raison musicale |
+| SoundCloud | des titres réservés aux abonnés de l'artiste, depuis mars 2026 ([Digital Music News](https://www.digitalmusicnews.com/2026/03/30/soundcloud-follower-exclusive-releases-launch/)) | un outil pour garder des fans déjà là ; nous, on en amène de nouveaux |
+| Deezer Next | une sélection faite à la main, quelques artistes par an | nous, une sélection pour chaque auditeur, selon sa veine |
+
+On n'a rien trouvé qui présente un artiste émergent par une voix qui explique le lien musical avec tes propres morceaux. « Rien trouvé » ne veut pas dire « ça n'existe pas » : ce sont des recherches du 28 novembre 2026.
+
+## Ce qu'on a déjà prouvé
+
+Avant le hackathon, on a mesuré si l'analyse du squelette marche sur de vrais extraits. Le détail est dans [`preparation/faisabilite.md`](preparation/faisabilite.md) et [`preparation/concept.md`](preparation/concept.md).
+
+| Ce qu'on mesure | Résultat | Fiabilité |
+| --- | --- | --- |
+| Les accords | justes 96 % du temps sur les accords simples | solide |
+| Le tempo | juste sur 11 morceaux sur 11, en acceptant la vitesse comptée ou la vitesse ressentie | solide |
+| La basse qui descend | confirmée à l'oreille sur 5 morceaux sur 5 | solide |
+| Les notes qui frottent | Someone Like You d'Adele arrive en tête de 10 morceaux, avec 16 par minute, comme le dit la recherche | tendance nette, à confirmer |
+| La couleur de la gamme | juste une fois sur deux | on la présente comme une couleur, avec un niveau de confiance |
+| Le type de basse | la basse qui vibre (reese) se reconnaît ; la basse de rap (808) et la basse de synthé se confondent encore | à améliorer |
+
+Le code de ces mesures n'est pas réutilisé : le règlement demande que le code soit écrit pendant le hackathon. On reprend les méthodes et les chiffres, et on réécrit.
+
+## Comment on le construit
+
+```mermaid
+flowchart TB
+    N["Navigateur"] --> A["Notre appli sur l'ordinateur<br/>localhost:3000, à partir d'un kit Deezer"]
+    A -->|connexion| O["Compte Deezer de l'auditeur"]
+    A -->|favoris, playlist| P["Pipe, l'API GraphQL de Deezer"]
+    A --> S["Service d'analyse du squelette<br/>(Python)"]
+    S --> X["Extraits de 30 secondes"]
+    A --> D["Jeu de données<br/>popularité et empreintes"]
+    A --> G["Gradium<br/>la voix de la pub"]
+    A --> M["Page de soutien<br/>données fictives"]
+```
+
+- **L'appli tourne sur l'ordinateur de démo**, à l'adresse `localhost:3000` : la connexion à Deezer n'accepte que cette adresse. On part d'un des deux kits fournis (Python ou TypeScript), qui savent déjà se connecter, chercher et lire un morceau.
+- **Pipe** est la porte d'entrée de Deezer pour lire les favoris d'un auditeur et, peut-être, créer sa playlist. Les pages « User Personal library management » et « Playlist management » de la référence disent comment : à vérifier en premier.
+- **Le service d'analyse** mesure le squelette des extraits : accords, temps, basse, rythme.
+- **Le jeu de données** se télécharge sur la plateforme Unaite, une fois l'équipe validée par leur staff. Il ne sort jamais de nos ordinateurs.
+- Ce qu'on nous fournit, et comment l'ouvrir : [`ressources-deezer.md`](ressources-deezer.md).
+
+### Qui fait quoi (proposition à valider ensemble)
+
+| Bloc | Ce qu'il contient |
+| --- | --- |
+| 1. Le squelette | réécrire l'analyse en Python : accords, temps, basse, rythme ; la servir à l'appli |
+| 2. Les données | le jeu de données ; la règle « émergent » ; trouver les candidats par l'empreinte audio ; retrouver leurs titres sur Deezer |
+| 3. L'appli | le kit sur `localhost:3000`, la connexion Deezer, les favoris, la playlist, le lecteur, les écrans dans l'esprit de Deezer |
+| 4. La pub et le soutien | le texte de la pub, la voix Gradium, la page de soutien, le pitch |
+
+### Les étapes jusqu'à dimanche midi (proposition)
+
+| Quand | Ce qui doit marcher |
+| --- | --- |
+| Samedi 17 h | le kit tourne, la connexion Deezer marche, on lit les favoris ; un extrait analysé de bout en bout |
+| Samedi 21 h | le jeu de données est chargé ; la liste des artistes émergents ; la veine calculée sur un compte |
+| Dimanche 1 h | la playlist de 5 titres, avec ses raisons |
+| Dimanche 5 h | la pub audio jouée avant le titre de l'artiste |
+| Dimanche 8 h | la page de soutien ; tout le parcours d'un bout à l'autre |
+| Dimanche 10 h | on arrête de coder ; répétition de la démo et du pitch ; une vidéo de la démo en secours |
+| Dimanche 11 h 30 | rendu dans le salon « soumissions » du Discord, au plus tard à midi |
+
+Si on prend du retard, on coupe dans cet ordre : la création de la playlist dans le compte Deezer (on la montre dans notre appli), puis les détails du rythme, puis la page de soutien réduite à une seule carte.
+
+## À décider ensemble
+
+- [ ] Le nom du produit : Squelette, Radiographie, Sous la peau, ou un autre.
+- [ ] Le kit de départ : Python ou TypeScript.
+- [ ] La règle « émergent » : un seuil de popularité dans le jeu de données, un nombre de fans, ou les deux.
+- [ ] Quel compte Deezer sert à la démo : celui de l'équipe, avec des favoris choisis, ou celui d'un juré.
+- [ ] Quelle IA écrit le texte de la pub.
+- [ ] L'avatar 3D et l'agent vocal prévus le 26 novembre : ils ne sont pas dans le nouveau parcours ; on les garde ou pas ?
+
+## Les règles à respecter
+
+- **Le code s'écrit pendant le hackathon.** Librairies, API et modèles libres autorisés.
+- **Rien de Deezer ne va dans le dépôt** : ni données, ni kits, ni SDK, ni identifiants. Le `.gitignore` les bloque, et les accès sont rangés dans un dossier `prive/` qui ne quitte pas l'ordinateur.
+- **Après le hackathon**, on supprime tout ce que Deezer nous a fourni, puis chacun signe l'annexe de suppression.
+- **Le rendu** se fait dans le salon « soumissions » du Discord avant dimanche midi. En retard, il n'est pas évalué.
+
+## Lexique
+
+| Mot | Ce que ça veut dire |
+| --- | --- |
+| Accord | plusieurs notes jouées en même temps, par exemple do, mi et sol |
+| API | une porte d'entrée par laquelle un programme demande des informations à un service, ici Deezer |
+| Appoggiature | une note qui frotte avec l'accord avant de glisser vers une note qui va bien ; elle donne souvent des frissons |
+| Artiste émergent | un artiste qui débute, encore peu connu |
+| Artist-Centric | la façon dont Deezer paie les artistes en France depuis fin 2023 |
+| Basse | le son le plus grave d'un morceau |
+| Caisse claire, charleston, kick | les trois sons de base de la batterie : « tchak », « tss » et « boum » |
+| Connexion Deezer (PKCE) | une façon sûre de te connecter à ton compte sans donner ton mot de passe à notre appli |
+| Données fictives | des chiffres inventés pour la démo, annoncés comme tels |
+| Deezer Next | le programme de Deezer qui aide des artistes émergents depuis 2017 |
+| Empreinte (embedding) | une liste de nombres qui résume un morceau ; deux morceaux proches ont des empreintes proches |
+| Extrait | les 30 secondes d'un morceau que Deezer laisse écouter librement ; c'est ce qu'on analyse |
+| Gamme | les notes qu'un morceau utilise ; elle lui donne sa couleur, lumineuse ou sombre |
+| Gradium | une entreprise française dont l'IA fabrique des voix naturelles ; partenaire du hackathon |
+| Jeu de données | un grand tableau d'informations ; ici, des morceaux avec leur popularité et leurs empreintes |
+| `localhost:3000` | l'adresse de l'appli quand elle tourne sur ton propre ordinateur |
+| Pipe | l'API de Deezer qui répond en GraphQL, une façon de poser des questions précises |
+| Rang de popularité | de 1 (le moins écouté) à 1 000 000 (le plus écouté) |
+| Squelette | ce qui tient un morceau debout sous son style : ses cinq couches |
+| Suite d'accords | l'ordre dans lequel les accords s'enchaînent |
+| Syncope | un coup placé entre deux temps, qui donne envie de bouger |
+| Tempo | la vitesse, en battements par minute |
+| Veine | ce que tes morceaux préférés ont en commun dans leur squelette, plus souvent que chez tout le monde |
+
+## Sources
+
+Pages ouvertes le 28 novembre 2026, sauf mention contraire :
+
+- Deezer : [Deezer Next 2026](https://newsroom-deezer.com/fr/2026/03/deezer-next-2026/), [Deezer Next 2025](https://newsroom-deezer.com/fr/2025/01/deezer-next-un-tremplin-pour-les-talents-emergents/), [Artist-Centric](https://newsroom-deezer.com/fr/2023/09/universal-music-group-et-deezer-lancent-le-premier-modele-de-streaming-musical-centre-sur-lartiste-artist-centric/), [Deezer Club](https://newsroom-deezer.com/fr/2026/08/deezer-club-concerts-acces-vip-remix/), [musique IA](https://newsroom-deezer.com/fr/2026/07/musique-ia-depasse-50-pourcent-uploads-deezer/), nombre de fans par l'[API publique](https://developers.deezer.com/api).
+- Jeu de données : [plateforme Unaite](https://hackdeezer.unaite.fr/info).
+- Concurrence : [CD Baby sur Marquee, Showcase et Discovery Mode](https://diymusician.cdbaby.com/music-promotion/spotify-for-artists-campaign-kit/), [MusicTech sur Discovery Mode](https://musictech.com/news/music/artists-criticise-spotify-discovery-mode-royalties/), [Wikipédia sur Audiomack](https://en.wikipedia.org/wiki/Audiomack), [Digital Music News sur SoundCloud](https://www.digitalmusicnews.com/2026/03/30/soundcloud-follower-exclusive-releases-launch/) (vu le 24 novembre).
+- Ce qui existe déjà chez Deezer et ses concurrents, en détail : le [doc de contexte](https://claude.ai/artifact/Lp3ErLQGPmYRccJXam1nt3) d'Aurian (24 novembre).

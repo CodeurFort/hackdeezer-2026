@@ -1,8 +1,40 @@
 # Registre du travail de Claude, pendant le hackathon
 
-Chaque étape a ici une entrée datée, la plus récente en haut. La préparation (24 au 26 novembre) est dans le [registre du dépôt de préparation](https://github.com/CodeurFort/deezer-hackathon-2026/blob/main/REGISTRE.md).
+Chaque étape a ici une entrée datée, la plus récente en haut. La préparation (24 au 26 novembre) est dans [`docs/preparation/registre.md`](docs/preparation/registre.md).
 
 ## 28 novembre 2026
+
+### L'idée évolue, les ressources Deezer sont ouvertes, tout est documenté pour tous (13 h 15 – 14 h 30)
+
+- **Demande d'Aurian** :
+  - garder en local les scripts de préparation, et s'assurer qu'on a tout avant de supprimer l'ancien dépôt ;
+  - mettre ce dépôt à jour avec l'idée qui a évolué : un jeu de données, une playlist de 5 titres (3 d'artistes connus que l'auditeur aime, 2 d'artistes émergents dans sa veine), une pub faite avec Gradium pour présenter un des artistes émergents, une plateforme de rémunération en données fictives, et Deezer Next comme piste pour le pitch ;
+  - exploiter les ressources de Deezer Access sans mettre les secrets en clair dans la conversation ;
+  - tout documenter pour qu'un collégien comprenne.
+- **Sauvegarde de la préparation**, dans `~/Desktop/deezer`, inventaire dans son `SAUVEGARDE.md` :
+  - GitHub n'avait rien de plus que la copie locale : une seule branche, aucun tag, wiki, version publiée, ticket, PR, exécution Actions ni fork ;
+  - les 23 fichiers de scripts sont restaurés depuis le commit `929880c`, identiques octet pour octet ;
+  - l'historique tient en un seul fichier (`git bundle`), vérifié par un clone : 14 commits ;
+  - les données et résultats restés dans le dossier temporaire de Claude sont copiés : Chordonomicon, extraits, pistes séparées, résultats JSON, versions exactes des bibliothèques ;
+  - les 326 fichiers ont une empreinte SHA-256, et la vérification passe sans échec.
+  - **L'ancien dépôt peut être supprimé.**
+- **Ressources Deezer**, lues par un script qui ne montre jamais les secrets. Il les lit dans le fichier d'Aurian et range tout dans `prive/` (ignoré par Git, lisible seulement par sa session) :
+  - prêts : connexion PKCE, connexion serveur au catalogue, compte Premium, `.env` des kits, jeton JFrog (jusqu'au 30 novembre, 17 h 06) ;
+  - **pas attribué** : le crédit Gradium ;
+  - le jeu de données est sur la plateforme Unaite, à part : rang de popularité, empreinte audio et empreinte d'écoute de chaque morceau. **Accès à demander au staff Unaite** ;
+  - **contrainte** : la connexion Deezer n'accepte que `http://localhost:3000/callback`, donc la démo tourne sur un ordinateur, pas sur Vercel ;
+  - **après le hackathon** : tout supprimer, puis signer l'annexe de suppression.
+- **Faits vérifiés pour le pitch**, sources dans `docs/projet.md` :
+  - Deezer Next : depuis 2017, de la visibilité et du mentorat, pas de paiement direct trouvé ; 5 des 9 artistes de 2025 entrés dans le top 100 ;
+  - fans sur Deezer : 6 des 8 artistes Deezer Next 2025-2026 retrouvés en ont moins de 100 000, contre plus d'un million pour les artistes connus ;
+  - Artist-Centric : double bonus à partir de 1 000 écoutes par 500 personnes en un mois, et second bonus pour les titres que les fans choisissent activement ;
+  - concurrence : Spotify Marquee demande au moins 5 000 auditeurs par mois, et Discovery Mode retire 30 % des revenus.
+- **Documentation** : `README.md` et `docs/projet.md` écrits pour un collégien, avec un lexique ; `docs/ressources-deezer.md` ; `docs/marque.md` fixe les mots du projet (cinq couches, ta veine, la playlist 3 + 2, artiste émergent).
+- **Préparation importée** dans `docs/preparation/` (idée, faisabilité, concept, architecture, registre), liens réparés. Un écart de canon est corrigé : `architecture.md` parlait de « trois familles de critères » là où le concept en compte cinq.
+- **Pièges rencontrés** :
+  - le portail Unaite refuse une connexion qui n'annonce pas sa provenance (erreur 403) : il faut envoyer l'en-tête `Origin`, comme un navigateur ;
+  - le `.npmrc` téléchargé contient le jeton JFrog en clair : `.npmrc`, `pip.conf` et `.pypirc` sont ajoutés au `.gitignore`, avec `prive/` et les `.rtf`.
+- **À faire maintenant** : demander le crédit Gradium et l'accès au jeu de données ; choisir le kit ; trancher les décisions listées dans `docs/projet.md`.
 
 ### Ouverture du dépôt du hackathon
 

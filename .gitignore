@@ -30,3 +30,13 @@ dist/
 
 # Système
 .DS_Store
+
+# Accès et documents privés (identifiants, clés) : jamais dans le dépôt
+prive/
+deezer_access.*
+*.rtf
+*.rtfd/
+# Registres de paquets (JFrog) : leurs fichiers de configuration portent des jetons
+.npmrc
+pip.conf
+.pypirc
