@@ -159,3 +159,29 @@ class Budget(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrechaufferTitres(unittest.TestCase):
+    def test_analyse_les_titres_et_leurs_candidats_sans_attendre(self):
+        lances, fait = [], threading.Event()
+
+        def lancer(titres):
+            lances.append([t["id"] for t in titres])
+            if len(lances) == 2:
+                fait.set()
+            return {}
+
+        with mock.patch.object(sv.deezer, "titre", fiche), mock.patch.object(sv.cache, "lancer", lancer), \
+                mock.patch.object(sv, "candidats_emergents", lambda titres: ([fiche(100), fiche(101)], {})):
+            self.assertEqual(sv.route_prechauffer({"ids": [1, 2]}), {"lance": 2})
+            self.assertTrue(fait.wait(2))
+        self.assertEqual(lances, [[1, 2], [100, 101]])
+
+    def test_refuse_des_ids_mal_formes(self):
+        for corps in ({}, {"ids": []}, {"ids": "1"}, {"ids": [True]}):
+            with self.assertRaises(ValueError):
+                sv.route_prechauffer(corps)
+
+    def test_le_budget_est_verifie_avant_deezer(self):
+        with self.assertRaises(ValueError):
+            sv.calculer_playlist({"seeds": [1], "budget_s": 0})

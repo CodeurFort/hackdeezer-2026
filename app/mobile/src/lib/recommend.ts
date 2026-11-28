@@ -7,6 +7,22 @@ import type { LayerId } from './priorities';
 const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
 export const engineConfigured = Boolean(ENGINE);
 
+/**
+ * Head start: as soon as a song is picked, liked or added, the engine analyses it and the emerging artists around it
+ * (POST /prechauffer answers at once). "Start the mix" and Exploration then find most of the work done.
+ */
+export function warm(ids: number[]) {
+  if (!ENGINE || ids.length === 0) return;
+  fetch(`${ENGINE}/prechauffer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  }).catch(() => {}); // a missed head start only means the real request does the work
+}
+
+// Exploration waits at most this long for the emerging artists' analyses, then digs with those ready.
+const EXPLORE_BUDGET_S = 8;
+
 // One request per mix asked for, shared by the head start the store gives it and by "Create my mix".
 const asked = new Map<string, Promise<Track[]>>();
 
@@ -89,7 +105,12 @@ export async function explore(loved: number[], picks: Track[], weights: Partial<
   const vein = await veinOf(loved).catch(() => null);
   const seeds = vein?.seeds ?? (loved.length > 0 ? loved : picks.map((t) => t.id)).slice(0, 3);
   if (seeds.length === 0) return { tracks: [] as Track[], vein: null };
-  const body: { seeds: number[]; langue: 'en'; n_emergents: number; poids?: typeof weights } = { seeds, langue: 'en', n_emergents: WIDE_POOL };
+  const body: { seeds: number[]; langue: 'en'; n_emergents: number; budget_s: number; poids?: typeof weights } = {
+    seeds,
+    langue: 'en',
+    n_emergents: WIDE_POOL,
+    budget_s: EXPLORE_BUDGET_S,
+  };
   if (Object.keys(weights).length > 0) body.poids = weights;
   const tracks = await once(JSON.stringify(body), () => engineMix(body));
   // Only the emerging artists: aiming wide, Mo does not play back what the listener already knows.

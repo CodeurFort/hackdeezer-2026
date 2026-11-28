@@ -8,7 +8,10 @@ POST /squelette    {"ids": [3135556]}                       → le squelette de 
 POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent", "poids": {"rythme": 0.75, "basse": 0.25}}
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
                    (poids : facultatif ; une couche absente vaut 0 ; sans poids, chaque couche compte autant ;
-                    n_emergents : 2 par défaut, de 1 à 10, classés du plus proche au moins proche)
+                    n_emergents : 2 par défaut, de 1 à 10, classés du plus proche au moins proche ;
+                    budget_s : facultatif, n'attendre les analyses des candidats que ce nombre de secondes)
+POST /prechauffer  {"ids": [ids]}                            → répond tout de suite ; en arrière-plan, analyse ces titres
+                   et les candidats émergents de leurs artistes : le mix ou l'exploration qui suit les trouve prêts
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
 POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
 POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
@@ -199,7 +202,31 @@ def calculer_playlist(corps):
     # au moins proche, pour en tirer 2 au sort et varier la playlist sans sortir de la veine. Vérifié lui aussi avant Deezer.
     n_emergents = max(1, min(int(corps.get("n_emergents", 2)), 10))
     langue = _langue(corps)
-    return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut)
+    budget = corps.get("budget_s")  # l'Exploration : mieux vaut un mix un peu moins fouillé tout de suite
+    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float)) or not 1 <= budget <= 60):
+        raise ValueError("budget_s : un nombre de secondes entre 1 et 60")
+    return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut, budget=budget)
+
+
+def _prechauffer_titres(ids):
+    """Analyse ces titres et les candidats émergents de leurs trois premiers, sans que personne n'attende.
+    Silencieux : en cas d'échec, la demande suivante refera tout elle-même."""
+    try:
+        titres = [t for t in _seeds(ids) if t.get("preview")]
+        cache.lancer(titres)
+        candidats, _ = candidats_emergents(titres[:3])
+        cache.lancer(candidats)
+    except Exception:
+        pass
+
+
+def route_prechauffer(corps):
+    """Dès qu'un titre est choisi, aimé ou ajouté : le travail commence avant même « Start the mix »."""
+    ids = corps.get("ids")
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        raise ValueError("ids : une liste d'identifiants de titres Deezer")
+    threading.Thread(target=_prechauffer_titres, args=(ids[:40],), daemon=True).start()
+    return {"lance": len(ids[:40])}
 
 
 def composer(titres, corps, n_emergents, langue, debut, budget=None):
@@ -426,7 +453,8 @@ ROUTES_COMPTE = {"/longue-vue": route_longue_vue, "/compte/deconnexion": route_d
                  "/compte/playlist": route_playlist_deezer}
 
 ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour,
-          "/similarites": route_similarites, "/grappes": route_grappes}
+          "/similarites": route_similarites, "/grappes": route_grappes,
+          "/prechauffer": route_prechauffer}
 
 
 class Api(BaseHTTPRequestHandler):
