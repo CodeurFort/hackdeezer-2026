@@ -4,6 +4,17 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Le correctif d'Eugene refait après la fusion (17 h 44 – 17 h 46)
+
+- **Pourquoi** : la fusion des priorités avait changé `recommend.ts` et `playlist.tsx`, et `engine/brancher-l-appli.patch` ne s'appliquait plus (`git apply --check`).
+- **Fait** : le correctif refait sur `db13921`, en gardant le travail de Vadim. Raisons en anglais, priorités et commande partent ensemble, et « Remix » garde le classement de l'auditeur. La notice recopie le nouveau correctif.
+- **Vérifié** :
+  - typage, lint, 12 tests ; `git apply --check` propre sur `db13921` ;
+  - la requête exacte de l'appli corrigée, jouée contre le moteur de l'équipe : poids 0,75 et 0,25, les deux réglages tenus, Coal et People Get Old, des raisons en anglais dont la première parle de la batterie.
+- **Vérifié, sain** : l'en-tête `Content-Type` ajouté par Vadim déclenche un contrôle CORS préalable dans le navigateur ; le moteur y répond déjà (204), la version web n'est pas cassée.
+- **Corrigé au passage** : un réglage anglais s'écrivait « keep : … » ; c'est « keep: … ». Les autres libellés anglais étaient sains.
+- **Pas vérifié** : le correctif à l'écran, dans l'appli.
+
 ### Les priorités de Vadim, fusionnées dans `main` (17 h 10 – 17 h 35)
 
 - **Demande d'Aurian** : l'idée de Vadim tient la route. L'auditeur choisit lui-même ce qu'il apprécie le plus dans un son, de façon simple, sans voir l'algorithme ; s'il ne sait pas, tous les paramètres comptent autant. « Quelle est l'avancée actuelle ? »

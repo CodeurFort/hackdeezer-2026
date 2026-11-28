@@ -213,7 +213,8 @@ def appliquer(candidats, ve, prof, reglages, langue="fr"):
     for couche in reglages.get("garder", []):
         trait = next((v["trait"] for v in ve if v["couche"] == couche), None)
         if trait:
-            filtres.append((f"{'keep' if en else 'garder'} : {phrase(trait, langue)}", lambda c, t=trait: t in c["traits"]))
+            filtres.append((f"keep: {phrase(trait, langue)}" if en else f"garder : {phrase(trait, langue)}",
+                            lambda c, t=trait: t in c["traits"]))
         else:
             filtres.append((f"keep the {COUCHES_EN.get(couche, couche)}: nothing distinctive to keep in your vein" if en
                             else f"garder la {couche} : rien de distinctif à garder dans ta veine", None))
