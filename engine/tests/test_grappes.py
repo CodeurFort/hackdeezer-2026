@@ -138,7 +138,7 @@ class Spyglass(unittest.TestCase):
                 mock.patch.object(sv.deezer, "titre", lambda i: deezer[i]), \
                 mock.patch.object(sv.cache, "lancer", lambda titres: {t["id"]: fini(par_id[t["id"]]) for t in titres}), \
                 mock.patch.object(sv, "base", lambda: self.base), \
-                mock.patch.object(sv, "composer", lambda titres, c, n, l, d: trios.append([t["id"] for t in titres]) or {}):
+                mock.patch.object(sv, "composer", lambda titres, c, n, l, d, budget=None: trios.append([t["id"] for t in titres]) or {}):
             sv._longue_vue(fouille, "session", corps, 5, "fr")
         self.assertEqual(fouille.get("etape"), "fini", fouille.get("erreur"))
         return fouille, trios[0]

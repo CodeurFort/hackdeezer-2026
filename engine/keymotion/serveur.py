@@ -36,7 +36,7 @@ import secrets
 import threading
 import time
 import traceback
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, as_completed, wait as attente
 from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -202,13 +202,18 @@ def calculer_playlist(corps):
     return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut)
 
 
-def composer(titres, corps, n_emergents, langue, debut):
-    """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici."""
+def composer(titres, corps, n_emergents, langue, debut, budget=None):
+    """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici.
+    Avec un `budget` (la Spyglass), on n'attend les candidats que ce nombre de secondes, s'il y en a assez de prêts."""
     cache.lancer(titres)  # les titres choisis s'analysent pendant qu'on cherche les candidats
     candidats, _ = candidats_emergents(titres)
-    sq = cache.squelettes(titres + candidats)
+    if budget is None:
+        sq = cache.squelettes(titres + candidats)
+    else:
+        sq = cache.squelettes(titres)
+        sq.update(attendre(cache.lancer(candidats), budget, min(len(candidats), n_emergents + 2)))
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
-    cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
+    cands = [sq[t["id"]] for t in candidats if "erreur" not in sq.get(t["id"], {"erreur": True})]
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
     res = veine.playlist(seeds, cands, base(), reglages, langue=langue, poids=corps.get("poids"), n_emergents=n_emergents)
     par_id = {t["id"]: t for t in titres + candidats}
@@ -281,6 +286,28 @@ def route_similarites(corps):
 
 PAGE_TEST = Path(__file__).with_name("test.html")
 N_FAVORIS = int(os.environ.get("KEYMOTION_FAVORIS", "40"))
+# Le temps que la Spyglass accorde à chaque série d'analyses (les favoris, puis les candidats émergents) avant de
+# continuer avec ce qui est prêt. Le reste s'analyse quand même en arrière-plan : la fouille suivante l'aura.
+BUDGET_S = float(os.environ.get("KEYMOTION_BUDGET_S", "10"))
+
+
+def attendre(futurs, budget, minimum, suivre=None):
+    """Les squelettes prêts dans le temps donné : {id: squelette}, erreurs comprises.
+    Au bout de `budget` secondes, on continue avec ce qui est fini, pourvu qu'il y ait au moins `minimum` squelettes
+    sans erreur ; sinon on attend jusqu'à les avoir (ou jusqu'à la fin). `suivre(fait)` suit la progression."""
+    ids = {f: i for i, f in futurs.items()}
+    prets, reste, fin = {}, set(futurs.values()), time.monotonic() + budget
+    while reste:
+        bons = sum("erreur" not in s for s in prets.values())
+        maintenant = time.monotonic()
+        if maintenant >= fin and bons >= minimum:
+            break
+        finis, reste = attente(reste, timeout=None if maintenant >= fin else fin - maintenant, return_when=FIRST_COMPLETED)
+        for f in finis:
+            prets[ids[f]] = f.result()
+        if finis and suivre:
+            suivre(len(prets))
+    return prets
 _fouilles, _verrou_fouilles = {}, threading.Lock()
 
 
@@ -334,11 +361,9 @@ def _longue_vue(fouille, id_session, corps, n_emergents, langue):
         titres = dedoublonner([t for t in fiches_favoris(fav["ids"], suivre) if t.get("preview")])
         futurs = cache.lancer(titres)
         fouille.update(etape="analyse", fait=0, total=len(titres))
-        sq = {}
-        for k, f in enumerate(as_completed(futurs.values()), start=1):
-            s = f.result()
-            sq[s["id"]] = s
-            fouille.update(fait=k)
+        # Pas plus de BUDGET_S secondes d'attente si au moins 3 favoris sont prêts : les autres finissent en arrière-plan.
+        sq = attendre(futurs, BUDGET_S, 3, lambda fait: fouille.update(fait=fait))
+        fouille["en_attente"] = len(titres) - len(sq)
         mesures = [sq[t["id"]] for t in titres if "erreur" not in sq.get(t["id"], {"erreur": True})]
         fouille.update(etape="veine", fait=len(mesures), total=len(titres))
         if len(mesures) < 3:
@@ -357,7 +382,7 @@ def _longue_vue(fouille, id_session, corps, n_emergents, langue):
                              for v in fam["veines"]]
         par_id = {t["id"]: t for t in titres}
         fouille.update(etape="exploration")
-        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut)
+        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut, budget=BUDGET_S)
         fouille.update(etape="fini", resultat={**mix, "trio": t3, "veines": fouille["veines"],
                                                 "favoris": {"total": fav["total"], "ecoutes": len(mesures)}})
     except compte.ErreurCompte as e:

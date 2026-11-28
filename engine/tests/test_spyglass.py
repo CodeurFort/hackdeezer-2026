@@ -122,5 +122,40 @@ class AnalysesDUnCoup(unittest.TestCase):
         self.assertEqual(fouille["etape"], "erreur")  # aucun titre écouté ici : Mo le dit, comme avant
 
 
+def apres(secondes, valeur):
+    """Un Future qui se résout tout seul au bout de `secondes`."""
+    f = Future()
+    threading.Timer(secondes, f.set_result, args=(valeur,)).start()
+    return f
+
+
+class Budget(unittest.TestCase):
+    def test_continue_avec_ce_qui_est_pret_au_bout_du_budget(self):
+        futurs = {i: apres(0.01, {"id": i}) for i in range(4)}
+        futurs[9] = apres(2.0, {"id": 9})  # une analyse lente
+        debut = time.monotonic()
+        prets = sv.attendre(futurs, 0.2, 3)
+        self.assertLess(time.monotonic() - debut, 1.0)
+        self.assertEqual(sorted(prets), [0, 1, 2, 3])
+
+    def test_attend_au_dela_du_budget_tant_qu_il_n_y_a_pas_le_minimum(self):
+        futurs = {1: apres(0.01, {"id": 1}), 2: apres(0.3, {"id": 2}), 3: apres(0.4, {"id": 3})}
+        prets = sv.attendre(futurs, 0.05, 3)
+        self.assertEqual(sorted(prets), [1, 2, 3])
+
+    def test_les_erreurs_ne_comptent_pas_dans_le_minimum(self):
+        futurs = {1: apres(0.01, {"id": 1, "erreur": "x"}), 2: apres(0.01, {"id": 2}), 3: apres(0.3, {"id": 3})}
+        prets = sv.attendre(futurs, 0.05, 2)
+        self.assertEqual(sorted(prets), [1, 2, 3])
+
+    def test_s_arrete_des_que_tout_est_fini(self):
+        futurs = {i: apres(0.01, {"id": i}) for i in range(3)}
+        debut = time.monotonic()
+        vus = []
+        self.assertEqual(len(sv.attendre(futurs, 5, 3, vus.append)), 3)
+        self.assertLess(time.monotonic() - debut, 1.0)
+        self.assertEqual(vus[-1], 3)
+
+
 if __name__ == "__main__":
     unittest.main()
