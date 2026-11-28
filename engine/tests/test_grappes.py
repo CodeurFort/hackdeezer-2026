@@ -1,6 +1,7 @@
 """Tests des veines d'un auditeur (grappes.py), sans audio ni réseau : python -m unittest discover -s tests"""
 import random
 import unittest
+from concurrent.futures import Future
 from unittest import mock
 
 from keymotion import grappes as gr
@@ -113,6 +114,13 @@ class RouteGrappes(unittest.TestCase):
                 self._route({"ids": [1], "seuil": mauvais})
 
 
+def fini(resultat):
+    """Un calcul déjà terminé, comme ceux que rend cache.lancer pour un titre déjà analysé."""
+    f = Future()
+    f.set_result(resultat)
+    return f
+
+
 class Spyglass(unittest.TestCase):
     """La Spyglass creuse une veine des favoris : tirée au sort, ou celle que l'appli demande."""
 
@@ -128,9 +136,9 @@ class Spyglass(unittest.TestCase):
         fouille = {}
         with mock.patch.object(sv.compte, "favoris", lambda id_session, n: {"ids": list(par_id), "total": len(par_id)}), \
                 mock.patch.object(sv.deezer, "titre", lambda i: deezer[i]), \
-                mock.patch.object(sv.cache, "squelettes", lambda titres: {t["id"]: par_id[t["id"]] for t in titres}), \
+                mock.patch.object(sv.cache, "lancer", lambda titres: {t["id"]: fini(par_id[t["id"]]) for t in titres}), \
                 mock.patch.object(sv, "base", lambda: self.base), \
-                mock.patch.object(sv, "composer", lambda titres, c, n, l, d: trios.append([t["id"] for t in titres]) or {}):
+                mock.patch.object(sv, "composer", lambda titres, c, n, l, d, budget=None: trios.append([t["id"] for t in titres]) or {}):
             sv._longue_vue(fouille, "session", corps, 5, "fr")
         self.assertEqual(fouille.get("etape"), "fini", fouille.get("erreur"))
         return fouille, trios[0]

@@ -8,7 +8,10 @@ POST /squelette    {"ids": [3135556]}                       → le squelette de 
 POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent", "poids": {"rythme": 0.75, "basse": 0.25}}
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
                    (poids : facultatif ; une couche absente vaut 0 ; sans poids, chaque couche compte autant ;
-                    n_emergents : 2 par défaut, de 1 à 10, classés du plus proche au moins proche)
+                    n_emergents : 2 par défaut, de 1 à 10, classés du plus proche au moins proche ;
+                    budget_s : facultatif, n'attendre les analyses des candidats que ce nombre de secondes)
+POST /prechauffer  {"ids": [ids]}                            → répond tout de suite ; en arrière-plan, analyse ces titres
+                   et les candidats émergents de leurs artistes : le mix ou l'exploration qui suit les trouve prêts
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
 POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
 POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
@@ -36,7 +39,7 @@ import secrets
 import threading
 import time
 import traceback
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, as_completed, wait as attente
 from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -199,16 +202,45 @@ def calculer_playlist(corps):
     # au moins proche, pour en tirer 2 au sort et varier la playlist sans sortir de la veine. Vérifié lui aussi avant Deezer.
     n_emergents = max(1, min(int(corps.get("n_emergents", 2)), 10))
     langue = _langue(corps)
-    return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut)
+    budget = corps.get("budget_s")  # l'Exploration : mieux vaut un mix un peu moins fouillé tout de suite
+    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float)) or not 1 <= budget <= 60):
+        raise ValueError("budget_s : un nombre de secondes entre 1 et 60")
+    return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut, budget=budget)
 
 
-def composer(titres, corps, n_emergents, langue, debut):
-    """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici."""
+def _prechauffer_titres(ids):
+    """Analyse ces titres et les candidats émergents de leurs trois premiers, sans que personne n'attende.
+    Silencieux : en cas d'échec, la demande suivante refera tout elle-même."""
+    try:
+        titres = [t for t in _seeds(ids) if t.get("preview")]
+        cache.lancer(titres)
+        candidats, _ = candidats_emergents(titres[:3])
+        cache.lancer(candidats)
+    except Exception:
+        pass
+
+
+def route_prechauffer(corps):
+    """Dès qu'un titre est choisi, aimé ou ajouté : le travail commence avant même « Start the mix »."""
+    ids = corps.get("ids")
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        raise ValueError("ids : une liste d'identifiants de titres Deezer")
+    threading.Thread(target=_prechauffer_titres, args=(ids[:40],), daemon=True).start()
+    return {"lance": len(ids[:40])}
+
+
+def composer(titres, corps, n_emergents, langue, debut, budget=None):
+    """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici.
+    Avec un `budget` (la Spyglass), on n'attend les candidats que ce nombre de secondes, s'il y en a assez de prêts."""
     cache.lancer(titres)  # les titres choisis s'analysent pendant qu'on cherche les candidats
     candidats, _ = candidats_emergents(titres)
-    sq = cache.squelettes(titres + candidats)
+    if budget is None:
+        sq = cache.squelettes(titres + candidats)
+    else:
+        sq = cache.squelettes(titres)
+        sq.update(attendre(cache.lancer(candidats), budget, min(len(candidats), n_emergents + 2)))
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
-    cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
+    cands = [sq[t["id"]] for t in candidats if "erreur" not in sq.get(t["id"], {"erreur": True})]
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
     res = veine.playlist(seeds, cands, base(), reglages, langue=langue, poids=corps.get("poids"), n_emergents=n_emergents)
     par_id = {t["id"]: t for t in titres + candidats}
@@ -281,7 +313,57 @@ def route_similarites(corps):
 
 PAGE_TEST = Path(__file__).with_name("test.html")
 N_FAVORIS = int(os.environ.get("KEYMOTION_FAVORIS", "40"))
+# Le temps que la Spyglass accorde à chaque série d'analyses (les favoris, puis les candidats émergents) avant de
+# continuer avec ce qui est prêt. Le reste s'analyse quand même en arrière-plan : la fouille suivante l'aura.
+BUDGET_S = float(os.environ.get("KEYMOTION_BUDGET_S", "10"))
+
+
+def attendre(futurs, budget, minimum, suivre=None):
+    """Les squelettes prêts dans le temps donné : {id: squelette}, erreurs comprises.
+    Au bout de `budget` secondes, on continue avec ce qui est fini, pourvu qu'il y ait au moins `minimum` squelettes
+    sans erreur ; sinon on attend jusqu'à les avoir (ou jusqu'à la fin). `suivre(fait)` suit la progression."""
+    ids = {f: i for i, f in futurs.items()}
+    prets, reste, fin = {}, set(futurs.values()), time.monotonic() + budget
+    while reste:
+        bons = sum("erreur" not in s for s in prets.values())
+        maintenant = time.monotonic()
+        if maintenant >= fin and bons >= minimum:
+            break
+        finis, reste = attente(reste, timeout=None if maintenant >= fin else fin - maintenant, return_when=FIRST_COMPLETED)
+        for f in finis:
+            prets[ids[f]] = f.result()
+        if finis and suivre:
+            suivre(len(prets))
+    return prets
 _fouilles, _verrou_fouilles = {}, threading.Lock()
+
+
+def fiches_favoris(ids, suivre=None):
+    """Les fiches Deezer des favoris, demandées en parallèle (au rythme de deezer.appel), dans l'ordre des favoris.
+    `suivre(fait, fiche)` est appelé à chaque fiche reçue, pour la progression de Mo ; une fiche introuvable est sautée."""
+    demandes = {_reseau.submit(deezer.titre, i): i for i in ids}
+    fiches, fait = {}, 0
+    for f in as_completed(demandes):
+        fait += 1
+        try:
+            fiches[demandes[f]] = f.result()
+        except deezer.ErreurDeezer:
+            continue
+        finally:
+            if suivre:
+                suivre(fait, fiches.get(demandes[f]))
+    return [fiches[i] for i in ids if i in fiches]
+
+
+def prechauffer(id_session):
+    """Dès la connexion à Deezer : lit les favoris et lance leur analyse, sans rien attendre. Quand l'auditeur ouvre
+    la Spyglass, ses fiches sont en mémoire et ses analyses faites ou en cours : la fouille démarre presque aussitôt.
+    Silencieux : en cas d'échec, la Spyglass refera tout elle-même."""
+    try:
+        titres = fiches_favoris(compte.favoris(id_session, N_FAVORIS)["ids"])
+        cache.lancer([t for t in titres if t.get("preview")])
+    except Exception:
+        pass
 
 
 def _longue_vue(fouille, id_session, corps, n_emergents, langue):
@@ -293,21 +375,22 @@ def _longue_vue(fouille, id_session, corps, n_emergents, langue):
         fouille["favoris_total"] = fav["total"]
         if len(fav["ids"]) < 3:
             raise ValueError("Spyglass needs at least 3 favourite songs on your Deezer account")
-        titres = []
-        for k, i in enumerate(fav["ids"]):
-            fouille.update(etape="titres", fait=k, total=len(fav["ids"]))
-            try:
-                titres.append(deezer.titre(i))
-            except deezer.ErreurDeezer:
-                continue
-            pochette = (titres[-1].get("album") or {}).get("cover_medium")
+        fouille.update(etape="titres", fait=0, total=len(fav["ids"]))
+
+        def suivre(fait, fiche):
+            fouille.update(fait=fait)
+            pochette = ((fiche or {}).get("album") or {}).get("cover_medium")
             if pochette:  # l'appli les fait défiler dans la longue-vue pendant que Mo écoute
                 fouille.setdefault("pochettes", []).append(pochette)
-        titres = dedoublonner([t for t in titres if t.get("preview")])
-        sq = {}
-        for k in range(0, len(titres), 6):
-            fouille.update(etape="analyse", fait=k, total=len(titres))
-            sq.update(cache.squelettes(titres[k:k + 6]))
+
+        # Les fiches en parallèle (comme les autres appels à Deezer depuis la contribution d'Eugene), puis toutes les
+        # analyses lancées d'un coup dans la file de cache.py : les processus d'analyse ne s'arrêtent jamais.
+        titres = dedoublonner([t for t in fiches_favoris(fav["ids"], suivre) if t.get("preview")])
+        futurs = cache.lancer(titres)
+        fouille.update(etape="analyse", fait=0, total=len(titres))
+        # Pas plus de BUDGET_S secondes d'attente si au moins 3 favoris sont prêts : les autres finissent en arrière-plan.
+        sq = attendre(futurs, BUDGET_S, 3, lambda fait: fouille.update(fait=fait))
+        fouille["en_attente"] = len(titres) - len(sq)
         mesures = [sq[t["id"]] for t in titres if "erreur" not in sq.get(t["id"], {"erreur": True})]
         fouille.update(etape="veine", fait=len(mesures), total=len(titres))
         if len(mesures) < 3:
@@ -326,7 +409,7 @@ def _longue_vue(fouille, id_session, corps, n_emergents, langue):
                              for v in fam["veines"]]
         par_id = {t["id"]: t for t in titres}
         fouille.update(etape="exploration")
-        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut)
+        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut, budget=BUDGET_S)
         fouille.update(etape="fini", resultat={**mix, "trio": t3, "veines": fouille["veines"],
                                                 "favoris": {"total": fav["total"], "ecoutes": len(mesures)}})
     except compte.ErreurCompte as e:
@@ -370,7 +453,8 @@ ROUTES_COMPTE = {"/longue-vue": route_longue_vue, "/compte/deconnexion": route_d
                  "/compte/playlist": route_playlist_deezer}
 
 ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour,
-          "/similarites": route_similarites, "/grappes": route_grappes}
+          "/similarites": route_similarites, "/grappes": route_grappes,
+          "/prechauffer": route_prechauffer}
 
 
 class Api(BaseHTTPRequestHandler):
@@ -484,6 +568,8 @@ class Api(BaseHTTPRequestHandler):
                 if q.get("error"):
                     raise compte.ErreurCompte("connexion refusée sur Deezer")
                 compte.rappel(self._id_session(), q.get("code", ""), q.get("state", ""))
+                # Départ anticipé (comme le mix d'Eugene) : les favoris se lisent et s'analysent pendant que la page s'ouvre.
+                threading.Thread(target=prechauffer, args=(self._id_session(),), daemon=True).start()
                 self._rediriger("/spyglass")
             except compte.ErreurCompte as e:
                 self._rediriger("/spyglass?erreur=" + urllib.parse.quote(str(e)))

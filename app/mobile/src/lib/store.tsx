@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 import { getTrack, type Track } from './deezer';
 import { learnedWeights, newListen, QUICK_EXIT_S, weightsKey, type Listen, type Weights } from './learning';
 import { promoText } from './promo';
-import { recommend } from './recommend';
+import { recommend, warm } from './recommend';
 import { promoKind, type Play } from './signals';
 import type { Support } from './verynext';
 import { playBass, prepare, say, stopSpeaking } from './voice';
@@ -107,6 +107,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` and the weights key stand for what is sent
   }, [picksKey, weightsKey(learned), built, loaded]);
+
+  // From the first song picked, the engine starts analysing it and its emerging neighbours: no waiting for 3 picks.
+  useEffect(() => {
+    if (loaded && saved.picks.length > 0) warm(saved.picks.map((t) => t.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` stands for the picks
+  }, [picksKey, loaded]);
 
   // Returns the changed fields, or nothing to leave the state (and the screen) untouched.
   const patch = (change: (s: Saved) => Partial<Saved> | undefined) =>
@@ -249,6 +255,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       haptic();
       const { [t.id]: was, ...rest } = saved.liked;
       patch(() => ({ liked: was ? rest : { ...rest, [t.id]: true } }));
+      if (!was) warm([t.id]); // a liked track feeds Exploration: its analysis starts now
       note(t, () => ({})); // a like from the list counts too: the track's similarities are kept with it
       // The promo for this track is synthesized now, so it starts the moment the track ends.
       const kind = promoKind({ emerging: !!t.emerging, liked: !was, supported: !!saved.supports[t.artist.id] }, saved.promosHeard);
@@ -258,6 +265,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       haptic();
       const was = saved.kept.some((x) => x.id === t.id);
       patch((s) => ({ kept: was ? s.kept.filter((x) => x.id !== t.id) : [t, ...s.kept] }));
+      if (!was) warm([t.id]);
       note(t, () => ({ added: !was }));
     },
     learned,
