@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 46 tests, sans audio : la logique (39) et le jeu de données (7) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 49 tests, sans audio : la logique (42) et le jeu de données (7) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -82,13 +82,29 @@ C'est le contrat avec le code de pondération de l'équipe.
 
   Une couche non mesurée vaut `null` : elle ne compte ni pour ni contre.
 - **Toutes les mesures sur la même échelle.** Chaque écart est rapporté à l'écart habituel de cette mesure dans la base de comparaison (`echelles`). C'est ce qui donne un sens à « chaque couche compte autant » : sinon, une différence de tempo en battements par minute écraserait une différence de proportion.
-- **Les poids** : `{"harmonie": 1, "basse": 1, "rythme": 1, "tempo": 1, "gamme": 1}` par défaut. On envoie `"poids": {"basse": 2.5}` à `POST /playlist`, `POST /test-ecoute` ou `POST /similarites` pour changer une couche. Les autres restent à 1. Une couche inconnue ou un poids négatif sont refusés (400).
+- **Les poids**, toujours ramenés à une somme de 1 (le moteur renvoie ceux qu'il a utilisés) :
+  - sans poids, ou avec que des zéros, chaque couche vaut 0,2 : c'est le point zéro, pour l'auditeur qui ne sait pas ce qu'il aime dans un son ;
+  - avec des poids, une couche absente vaut 0 : `"poids": {"rythme": 0.75, "basse": 0.25}` ne regarde que le rythme et la basse ;
+  - `POST /playlist`, `POST /test-ecoute` et `POST /similarites` les acceptent. Une couche inconnue ou un poids négatif sont refusés (400), avant tout appel à Deezer.
 - **Ce que le moteur renvoie** :
   - chaque titre de `/playlist` porte son `score` et ses `similarites`, couche par couche ;
   - `POST /similarites {"seeds": [...], "ids": [...]}` note n'importe quels titres, par exemple ceux qu'un auditeur a aimés ou passés ;
   - chaque réponse du test d'écoute garde, dans la table `retours`, les favoris de la personne (`seeds`) et les ressemblances des deux titres (`similarites`).
 
   C'est de quoi apprendre, personne par personne, quelle couche la touche le plus.
+
+## Les priorités de l'auditeur
+
+L'idée et l'écran sont de Vadim. Dans l'appli, l'écran « What should the new songs share with yours? » laisse l'auditeur classer les couches en rangées, sans lui montrer l'algorithme. Plus une rangée est haute, plus elle compte ; deux couches de la même rangée comptent autant ; une couche hors du classement vaut 0. L'appli en tire les poids par la méthode des centroïdes de rang (Barron et Barrett, 1996), dans `app/mobile/src/lib/priorities.ts` :
+
+| Classement | Poids |
+| --- | --- |
+| rythme et basse dans la même rangée | 0,5 et 0,5 |
+| rythme, puis basse | 0,75 et 0,25 |
+| rythme, puis basse et harmonie, puis tempo | 0,52, 0,21, 0,21 et 0,06 |
+
+- **Rien de classé** : l'appli n'envoie pas de poids, et chaque couche compte autant. C'est la règle d'Aurian : on ne suppose pas ce qui touche une personne.
+- **Les raisons suivent l'ordre choisi** : pour chaque couche classée, de la plus haute à la plus basse, un trait de ta veine s'il y en a un, sinon sa ressemblance ; puis les autres traits de ta veine. Une couche hors du classement n'est pas citée pour sa ressemblance.
 
 ## Ta veine, le calcul
 
@@ -150,7 +166,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 46 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 49 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```
@@ -165,7 +181,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 
 ## Ce qui a été vérifié, le 28 novembre
 
-- **Les 46 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent.
+- **Les 49 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro.
 - **8 extraits de référence** :
   - Stand by Me sort la suite des années 50, en la majeur ;
   - Despacito et Let It Be sortent la boucle pop ;
@@ -178,6 +194,11 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
   - « garde cette basse, plus lent » propose Lori McKenna « People Get Old » (81) et Dylan Gossett « Coal » (103), contre 125 pour ses titres ;
   - 58 s la première fois, 6 s ensuite.
 - **Le tempo, après le correctif de 17 h** : plus aucun titre n'est étiqueté « lent », et la playlist à poids égaux n'a pas bougé.
+- **Les priorités, après la fusion avec la branche de Vadim** :
+  - sans classement, chaque couche vaut 0,2 et la playlist ne change pas ;
+  - rythme puis basse donne « Balade » (0,782) et « If We Were Vampires » (0,777), avec une première raison sur le rythme ;
+  - basse puis rythme donne « If We Were Vampires » (0,787) et « Coal » (0,747) ;
+  - une couche inconnue est refusée en 0,0 s, avant Deezer.
 
 ## Limites connues
 
@@ -209,4 +230,5 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 - **Le même défaut sur le tempo.** « Au-delà de 130, le tempo ressenti est la moitié » venait d'un seul exemple, Someone Like You (136, vécu à 68). La règle divisait par 2 le tempo de 31 titres sur les 100 de la base, et faisait dire « lent » à Beat It (136) et à Timber (130). Un coéquipier l'a vu : « le tempo divisé par 2 ». La préparation avait pourtant conclu qu'il faut accepter les deux lectures. Le moteur ne choisit plus : la ressemblance compare dans la lecture la plus proche. La colonne `tempo_ressenti` existe encore, mais reste vide.
 - **Beat This! pose ses temps sur une grille de 1/50 de seconde.** L'écart médian entre deux temps tombait donc en escalier (130,4 ; 136,4 ; 142,9) : 173 titres, mais 43 tempos différents seulement. La moyenne des écarts proches de l'écart habituel n'a pas ce défaut.
 - **Comparer deux tempos dans la lecture la plus proche inverse parfois le sens.** 81 face à 125 se relit 162, donc « plus rapide ». Les commandes « plus lent » et « plus rapide » comparent les tempos comptés tels quels.
+- **Deux sens pour une couche absente des poids.** Le moteur lui donnait 1 ; l'écran de Vadim n'envoie que les couches classées, et compte 0 pour les autres. Branchés tels quels, « rythme puis basse » partait avec 1 pour l'harmonie, le tempo et la gamme, contre 0,75 et 0,25 : l'ordre de l'auditeur était inversé. Dès qu'un poids est envoyé, une couche absente vaut 0.
 - **Python** : une `lambda` créée dans une boucle lit ses variables au moment de l'appel. Il faut les figer en argument par défaut (`lambda c, sens=sens: …`).

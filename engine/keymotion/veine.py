@@ -149,17 +149,26 @@ def similarites(s, prof, ech):
 
 
 def normaliser_poids(poids=None):
-    """Au point zéro, chaque couche compte autant (poids 1). Des poids envoyés remplacent ceux-là, couche par couche."""
-    p = {c: 1.0 for c in COUCHES}
+    """Les poids des couches, ramenés à une somme de 1.
+    Sans priorités (rien, ou que des zéros), chaque couche compte autant : c'est le point zéro, pour l'auditeur qui ne
+    sait pas ce qu'il aime dans un son. Avec des priorités (l'écran de classement de Vadim, dans l'appli), une couche
+    absente vaut 0 : l'auditeur ne l'a pas classée."""
+    if poids is not None and not isinstance(poids, dict):
+        raise ValueError("poids : un objet {couche: nombre} est attendu")
     for c, w in (poids or {}).items():
-        if c not in p:
+        if c not in COUCHES:
             raise ValueError(f"couche inconnue : {c} (couches : {', '.join(COUCHES)})")
-        if isinstance(w, bool) or not isinstance(w, (int, float)) or w < 0:
+        if isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or w < 0:
             raise ValueError(f"poids de {c} : un nombre positif ou nul")
-        p[c] = float(w)
-    if not sum(p.values()):
-        raise ValueError("au moins un poids doit être positif")
-    return p
+    total = sum((poids or {}).values())
+    if not total:
+        return {c: 1 / len(COUCHES) for c in COUCHES}
+    return {c: poids.get(c, 0) / total for c in COUCHES}
+
+
+def priorites(pw):
+    """Les poids s'ils expriment des priorités ; None s'ils sont tous égaux, c'est-à-dire au point zéro."""
+    return None if max(pw.values()) - min(pw.values()) < 1e-9 else pw
 
 
 def note(sims, poids):
@@ -249,24 +258,45 @@ NOMS_COUCHE = {"fr": {"harmonie": "l'harmonie", "basse": "la basse", "rythme": "
                       "gamme": "the colour (major or minor)"}}
 
 
-def raisons(c, communs, seeds, sims, aimes=(), langue="fr"):
+def raisons(c, communs, seeds, sims, aimes=(), langue="fr", prio=None):
     """Ce que le titre partage avec tes morceaux, en mots simples, uniquement à partir de ce qui est mesuré :
     d'abord les traits de ta veine qu'il a (exemple pris de préférence dans la playlist), puis les couches
-    où il te ressemble le plus (70 % ou plus)."""
+    où il te ressemble le plus (70 % ou plus).
+    Avec des priorités (`prio`), les raisons suivent l'ordre choisi par l'auditeur : pour chaque couche classée, un
+    trait de ta veine s'il en a un, sinon sa ressemblance ; puis les autres traits de ta veine. Une couche hors du
+    classement n'est pas citée pour sa ressemblance."""
     titres = {s["id"]: s.get("titre", "") for s in seeds}
-    phrases, couvertes = [], set()
-    for v in communs[:2]:
+
+    def du_trait(v):
         p = v["phrase"]
         exemple = next((i for i in v["chez"] if i in aimes), v["chez"][0])
-        phrases.append(f"{p[0].upper()}{p[1:]}, like in “{titres[exemple]}”" if langue == "en"
-                       else f"{p[0].upper()}{p[1:]}, comme dans « {titres[exemple]} »")
+        return (f"{p[0].upper()}{p[1:]}, like in “{titres[exemple]}”" if langue == "en"
+                else f"{p[0].upper()}{p[1:]}, comme dans « {titres[exemple]} »")
+
+    def de_la_couche(couche, x):
+        p = PHRASES_COUCHE[langue][couche]
+        return f"{p[0].upper()}{p[1:]} ({round(100 * x)}{'%' if langue == 'en' else ' %'})"
+
+    if prio:
+        phrases, dits = [], []
+        for couche in sorted((k for k in COUCHES if prio[k] > 0), key=lambda k: -prio[k]):
+            v = next((v for v in communs if v["couche"] == couche), None)
+            if v:
+                phrases.append(du_trait(v))
+                dits.append(v)
+            elif sims.get(couche) is not None and (sims[couche] >= 0.7 or not phrases):
+                phrases.append(de_la_couche(couche, sims[couche]))
+        phrases += [du_trait(v) for v in communs if v not in dits]
+        return phrases[:3]
+    phrases, couvertes = [], set()
+    for v in communs[:2]:
+        phrases.append(du_trait(v))
         couvertes.add(v["couche"])
     proches = sorted(((k, x) for k, x in sims.items() if x is not None and k not in couvertes), key=lambda kx: -kx[1])
     for couche, x in proches:
         if len(phrases) >= 3 or (x < 0.7 and phrases):
             break
-        p = PHRASES_COUCHE[langue][couche]
-        phrases.append(f"{p[0].upper()}{p[1:]} ({round(100 * x)}{'%' if langue == 'en' else ' %'})")
+        phrases.append(de_la_couche(couche, x))
     return phrases
 
 
@@ -292,7 +322,7 @@ def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, la
         artistes.add(nom_simple(c["artiste"]["nom"]))
         communs = [v for v in ve if v["trait"] in c["traits"]]
         emergents.append({"id": c["id"], "score": score, "similarites": sims,
-                          "raisons": raisons(c, communs, seeds, sims, aimes, langue)})
+                          "raisons": raisons(c, communs, seeds, sims, aimes, langue, priorites(pw))})
         if len(emergents) == n_emergents:
             break
     return {"veine": ve, "profil": prof, "poids": pw, "reglages": notes, "emergents": emergents,

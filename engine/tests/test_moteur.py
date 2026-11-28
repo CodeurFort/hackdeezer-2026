@@ -183,7 +183,7 @@ class Veine(unittest.TestCase):
         self.assertTrue(p["meme_voisinage"])
         self.assertGreater(p["scores"]["avec"], p["scores"]["sans"])  # « avec » : le plus proche de tout ton squelette
         self.assertEqual(set(p["similarites"]), {"avec", "sans"})
-        self.assertEqual(r["poids"], {k: 1.0 for k in ve.COUCHES})  # au point zéro, chaque couche compte autant
+        self.assertEqual(r["poids"], {k: 0.2 for k in ve.COUCHES})  # au point zéro, chaque couche compte autant
 
     def test_paire_couche_et_aucun_titre_reutilise(self):
         base = [faux(100 + i, [], tempo=70 + 4 * i, air=0.2 + 0.02 * i) for i in range(20)]
@@ -197,9 +197,13 @@ class Veine(unittest.TestCase):
         self.assertEqual((couche["avec"], couche["sans"]), (12, 13))  # même rythme : seule la couche tempo les sépare
 
     def test_poids_egaux_au_point_zero_et_poids_refuses(self):
-        self.assertEqual(ve.normaliser_poids(), {k: 1.0 for k in ve.COUCHES})
-        self.assertEqual(ve.normaliser_poids({"basse": 3})["basse"], 3.0)
-        for mauvais in ({"melodie": 1}, {"basse": -1}, {"basse": "beaucoup"}, {k: 0 for k in ve.COUCHES}):
+        egal = {k: 0.2 for k in ve.COUCHES}
+        self.assertEqual(ve.normaliser_poids(), egal)
+        self.assertEqual(ve.normaliser_poids({}), egal)  # rien de classé : chaque couche compte autant
+        self.assertEqual(ve.normaliser_poids({"rythme": 0}), egal)  # que des zéros : pareil
+        self.assertEqual(ve.normaliser_poids({"rythme": 3, "basse": 1}),  # ramenés à 1 ; une couche absente vaut 0
+                         {"harmonie": 0, "basse": 0.25, "rythme": 0.75, "tempo": 0, "gamme": 0})
+        for mauvais in ({"melodie": 1}, {"basse": -1}, {"basse": "beaucoup"}, {"basse": float("nan")}, ["basse"]):
             with self.assertRaises(ValueError):
                 ve.normaliser_poids(mauvais)
 
@@ -246,6 +250,46 @@ class Veine(unittest.TestCase):
         self.assertEqual([e["id"] for e in r["emergents"]], [10, 12])
         self.assertIn("comme dans « titre 0 »", r["emergents"][0]["raisons"][0])
 
+
+
+def mesure(id_, kick=0.2, conjoints=0.6):
+    """Un squelette avec une batterie et une basse chiffrées, pour les priorités."""
+    s = faux(id_, [])
+    s["rythme"] = {"kick": kick, "caisse": 0.1, "charleston": 0.5, "contretemps": 0.3, "air": 0.4}
+    s["basse"] = {"descentes": 0, "montees": 0, "conjoints": conjoints, "sauts": 0.1, "chromatisme": 0.1}
+    return s
+
+
+class Priorites(unittest.TestCase):
+    """L'écran de Vadim : l'auditeur classe les couches, l'appli envoie des poids qui font 1 au total."""
+
+    def setUp(self):
+        self.base = [mesure(100 + i, kick=0.05 * (i % 12), conjoints=0.05 * (i % 19)) for i in range(20)]
+        self.seeds = [mesure(i, kick=0.6, conjoints=0.9) for i in range(3)]
+        self.cands = [mesure(10, kick=0.6, conjoints=0.2),   # même batterie, autre basse
+                      mesure(11, kick=0.05, conjoints=0.9),  # même basse, autre batterie
+                      mesure(12, kick=0.05, conjoints=0.2)]  # loin des deux
+
+    def premier(self, poids):
+        return ve.playlist(self.seeds, self.cands, self.base, poids=poids, n_emergents=1)["emergents"][0]
+
+    def test_l_ordre_des_priorites_change_le_choix(self):
+        self.assertEqual(self.premier({"rythme": 0.75, "basse": 0.25})["id"], 10)
+        self.assertEqual(self.premier({"rythme": 0.25, "basse": 0.75})["id"], 11)
+
+    def test_les_raisons_suivent_l_ordre_choisi(self):
+        self.assertTrue(self.premier({"rythme": 0.75, "basse": 0.25})["raisons"][0].startswith(
+            "Une batterie qui frappe comme dans tes titres"))
+        self.assertTrue(self.premier({"rythme": 0.25, "basse": 0.75})["raisons"][0].startswith(
+            "Une basse qui bouge comme la tienne"))
+        # une couche hors du classement n'est pas citée pour sa ressemblance ; sans priorités, elle l'est
+        self.assertFalse(any(r.startswith("Une basse") for r in self.premier({"rythme": 1})["raisons"]))
+        self.assertTrue(any(r.startswith("Une basse") for r in self.premier(None)["raisons"]))
+
+    def test_tout_classer_a_egalite_revient_au_point_zero(self):
+        tout = {k: 1 for k in ve.COUCHES}  # toutes les couches dans la même rangée
+        self.assertIsNone(ve.priorites(ve.normaliser_poids(tout)))
+        self.assertEqual(self.premier(tout), self.premier(None))
 
 
 class Candidats(unittest.TestCase):

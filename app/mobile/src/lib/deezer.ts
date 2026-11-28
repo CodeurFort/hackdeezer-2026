@@ -25,6 +25,8 @@ export type Track = {
   raisons?: string[];
   /** Set by the stand-in recommender: the picked track this one was reached from. */
   viaId?: number;
+  /** Set by the recommendation engine: how close this track is to your picks, 0 to 1 per layer (null: not measured). */
+  similarites?: Partial<Record<'gamme' | 'harmonie' | 'basse' | 'rythme' | 'tempo', number | null>>;
 };
 
 async function dz<T>(path: string): Promise<T> {

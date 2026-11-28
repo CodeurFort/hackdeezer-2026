@@ -29,6 +29,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="playlist" options={{ title: "Your mix" }} />
+          <Stack.Screen name="preferences" options={{ title: "What to match", presentation: "modal" }} />
           <Stack.Screen
             name="artist/[id]"
             options={{ title: "", headerTransparent: true }}

@@ -118,7 +118,7 @@ flowchart LR
 1. **Pour chaque couche, une note de ressemblance de 0 à 1** entre le titre et l'ensemble de tes favoris. Par exemple : sa basse bouge-t-elle comme les tiennes, son tempo est-il le même, dans l'une ou l'autre lecture ?
 2. **Toutes les mesures sont mises sur la même échelle.** Chaque écart est comparé à l'écart habituel dans le classement Deezer. Sans ça, une différence de tempo, en battements par minute, écraserait une différence de proportion, entre 0 et 1.
 3. **Au départ, chaque couche compte autant.** On ne sait pas encore ce qui touche chaque personne : certains réagissent à la basse, d'autres au rythme ou aux accords. Le score d'un titre est la moyenne de ses cinq notes.
-4. **Ensuite, les poids s'adaptent à chaque personne.** C'est le travail d'un coéquipier : à partir de ce que la personne garde, aime ou passe, son code apprend quelle couche compte le plus pour elle. Le moteur lui fournit les cinq notes de chaque titre, et les réponses du test d'écoute.
+4. **Ensuite, c'est l'auditeur qui choisit.** Dans l'appli, il classe ce qu'il veut retrouver dans les nouveaux titres (la basse, le rythme, les accords…), sans voir le calcul. Plus une couche est placée haut, plus elle compte ; une couche qu'il ne classe pas ne compte pas. S'il ne sait pas ce qu'il aime dans un son, il ne classe rien, et chaque couche compte autant. L'idée et l'écran sont de Vadim.
 5. **Ta veine sert à expliquer.** Les traits rares que tes favoris partagent, comme la basse qui descend, sont cités en premier dans les raisons, mais ils ne décident plus seuls du choix.
 
 ## Les outils, en un tableau

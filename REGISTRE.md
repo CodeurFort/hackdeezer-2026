@@ -4,6 +4,28 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Les priorités de Vadim, fusionnées dans `main` (17 h 10 – 17 h 35)
+
+- **Demande d'Aurian** : l'idée de Vadim tient la route. L'auditeur choisit lui-même ce qu'il apprécie le plus dans un son, de façon simple, sans voir l'algorithme ; s'il ne sait pas, tous les paramètres comptent autant. « Quelle est l'avancée actuelle ? »
+- **Constat** : sa branche `features_preferences` (16 h 42) partait d'un moteur d'avant la ressemblance par couche (16 h 49) et le tempo (17 h 09). Elle recalculait ses propres ressemblances, revenait au choix par la veine sans priorités, et lisait le tempo ressenti retiré. Surtout, son écran n'envoie que les couches classées, alors que le moteur de `main` donnait 1 à une couche absente. Vérifié sur le moteur en marche : « rythme puis basse » partait avec 1 pour l'harmonie, le tempo et la gamme, contre 0,75 et 0,25. L'ordre de l'auditeur était inversé.
+- **Fait** :
+  - sa branche fusionnée : l'écran de classement, les poids par centroïdes de rang et leur envoi au moteur ;
+  - une seule ressemblance, celle de `main`, avec son sens des poids : une couche absente vaut 0 ; rien de classé (ou que des zéros), et chaque couche compte autant ; les poids renvoyés font 1 au total ;
+  - les raisons suivent vraiment l'ordre choisi : pour chaque couche classée, un trait de ta veine ou sa ressemblance. Dans les deux versions, un trait de veine passait encore avant la couche classée en premier ;
+  - les poids sont vérifiés avant tout appel à Deezer, comme le faisait sa version ;
+  - ses tests repris sur le moteur fusionné ;
+  - l'appli : conflits résolus en gardant les deux côtés (son écran et le lecteur en feuille d'Eugene ; `viaId` et `similarites`).
+- **Corrigé sur son écran, trouvé en le jouant dans un navigateur** :
+  - sur le web, rien ne bougeait : chaque zone était un bouton désactivé qui contenait les blocs, et Chrome avalait leurs gestes. Sur le web seulement, la zone n'a plus le rôle de bouton ;
+  - le toucher qui sélectionne un bloc atteignait aussi sa propre zone, qui annulait la sélection : seule une autre zone est une cible ;
+  - « Nothing ranked: we match on what your songs share most » décrivait l'ancien repli sur la veine : remplacé par « Nothing ranked: every block counts the same. », centré ;
+  - le lint signalait la référence du geste : fausse alerte (elle n'est lue que pendant un geste), exception commentée sur cette seule ligne.
+- **Vérifié** :
+  - moteur : 49 tests ; sur les 5 titres d'Aurian, sans classement, rien ne change (« Balade » 0,761, « GTB » 0,703) ; rythme puis basse : « Balade » (0,782) et « If We Were Vampires » (0,777), première raison sur le rythme ; basse puis rythme : « If We Were Vampires » (0,787) et « Coal » (0,747) ; une couche inconnue refusée en 0,0 s ;
+  - appli : typage, lint, 12 tests ; dans un navigateur à 390 px, glisser Rhythm puis toucher Bass et une rangée plus basse donne « Rhythm 75% · Bass 25% », sans erreur dans la console.
+- **Pas vérifié** : l'écran sur un vrai téléphone, au doigt.
+- **Pour Vadim** : sa branche est dans `main` ; repartir de `main`.
+
 ### Le tempo n'est plus divisé par 2 (16 h 51 – 17 h 09)
 
 - **Signalé** : un coéquipier a vu des tempos divisés par 2. Aurian : « on avait déjà réglé le souci, donc à voir ».
@@ -50,6 +72,15 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Le correctif pour Eugene ne s'appliquait plus**, parce que `playlist.tsx` avait changé. Il est refait et revérifié sur `17d52de` : typage, lint, 8 tests, application propre.
 - **Clé Gradium** : elle va dans `app/mobile/.env.local` (ignoré par Git), puis `app/server/deploy.sh` l'envoie au serveur d'Eugene.
 - **Pour la pondération** : le contrat est dans `engine/README.md`, section « La ressemblance et les poids ».
+
+### Les priorités de l'auditeur : classer les couches (16 h – 16 h 45)
+
+- **Demande de Vadim** : une interface où l'auditeur hiérarchise ce qu'il veut retrouver dans les nouveaux titres, avec des blocs à déplacer. Deux blocs dans la même rangée comptent autant (0,5 et 0,5), un bloc au-dessus d'un autre compte plus (0,75 et 0,25), un bloc hors du classement vaut 0. La somme des poids vaut 1.
+- **Fait** :
+  - appli : l'écran `preferences.tsx` (« What should the new songs share with yours? »), ouvert depuis « Your mix » ; les blocs se déplacent au doigt ou par deux touchers ; une barre montre la part de chaque couche ; `lib/priorities.ts` calcule les poids ; `recommend()` les envoie au moteur ;
+  - moteur : `POST /playlist` accepte `poids` ; `veine.similarites` donne une ressemblance de 0 à 1 par couche ; les raisons suivent l'ordre choisi.
+- **Vérifié** : 4 tests de l'appli (`priorities.test.mjs`) et 4 du moteur (classe `Priorites`), dont : rythme d'abord choisit le titre à la même batterie, basse d'abord choisit le titre à la même basse.
+- **Pas encore vérifié** : `npm run typecheck` et l'écran sur un téléphone.
 
 ### La page du test d'écoute, et cinq défauts trouvés en la jouant (16 h 00 – 16 h 16)
 

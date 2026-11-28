@@ -16,7 +16,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (samedi 28 novembre, 17 h 06)
+## Où on en est (samedi 28 novembre, 17 h 24)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
@@ -32,10 +32,10 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [ ] Appliquer le correctif vérifié [`engine/brancher-l-appli.md`](engine/brancher-l-appli.md) : raisons en anglais, et la commande « Remix ».
 - [x] **Le jeu de données du squelette**, une base SQLite : chaque morceau analysé y entre avec ses informations clés. 173 morceaux et 489 artistes le 28 novembre à 17 h 06 ; le test d'écoute y range ses résultats.
 - [x] « Émergent » = moins de 50 000 fans sur Deezer (choix d'Aurian). On vérifie quand même à la main les 2 artistes proposés.
-- [x] Le choix se fait sur tout le squelette : chaque couche compte autant au départ, et le moteur accepte les poids de la pondération de l'équipe ([le contrat](engine/README.md#la-ressemblance-et-les-poids)).
+- [x] Le choix se fait sur tout le squelette : chaque couche compte autant au départ, et le moteur suit les priorités de l'auditeur ([le contrat](engine/README.md#la-ressemblance-et-les-poids)).
 - [x] La page du test d'écoute : `http://localhost:8787/test`, sur tout le squelette ([comment elle marche](engine/README.md#le-test-découte)).
 - [x] Le tempo n'est plus divisé par 2 (repéré par un coéquipier) : le moteur compare les tempos dans les deux lectures, comptée ou à moitié ([pourquoi](docs/analyse-du-son.md#5-tempo)).
-- [ ] La pondération personne par personne (un coéquipier) : apprendre quelle couche touche le plus chaque auditeur.
+- [x] **Les priorités de l'auditeur** (Vadim) : dans l'appli, l'auditeur classe ce qu'il veut retrouver dans un son, sans voir le calcul ; s'il ne classe rien, chaque couche compte autant ([comment](engine/README.md#les-priorités-de-lauditeur)).
 - [ ] Faire passer le test d'écoute à Aurian et 3 personnes extérieures à l'équipe.
 - [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
 - [ ] Connecter l'appli au compte Deezer de l'auditeur. La connexion n'accepte que `localhost:3000/callback` : il faut le relais d'un kit, ou une exception du staff.

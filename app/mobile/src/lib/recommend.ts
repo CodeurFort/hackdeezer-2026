@@ -1,14 +1,26 @@
 import { artistTop, relatedArtists, type Artist, type Track } from './deezer';
 import { pickMix } from './mix';
+import type { LayerId } from './priorities';
 
 // Address of the Keymotion engine (engine/README.md), e.g. http://192.168.1.20:8787. Unset: the stand-in below is used.
 const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
+export const engineConfigured = Boolean(ENGINE);
 
-/** Seeds in, ordered playlist out: known artists first, then emerging ones flagged `emerging`, each with its `raisons`. */
-export async function recommend(seeds: Track[]): Promise<Track[]> {
+/**
+ * Seeds in, ordered playlist out: known artists first, then emerging ones flagged `emerging`, each with its `raisons`.
+ * `weights` (from the preferences screen, adding up to 1) tells the engine which layers to match first; a layer left
+ * out weighs 0. Empty: every layer counts the same.
+ */
+export async function recommend(seeds: Track[], weights: Partial<Record<LayerId, number>> = {}): Promise<Track[]> {
   if (ENGINE) {
     try {
-      const res = await fetch(`${ENGINE}/playlist`, { method: 'POST', body: JSON.stringify({ seeds: seeds.map((t) => t.id) }) });
+      const body: { seeds: number[]; poids?: typeof weights } = { seeds: seeds.map((t) => t.id) };
+      if (Object.keys(weights).length > 0) body.poids = weights;
+      const res = await fetch(`${ENGINE}/playlist`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
       const { tracks } = await res.json();
       if (res.ok && Array.isArray(tracks) && tracks.length > 0) return tracks;
     } catch {

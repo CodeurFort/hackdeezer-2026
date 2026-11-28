@@ -5,8 +5,9 @@
 
 GET  /sante
 POST /squelette    {"ids": [3135556]}                       → le squelette de chaque titre
-POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent"}
+POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent", "poids": {"rythme": 0.75, "basse": 0.25}}
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
+                   (poids : facultatif ; une couche absente vaut 0 ; sans poids, chaque couche compte autant)
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
 POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
 POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
@@ -148,6 +149,7 @@ def route_squelette(corps):
 
 def route_playlist(corps):
     debut = time.monotonic()
+    veine.normaliser_poids(corps.get("poids"))  # vérifiés avant d'appeler Deezer : une erreur répond 400 tout de suite
     langue = _langue(corps)
     titres = _seeds(corps.get("seeds"))
     candidats, _ = candidats_emergents(titres)
@@ -166,6 +168,7 @@ def route_playlist(corps):
 
 
 def route_test(corps):
+    veine.normaliser_poids(corps.get("poids"))  # vérifiés avant d'appeler Deezer : une erreur répond 400 tout de suite
     langue = _langue(corps)
     titres = _seeds(corps.get("seeds"))
     candidats, origines = candidats_emergents(titres)
@@ -187,6 +190,7 @@ def route_retour(corps):
 
 def route_similarites(corps):
     """Pour la pondération : la ressemblance de n'importe quels titres avec des favoris, couche par couche."""
+    veine.normaliser_poids(corps.get("poids"))  # vérifiés avant d'appeler Deezer : une erreur répond 400 tout de suite
     titres = _seeds(corps.get("seeds"))
     autres = [deezer.titre(int(i)) for i in corps.get("ids", [])]
     sq = cache.squelettes(titres + autres)
