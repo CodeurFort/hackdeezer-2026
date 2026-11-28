@@ -19,13 +19,22 @@ No keys are needed to run it. Search, charts, artists and 30-second previews com
 
 ## The demo flow
 
-1. **Music** or **Search** tab: tap `+` on at least 3 songs.
-2. **Create my mix** opens the playlist: names you know, then emerging artists. The mix, likes, plays and supports survive a restart. **Choose what we match** ranks what the new songs should share with yours (Vadim's screen); **Remix**, under the emerging artists, takes a sentence such as "Keep this bass, try something slower".
-3. Tap the bar at the bottom to open the **full player**: cover, seek bar, previous / next, like, why the track is in the mix, and for an emerging artist "Compare the bass lines" (your pick, then this track) and a support block.
-4. Like an emerging artist's track and let it end, or skip it after 10 seconds: a **spoken promo** follows it (Gradium voice). The first 3 explain what Verynext is; later ones are one line, rotating four angles (the link, the goal, the 500 listeners, the other supporters). Nothing is said for tracks you did not like or artists you already back.
-5. **Watch the recap** at the end of the playlist: slides about what you actually did, reworded by the agent when its result is in, with the last slide spoken. Played and liked comes first; a track you never played is never mentioned.
-6. The **Verynext artist page**: your place among the 500 monthly listeners that double the artist's Deezer royalties, the current goal, your support and rank, top tracks, and the journey of past goals.
-7. **Support** opens a sheet: any amount, monthly or once. It shows the tier it unlocks and where it puts you among the supporters.
+The app opens on **Mo**, the mole, mining (about 2.5 s, a tap skips it). Then the **Music** tab offers his two ways of digging, each with its own scene of Mo (decided on Aurian's whiteboard, 28 November):
+
+- **Coherence**: pick **1 to 3** songs you love (`+` in Music or Search); one is enough. While the engine builds the mix, Mo **sorts gems**: from a heap of every colour, a small pile of one colour, yours. The mix: your songs, then 2 emerging artists drawn from the 5 closest.
+- **Exploration**: Mo **digs a tunnel**, a sack of gems on his back, in front of him gems of different colours and the same cut: different styles, the same skeleton. He starts from everything you loved in the app (added, liked, heard to the end, then your picks), groups it into veins (Maxence's `POST /grappes`), draws one, and digs wide: 5 emerging artists drawn from the 10 closest, and no song you already know.
+
+There is **no settings step**. Mo learns which layers of the skeleton matter to you from what you do (`mobile/src/lib/learning.ts`): a replay from the start, a long listen, a like and an add to your playlist pull the next mixes toward that track's strongest layers; leaving a track within 10 seconds pushes them away. A quarter of the weight always stays spread evenly, and the weights only shape the *next* mix: the one on screen never changes under the listener. The mix screen says it once there is something to say: "Mo is learning your ear: Bass matters most to you so far."
+
+Then, as before:
+
+1. Tap the bar at the bottom to open the **full player**: cover, seek bar, previous / next, **add to your playlist**, like, why the track is in the mix, and for an emerging artist "Compare the bass lines" (your pick, then this track) and a support card.
+2. Like an emerging artist's track and let it end, or skip it after 10 seconds: a **spoken promo** follows it (Gradium voice). The first 3 explain what Verynext is; later ones are one line, rotating four angles.
+3. **Watch the recap** at the end of the playlist: slides about what you actually did, reworded by the agent when its result is in, with the last slide spoken.
+4. The **Verynext artist page**: your place among the 500 monthly listeners that double the artist's Deezer royalties, the current goal, your support and rank, top tracks, and the journey of past goals.
+5. **Support** opens a sheet: any amount, monthly or once. It shows the tier it unlocks and where it puts you among the supporters.
+
+Mo's scenes are in `mobile/assets/mo/` (5 s loops, H.264 720 px, and their first frames); `mobile/src/components/mo.tsx` plays a loop only while its screen is in front and the app is active, and shows the still alone when motion is reduced. The stills and loops were made with Higgsfield (GPT Image 2.6, Seedance 2.5) from Mo's reference render; the exploration loop was redone once, its gems were dark at the start.
 
 ## The server (`app/server`)
 
@@ -56,7 +65,7 @@ The agent's Claude token is the one Happy Agent already has on the VPS; `deploy.
 
 | Task | File | Today | To do |
 |---|---|---|---|
-| 1-2. Analysis and recommendation | `mobile/src/lib/recommend.ts` | Calls the engine's `POST /playlist` when `EXPO_PUBLIC_ENGINE_URL` is set: English `raisons` (one per line in the player), the listener's priorities, the Remix sentence, and a pool of 5 emerging artists of which 2 are drawn, kept closest first (`lib/emerging.ts`, Maxence's idea). Otherwise a stand-in: related artists, most fans first, then fewest | Played in a browser against the running engine on 28 November. For a pitch where the same two artists must come up, set `EMERGING_POOL` to 2 |
+| 1-2. Analysis and recommendation | `mobile/src/lib/recommend.ts` | Calls the engine's `POST /playlist` when `EXPO_PUBLIC_ENGINE_URL` is set: English `raisons` (one per line in the player), the weights Mo learned from the listener (`lib/learning.ts`), the Remix sentence, and a pool of 5 emerging artists of which 2 are drawn; `explore()` digs wide from a vein (`POST /grappes`), 5 of the 10 closest, kept closest first (`lib/emerging.ts`, Maxence's idea). Otherwise a stand-in: related artists, most fans first, then fewest | Played in a browser against the running engine on 28 November. For a pitch where the same two artists must come up, set `EMERGING_POOL` to 2 |
 | 3. Promo and recap | `mobile/src/lib/promo.ts`, `recap.ts`, `signals.ts` | Rules decide what is said (played, liked, backed). The recap is reworded by the agent job; the promo sentences are still fixed | Let the agent write the promos too |
 | 4. Verynext | `mobile/src/lib/verynext.ts`, `src/app/artist/[id].tsx`, `src/app/support.tsx` | Goals, journey, listener counts and other supporters are made up from the artist id, and labelled as such. No payment | A backend for profiles and pledges |
 

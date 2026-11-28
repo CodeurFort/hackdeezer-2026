@@ -4,15 +4,16 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { MiniPlayer } from '@/components/mini-player';
+import { MoEmpty, MoScene } from '@/components/mo';
 import { Status } from '@/components/status';
 import { SupportBlock } from '@/components/support-block';
 import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
-import { usePriorities } from '@/hooks/use-priorities';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/deezer';
+import { strongest } from '@/lib/learning';
 import { layer } from '@/lib/priorities';
 import { agentRecap, buildRecap } from '@/lib/recap';
 import { recommend } from '@/lib/recommend';
@@ -21,23 +22,17 @@ import { MIN_PICKS, useStore } from '@/lib/store';
 const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
 
 export default function Playlist() {
-  const { picks, playlist, setPlaylist, liked, plays, supports, toggleLike, play } = useStore();
-  const priorities = usePriorities();
+  const { picks, playlist, setPlaylist, liked, plays, supports, toggleLike, play, learned } = useStore();
 
-  // Build a mix only from enough picks, and only when they, or the listener's priorities, differ from the ones
-  // the stored mix came from. Otherwise the stored mix stays on screen.
-  const stale =
-    picks.length >= MIN_PICKS && (keyOf(picks) !== keyOf(playlist?.seeds) || priorities.key !== priorities.builtWith);
-  const gen = useAsync(stale ? `mix:${keyOf(picks)}:${priorities.key}` : null, async () => {
-    const tracks = await recommend(picks, priorities.weights);
+  // Build a mix only when the picks differ from the ones the stored mix came from; otherwise it stays on screen.
+  // It is asked with what Mo has learned of the listener's ear so far (lib/learning.ts); that alone never rebuilds it.
+  const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
+  const gen = useAsync(stale ? `mix:${keyOf(picks)}` : null, async () => {
+    const tracks = await recommend(picks, learned);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
     setPlaylist({ seeds: picks, tracks });
-    priorities.markBuilt(priorities.key);
   });
-  const matching = priorities.ranking
-    .flat()
-    .map((id) => `${layer(id).label} ${Math.round((priorities.weights[id] ?? 0) * 100)}%`)
-    .join(' · ');
+  const ear = strongest(learned).map((id) => layer(id).label);
 
   const theme = useTheme();
   const [command, setCommand] = useState('');
@@ -48,7 +43,7 @@ export default function Playlist() {
     if (!command.trim() || !playlist || remixing) return;
     setRemixing(true);
     try {
-      const next = await recommend(playlist.seeds, priorities.weights, command.trim());
+      const next = await recommend(playlist.seeds, learned, command.trim());
       if (next.length > 0) setPlaylist({ seeds: playlist.seeds, tracks: next });
     } finally {
       setRemixing(false);
@@ -100,9 +95,21 @@ export default function Playlist() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 120 }}>
-        <Status loading={gen.loading} error={gen.error} label="Finding artists that sound like your picks" />
+        {gen.loading && (
+          <View style={styles.digging}>
+            <MoScene scene="coherence" label="Mo, the mole, sorting gems of every colour into a small violet pile" />
+            <T type="heading" style={{ textAlign: 'center' }}>
+              Mo is sorting the gems
+            </T>
+            <T type="small" color="textSecondary" style={{ textAlign: 'center', maxWidth: 320 }}>
+              {picks.length === 1 ? 'He listens under your song' : `He listens under your ${picks.length} songs`}, then picks out the artists
+              whose music holds together with {picks.length === 1 ? 'it' : 'them'}.
+            </T>
+          </View>
+        )}
+        <Status loading={false} error={gen.error} />
         {tracks.length === 0 && !gen.loading && !gen.error && (
-          <Status loading={false} label={`Pick at least ${MIN_PICKS} songs in Search to build a mix.`} />
+          <MoEmpty title="No mix yet" line={`Pick up to 3 songs you love in Search: Mo digs from there.`} />
         )}
         {tracks.length > 0 && (
           <>
@@ -116,15 +123,10 @@ export default function Playlist() {
                 Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
               </T>
               <Button label="Play" onPress={() => play(tracks[0], tracks)} style={{ alignSelf: 'stretch' }} />
-              <Button
-                secondary
-                label={matching ? 'Change what we match' : 'Choose what we match'}
-                onPress={() => router.push('/preferences')}
-                style={{ alignSelf: 'stretch' }}
-              />
-              {matching !== '' && (
+              {/* No settings to fill in: Mo learns from what the listener plays, replays, likes, adds and skips. */}
+              {ear.length > 0 && (
                 <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
-                  Matching on {matching}
+                  Mo is learning your ear: {ear.join(' and ')} {ear.length > 1 ? 'matter' : 'matters'} most to you so far.
                 </T>
               )}
             </View>
@@ -171,6 +173,7 @@ export default function Playlist() {
 
 const styles = StyleSheet.create({
   header: { alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
+  digging: { alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
   mosaic: { width: 200, height: 200, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' },
   tile: { width: 100, height: 100 },
   section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },

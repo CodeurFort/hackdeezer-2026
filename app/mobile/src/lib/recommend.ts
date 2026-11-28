@@ -23,8 +23,8 @@ function once(key: string, make: () => Promise<Track[]>) {
 
 /**
  * Seeds in, ordered playlist out: known artists first, then emerging ones flagged `emerging`, each with its `raisons`.
- * `weights` (from the preferences screen, adding up to 1) tells the engine which layers to match first; a layer left
- * out weighs 0. Empty: every layer counts the same. `command` ("Keep this bass, try something slower") reshapes the mix.
+ * `weights` (learned from what the listener does, lib/learning.ts, adding up to 1) tells the engine which layers to
+ * match first. Empty: every layer counts the same. `command` ("Keep this bass, try something slower") reshapes the mix.
  */
 export async function recommend(
   seeds: Track[],
@@ -59,6 +59,41 @@ async function engineMix(body: object): Promise<Track[]> {
   const { tracks } = await res.json();
   if (!res.ok || !Array.isArray(tracks) || tracks.length === 0) throw new Error(`Engine ${res.status}`);
   return tracks;
+}
+
+// Exploration: different styles, the same skeleton. Mo starts from everything the listener loved, groups it into
+// veins (Maxence's POST /grappes), draws one vein, the bigger ones more often, and digs wide from its three songs:
+// 5 emerging artists drawn from the 10 closest, and no song the listener already knows.
+const WIDE_POOL = 10;
+const WIDE_SHOWN = 5;
+
+/** One of the listener's veins, drawn at random: its name and its three songs. Null when no vein stands out. */
+async function veinOf(ids: number[]): Promise<{ name: string; seeds: number[] } | null> {
+  if (ids.length < 3) return null;
+  const res = await fetch(`${ENGINE}/grappes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: ids.slice(0, 40), langue: 'en' }),
+  });
+  if (!res.ok) return null;
+  const { veines } = (await res.json()) as { veines?: { nom: string; taille: number; trio: { ids: number[] } }[] };
+  if (!veines?.length) return null;
+  let r = Math.random() * veines.reduce((s, v) => s + v.taille, 0);
+  const vein = veines.find((v) => (r -= v.taille) < 0) ?? veines[0];
+  return { name: vein.nom, seeds: vein.trio.ids };
+}
+
+/** Explores from `loved` (track ids, most telling first), or from the picks when there is too little to go on. */
+export async function explore(loved: number[], picks: Track[], weights: Partial<Record<LayerId, number>> = {}) {
+  if (!ENGINE) throw new Error('Exploration needs the Keymotion engine (EXPO_PUBLIC_ENGINE_URL).');
+  const vein = await veinOf(loved).catch(() => null);
+  const seeds = vein?.seeds ?? (loved.length > 0 ? loved : picks.map((t) => t.id)).slice(0, 3);
+  if (seeds.length === 0) return { tracks: [] as Track[], vein: null };
+  const body: { seeds: number[]; langue: 'en'; n_emergents: number; poids?: typeof weights } = { seeds, langue: 'en', n_emergents: WIDE_POOL };
+  if (Object.keys(weights).length > 0) body.poids = weights;
+  const tracks = await once(JSON.stringify(body), () => engineMix(body));
+  // Only the emerging artists: aiming wide, Mo does not play back what the listener already knows.
+  return { tracks: drawEmerging(tracks.filter((t) => t.emerging), WIDE_SHOWN), vein: vein?.name ?? null };
 }
 
 type Related = Required<Artist> & { via: string; viaId: number };

@@ -17,7 +17,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 export default function Player() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { current, promo, playing, liked, playlist, hearing, togglePlay, toggleLike, skip, progress, seek, compareBass } = useStore();
+  const { current, promo, playing, liked, kept, playlist, hearing, togglePlay, toggleLike, toggleKeep, skip, progress, seek, compareBass } =
+    useStore();
   const track = promo?.track ?? current;
   const [{ time, duration }, setProgress] = useState({ time: 0, duration: 0 });
   const [barWidth, setBarWidth] = useState(1);
@@ -29,6 +30,7 @@ export default function Player() {
   }, []);
 
   if (!track) return null;
+  const isKept = kept.some((t) => t.id === track.id);
   const mine = playlist?.seeds.find((s) => s.id === track.viaId) ?? playlist?.seeds[0];
 
   const control = (icon: IconName, label: string, onPress: () => void, size = 28) => (
@@ -54,6 +56,13 @@ export default function Player() {
             {track.artist.name}
           </T>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={isKept ? 'Remove from your playlist' : 'Add to your playlist'}
+          hitSlop={16}
+          onPress={() => toggleKeep(track)}>
+          <Icon name={isKept ? 'added' : 'add'} size={28} color={isKept ? theme.accent : undefined} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={liked[track.id] ? 'Unlike' : 'Like'}
