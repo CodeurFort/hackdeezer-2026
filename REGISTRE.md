@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### L'application de démo, première version
+
+- **Demande d'Eugene** : une application Expo qui ressemble à Deezer et qui porte tout le parcours de la démo, en commençant par Verynext, la plateforme de soutien aux artistes émergents.
+- **Fait** : `app/mobile`, avec trois onglets (Musique, Recherche, Verynext), la playlist générée, le récap en écrans successifs, la page d'artiste Verynext et la feuille de soutien. Recherche, classements et extraits de 30 secondes viennent de l'API publique de Deezer ; rien n'est stocké dans le dépôt.
+- **Ce qui est provisoire** : la recommandation (artistes similaires, les moins suivis d'abord), le récap (texte fabriqué sur le téléphone, sans voix), et les données Verynext (objectifs, paliers et soutiens inventés, aucun paiement). Chacun a un seul fichier à remplacer, voir [`app/README.md`](app/README.md).
+- **Vérifié** : le parcours complet dans un navigateur, de la sélection des morceaux jusqu'au don, la compilation pour iOS, et le lancement sur un téléphone Android (recherche, sélection et playlist). Pas encore essayé sur iPhone.
+
 ### L'idée évolue, les ressources Deezer sont ouvertes, tout est documenté pour tous (13 h 15 – 14 h 30)
 
 - **Demande d'Aurian** :

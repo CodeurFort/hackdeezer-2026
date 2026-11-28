@@ -40,3 +40,6 @@ deezer_access.*
 .npmrc
 pip.conf
 .pypirc
+
+# Brouillons des agents
+.context/

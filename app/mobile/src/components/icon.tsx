@@ -1,0 +1,25 @@
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+
+import { useTheme } from '@/hooks/use-theme';
+
+// SF Symbol on iOS, Material Symbol on Android and web.
+const ICONS = {
+  play: { ios: 'play.fill', android: 'play_arrow' },
+  pause: { ios: 'pause.fill', android: 'pause' },
+  heart: { ios: 'heart', android: 'favorite' },
+  heartFill: { ios: 'heart.fill', android: 'favorite' },
+  add: { ios: 'plus.circle', android: 'add_circle' },
+  added: { ios: 'checkmark.circle.fill', android: 'check_circle' },
+  close: { ios: 'xmark', android: 'close' },
+  sparkles: { ios: 'sparkles', android: 'auto_awesome' },
+  chevron: { ios: 'chevron.right', android: 'chevron_right' },
+} as const satisfies Record<string, { ios: string; android: string }>;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
+  const theme = useTheme();
+  const { ios, android } = ICONS[name];
+  const symbol = { ios, android, web: android } as SymbolViewProps['name'];
+  return <SymbolView name={symbol} size={size} tintColor={color ?? theme.text} />;
+}

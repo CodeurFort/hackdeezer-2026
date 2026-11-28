@@ -1,0 +1,44 @@
+import { Platform } from 'react-native';
+
+// Public Deezer API: no key needed, gives search, charts, artists and 30 s previews.
+// It sends no CORS headers, so web goes through the /dz proxy route.
+const BASE = Platform.OS === 'web' ? '/dz' : 'https://api.deezer.com';
+
+export type Artist = {
+  id: number;
+  name: string;
+  picture_medium?: string;
+  picture_xl?: string;
+  nb_fan?: number;
+};
+
+export type Track = {
+  id: number;
+  title: string;
+  duration: number;
+  preview: string;
+  artist: Artist;
+  album: { title: string; cover_medium: string; cover_xl: string };
+  /** Set by the recommendation engine: true for the emerging-artist part of a mix. */
+  emerging?: boolean;
+};
+
+async function dz<T>(path: string): Promise<T> {
+  const res = await fetch(BASE + path);
+  if (!res.ok) throw new Error(`Deezer API ${res.status}`);
+  const json = await res.json();
+  if (json.error) throw new Error(json.error.message ?? 'Deezer API error');
+  return json;
+}
+
+const list = <T>(path: string) => dz<{ data: T[] }>(path).then((r) => r.data);
+
+export const searchTracks = (q: string) => list<Track>(`/search?q=${encodeURIComponent(q)}&limit=25`);
+export const chartTracks = () => list<Track>('/chart/0/tracks?limit=20');
+export const chartArtists = () => list<Artist>('/chart/0/artists?limit=5');
+export const getArtist = (id: number) => dz<Artist>(`/artist/${id}`);
+export const artistTop = (id: number, limit = 5) => list<Track>(`/artist/${id}/top?limit=${limit}`);
+export const relatedArtists = (id: number) => list<Required<Artist>>(`/artist/${id}/related?limit=20`);
+
+export const formatFans = (n = 0) =>
+  n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n);

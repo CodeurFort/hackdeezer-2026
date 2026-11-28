@@ -43,7 +43,7 @@ Le détail, les étapes horaires et le partage du travail proposés sont dans [`
 | [`docs/marque.md`](docs/marque.md) | les mots du projet, à respecter partout |
 | [`docs/preparation/`](docs/preparation/) | la préparation du 24 au 26 novembre : mesures, concept, architecture |
 | [`REGISTRE.md`](REGISTRE.md) | le journal du travail, étape par étape |
-| [`app/`](app/) | le code |
+| [`app/`](app/README.md) | le code : l'application de démo (Expo), comment la lancer, et où brancher la recommandation, le récap et la page de soutien |
 
 ## Les règles qui touchent ce dépôt
 

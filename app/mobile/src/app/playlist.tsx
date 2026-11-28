@@ -1,0 +1,134 @@
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { MiniPlayer } from '@/components/mini-player';
+import { Status } from '@/components/status';
+import { TrackRow } from '@/components/track-row';
+import { Button, T } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useAsync } from '@/hooks/use-async';
+import { useTheme } from '@/hooks/use-theme';
+import type { Track } from '@/lib/deezer';
+import { recommend } from '@/lib/recommend';
+import { MIN_PICKS, useStore } from '@/lib/store';
+
+const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
+
+export default function Playlist() {
+  const theme = useTheme();
+  const { picks, playlist, setPlaylist, liked, toggleLike, play } = useStore();
+
+  // Build a mix only from enough picks, and only when they differ from the ones the stored mix came from.
+  // Otherwise the stored mix stays on screen.
+  const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
+  const gen = useAsync(stale ? `mix:${keyOf(picks)}` : null, async () => {
+    const tracks = await recommend(picks);
+    if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
+    setPlaylist({ seeds: picks, tracks });
+  });
+
+  const tracks = stale ? [] : (playlist?.tracks ?? []);
+  const popular = tracks.filter((t) => !t.emerging);
+  const emerging = tracks.filter((t) => t.emerging);
+
+  const row = (t: Track) => (
+    <View key={t.id}>
+      <TrackRow
+        track={t}
+        queue={tracks}
+        badge={
+          t.emerging && (
+            <T type="small" color="accent" style={styles.badge}>
+              EMERGING
+            </T>
+          )
+        }
+        action={{
+          icon: liked[t.id] ? 'heartFill' : 'heart',
+          label: liked[t.id] ? 'Unlike' : 'Like',
+          active: liked[t.id],
+          onPress: () => toggleLike(t),
+        }}
+      />
+      {/* The promo: liking an emerging artist's track is the moment to offer supporting them. */}
+      {t.emerging && liked[t.id] && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push(`/artist/${t.artist.id}`)}
+          style={[styles.promo, { backgroundColor: theme.backgroundElement }]}>
+          <Image source={t.artist.picture_medium} style={styles.promoAvatar} />
+          <T type="small" style={{ flex: 1 }}>
+            You liked {t.artist.name}. Help them make the next one.
+          </T>
+          <T type="small" color="accent" style={{ fontWeight: '700' }}>
+            Support
+          </T>
+        </Pressable>
+      )}
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 120 }}>
+        <Status loading={gen.loading} error={gen.error} label="Finding artists that sound like your picks" />
+        {tracks.length === 0 && !gen.loading && !gen.error && (
+          <Status loading={false} label={`Pick at least ${MIN_PICKS} songs in Search to build a mix.`} />
+        )}
+        {tracks.length > 0 && (
+          <>
+            <View style={styles.header}>
+              <View style={styles.mosaic}>
+                {tracks.slice(0, 4).map((t) => (
+                  <Image key={t.id} source={t.album.cover_medium} style={styles.tile} transition={200} />
+                ))}
+              </View>
+              <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
+                Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
+              </T>
+              <Button label="Play" onPress={() => play(tracks[0], tracks)} style={{ alignSelf: 'stretch' }} />
+            </View>
+
+            <T type="heading" style={styles.section}>
+              Names you know
+            </T>
+            {popular.map(row)}
+
+            <T type="heading" style={styles.section}>
+              Artists you should
+            </T>
+            {emerging.map(row)}
+
+            <View style={styles.footer}>
+              <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
+                {emerging.length} emerging artists in this mix. See who they are.
+              </T>
+              <Button label="Watch the recap" onPress={() => router.push('/recap')} />
+            </View>
+          </>
+        )}
+      </ScrollView>
+      <MiniPlayer floating />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
+  mosaic: { width: 200, height: 200, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' },
+  tile: { width: 100, height: 100 },
+  section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },
+  badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  promo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    marginHorizontal: Spacing.three,
+    marginBottom: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: 14,
+  },
+  promoAvatar: { width: 32, height: 32, borderRadius: 16 },
+  footer: { padding: Spacing.four, gap: Spacing.three },
+});
