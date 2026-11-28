@@ -16,7 +16,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (samedi 28 novembre, 17 h 24)
+## Où on en est (samedi 28 novembre, 18 h 46)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
@@ -29,7 +29,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [ ] Mettre la clé Gradium d'Aurian dans `app/mobile/.env.local` (variable `GRADIUM_API_KEY`, fichier ignoré par Git) ; `app/server/deploy.sh` l'envoie au serveur d'Eugene.
 - [ ] Demander au staff Unaite l'accès au jeu de données (popularité et empreintes audio des morceaux).
 - [x] L'appli appelle le moteur (Eugene, `recommend.ts`).
-- [ ] Appliquer le correctif vérifié [`engine/brancher-l-appli.md`](engine/brancher-l-appli.md) : raisons en anglais, et la commande « Remix ».
+- [x] Le correctif de l'appli appliqué ([`engine/brancher-l-appli.md`](engine/brancher-l-appli.md)) : raisons en anglais, une par ligne dans le lecteur, et la commande « Remix ». L'appli tire aussi 2 artistes émergents parmi les 5 plus proches (idée de Maxence) : chaque mix change sans sortir de la veine.
 - [x] **Le jeu de données du squelette**, une base SQLite : chaque morceau analysé y entre avec ses informations clés. 173 morceaux et 489 artistes le 28 novembre à 17 h 06 ; le test d'écoute y range ses résultats.
 - [x] « Émergent » = moins de 50 000 fans sur Deezer (choix d'Aurian). On vérifie quand même à la main les 2 artistes proposés.
 - [x] Le choix se fait sur tout le squelette : chaque couche compte autant au départ, et le moteur suit les priorités de l'auditeur ([le contrat](engine/README.md#la-ressemblance-et-les-poids)).

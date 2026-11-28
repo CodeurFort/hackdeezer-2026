@@ -94,7 +94,9 @@ export default function Player() {
           <T type="small" color="textSecondary">
             WHY THIS TRACK
           </T>
-          <T>{track.raisons.join(' ')}</T>
+          {track.raisons.map((r) => (
+            <T key={r}>{r}</T>
+          ))}
         </View>
       )}
 

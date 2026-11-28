@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { MiniPlayer } from '@/components/mini-player';
 import { Status } from '@/components/status';
@@ -11,6 +11,7 @@ import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { usePriorities } from '@/hooks/use-priorities';
+import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/deezer';
 import { layer } from '@/lib/priorities';
 import { agentRecap, buildRecap } from '@/lib/recap';
@@ -37,6 +38,22 @@ export default function Playlist() {
     .flat()
     .map((id) => `${layer(id).label} ${Math.round((priorities.weights[id] ?? 0) * 100)}%`)
     .join(' · ');
+
+  const theme = useTheme();
+  const [command, setCommand] = useState('');
+  const [remixing, setRemixing] = useState(false);
+  // The listener says what to change; the engine keeps the vein and the listener's priorities, and reshapes the mix
+  // (needs EXPO_PUBLIC_ENGINE_URL).
+  const remix = async () => {
+    if (!command.trim() || !playlist || remixing) return;
+    setRemixing(true);
+    try {
+      const next = await recommend(playlist.seeds, priorities.weights, command.trim());
+      if (next.length > 0) setPlaylist({ seeds: playlist.seeds, tracks: next });
+    } finally {
+      setRemixing(false);
+    }
+  };
 
   const tracks = stale ? [] : (playlist?.tracks ?? []);
   // The recap agent takes about 20 s, so it is started here, ahead of the recap being opened: once the listener has
@@ -122,6 +139,22 @@ export default function Playlist() {
             </T>
             {emerging.map(row)}
 
+            <View style={styles.remix}>
+              <T type="small" color="textSecondary">
+                Tell Keymotion what to change
+              </T>
+              <TextInput
+                value={command}
+                onChangeText={setCommand}
+                onSubmitEditing={remix}
+                placeholder="Keep this bass, try something slower"
+                placeholderTextColor={theme.textSecondary}
+                returnKeyType="go"
+                style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+              />
+              <Button label={remixing ? 'Remixing…' : 'Remix'} onPress={remix} disabled={remixing || !command.trim()} />
+            </View>
+
             <View style={styles.footer}>
               <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
                 {emerging.length} emerging artists in this mix. See who they are.
@@ -144,4 +177,6 @@ const styles = StyleSheet.create({
   badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
   promo: { marginHorizontal: Spacing.three, marginBottom: Spacing.two },
   footer: { padding: Spacing.four, gap: Spacing.three },
+  remix: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, gap: Spacing.two },
+  input: { minHeight: 50, borderRadius: 25, paddingHorizontal: Spacing.four, fontSize: 16 },
 });

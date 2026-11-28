@@ -1,4 +1,5 @@
 import { artistTop, relatedArtists, type Artist, type Track } from './deezer';
+import { drawEmerging, EMERGING_POOL } from './emerging';
 import { pickMix } from './mix';
 import type { LayerId } from './priorities';
 
@@ -9,20 +10,30 @@ export const engineConfigured = Boolean(ENGINE);
 /**
  * Seeds in, ordered playlist out: known artists first, then emerging ones flagged `emerging`, each with its `raisons`.
  * `weights` (from the preferences screen, adding up to 1) tells the engine which layers to match first; a layer left
- * out weighs 0. Empty: every layer counts the same.
+ * out weighs 0. Empty: every layer counts the same. `command` ("Keep this bass, try something slower") reshapes the mix.
  */
-export async function recommend(seeds: Track[], weights: Partial<Record<LayerId, number>> = {}): Promise<Track[]> {
+export async function recommend(
+  seeds: Track[],
+  weights: Partial<Record<LayerId, number>> = {},
+  command?: string,
+): Promise<Track[]> {
   if (ENGINE) {
     try {
-      const body: { seeds: number[]; poids?: typeof weights } = { seeds: seeds.map((t) => t.id) };
+      // English reasons for the English app; a pool of emerging artists to draw from (lib/emerging.ts).
+      const body: { seeds: number[]; langue: 'en'; n_emergents: number; poids?: typeof weights; commande?: string } = {
+        seeds: seeds.map((t) => t.id),
+        langue: 'en',
+        n_emergents: EMERGING_POOL,
+      };
       if (Object.keys(weights).length > 0) body.poids = weights;
+      if (command) body.commande = command;
       const res = await fetch(`${ENGINE}/playlist`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       const { tracks } = await res.json();
-      if (res.ok && Array.isArray(tracks) && tracks.length > 0) return tracks;
+      if (res.ok && Array.isArray(tracks) && tracks.length > 0) return drawEmerging(tracks);
     } catch {
       // Engine unreachable: the stand-in keeps the demo going.
     }

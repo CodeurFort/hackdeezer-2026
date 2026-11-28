@@ -4,6 +4,23 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Le correctif de l'appli appliqué, et le tirage de Maxence (18 h 42 – 18 h 46)
+
+- **Demande d'Aurian** : « oui vas-y, à fond » pour le correctif (raisons en anglais, Remix, une raison par ligne) ; Maxence demande la partie appli de `n_emergents`.
+- **Fait** :
+  - le correctif appliqué sur `main` : raisons en anglais, priorités et phrase envoyées ensemble, champ « Tell Keymotion what to change » et bouton « Remix » ;
+  - le lecteur affiche une raison par ligne : elles étaient collées en un seul paragraphe (`raisons.join(' ')`) ;
+  - `lib/emerging.ts` : l'appli demande 5 émergents au moteur et en tire 2, gardés dans l'ordre du moteur ; un mélange de leurs places, qui finit toujours ; 5 tests.
+- **Un faux échec, compris** : le test « chaque artiste peut sortir » échouait. Mon générateur de test (Park-Miller) donne un premier nombre presque nul avec de petites graines, ce qui envoyait toujours le plus proche au fond. Avec `Math.random`, sur 20 000 tirages, chaque artiste sort dans 39 à 41 % des cas, soit 2 sur 5 : le tirage est juste. Générateur remplacé (mulberry32).
+- **Vérifié dans un navigateur, avec les 5 titres d'Aurian** :
+  - la requête réelle : `langue: "en"`, `n_emergents: 5` ; le moteur rend 5 émergents, l'appli en montre 2, dans l'ordre ;
+  - le lecteur : « A dense, full production… », « Chords like yours (85%) », « A bass line that moves like yours (79%) », une par ligne ;
+  - Remix « Keep this bass, try something slower » en 1,1 s : les deux réglages tenus, 3 titres possibles, 2 tirés (People Get Old, What If We Don't) ;
+  - typage, lint, 17 tests de l'appli ;
+  - la clé Gradium de `.env.local` n'est pas dans le code envoyé au navigateur (Expo n'y met que les variables `EXPO_PUBLIC_`).
+- **Pour le pitch** : le mix change à chaque fois. Pour retrouver toujours les deux mêmes artistes, mettre `EMERGING_POOL` à 2 dans `lib/emerging.ts`.
+- **Pas vérifié** : sur un vrai téléphone.
+
 ### Plus d'émergents à la demande, l'idée de Maxence (18 h 34 – 18 h 36)
 
 - **Demande d'Aurian** : appliquer le patch de Maxence (`n-emergents.patch`). `/playlist` accepte `n_emergents`, pour que l'appli en tire 2 au sort et varie la playlist sans sortir de la veine.
