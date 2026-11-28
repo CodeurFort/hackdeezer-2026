@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### La playlist de Maxence dans `main`, la branche d'Eugene en attente, la vitesse mesurée (22 h 47 – 23 h 05)
+
+- **Demande d'Aurian** : mêler les idées de tous (Maxence et Eugene ont poussé des branches), partir de l'interface de l'appli d'Eugene en gardant Mo ; Supabase réglerait-il la lenteur ? Puis : ne pas intégrer tout de suite la branche d'Eugene, et lui envoyer un PDF simple, en anglais, qui explique ses problèmes.
+- **Maxence** (`maxence`, d366ff1) : `POST /compte/playlist` écrit la playlist dans le compte Deezer connecté ; 84 tests passent ; intégré tel quel (il partait du `main` du soir). La playlist est créée publique.
+- **Eugene** (`perf/mix-head-start`, e1d9299) : de bonnes idées (file d'analyse, la plus récente d'abord ; une demande identique calculée une fois ; appels Deezer en parallèle ; le mix lancé dès le choix d'un titre), mais la branche part du `main` de 16 h 49 : 12 commits de retard et 4 conflits. Trois défauts une fois fusionnée : sa mémoire Deezer est écrite mais jamais relue ; l'appli garde un mix par titres seulement et oublierait les priorités de Vadim ; le départ anticipé est dans l'ancienne route, la longue-vue n'en profiterait pas. Essai de fusion annulé ; le PDF pour lui est sur le Bureau d'Aurian (`keymotion-eugene-branch-review.pdf`), hors du dépôt.
+- **Vitesse, mesurée sur un titre jamais analysé** (« Something in the Orange ») : 42,5 s, dont 9 s d'appels à Deezer et environ 33 s d'analyse audio de 15 titres nouveaux sur 17 ; la même demande juste après : 0,07 s ; un titre déjà analysé dont la mémoire Deezer a expiré : 10 s. Supabase ne rendrait aucune de ces deux étapes plus rapide (l'analyse est du calcul, Deezer est limité à 8 requêtes par seconde) ; ce qui accélère : analyser à l'avance les titres de la démo et leurs candidats, garder plus longtemps les réponses Deezer qui ne changent pas, et le départ anticipé d'Eugene.
+
 ### Un seul titre suffit, la longue-vue vise large, Mo présente les artistes, Verynext jusqu'au don (20 h 50 – 21 h 45)
 
 - **Demandes d'Aurian** : aller jusqu'au don à l'artiste dans la web app, comme dans l'appli d'Eugene ; la remarque d'un ami (« imposer 3 sons c'est pas forcément judicieux », au minimum un) ; l'idée d'Eugene, une courte présentation Gradium de l'artiste avant ses titres ; pour la longue-vue, ne plus reprendre des titres qu'on connaît, puisqu'on vise large. Et « on ne se base plus vraiment sur la rareté » : la veine n'a pas été touchée.
