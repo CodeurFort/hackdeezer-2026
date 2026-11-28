@@ -4,6 +4,20 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### La mémoire des réponses de Deezer, proposée par un ami d'Aurian (18 h 00 – 18 h 05)
+
+- **Demande d'Aurian** : appliquer un patch d'un ami « pour gagner en temps » (`memoire-deezer.patch`, 38 lignes, dans `engine/keymotion/deezer.py`).
+- **Ce qu'il fait** : un même appel à Deezer dans les 10 minutes ne repart pas ; la mémoire rend une copie.
+- **Vérifié avant de l'appliquer** :
+  - il s'applique proprement, écrit sur notre `deezer.py` actuel ;
+  - les erreurs de Deezer lèvent une exception et ne sont jamais gardées ;
+  - son hypothèse tient : un lien d'extrait vaut 15,0 minutes (mesuré sur deux titres), et l'appli d'Eugene en redemande un frais au moment de jouer ;
+  - nos tests ne passent pas par la mémoire : le seul qui simule Deezer remplace `appel` tout entier.
+- **Ajouté** : au-delà de 2 000 réponses gardées, on oublie ce qui a expiré, sinon la mémoire grossirait jusqu'au redémarrage du moteur ; 4 tests.
+- **Mesuré** : la même requête `/playlist` prend 12,1 puis 16,1 s sans mémoire, 12,9 puis 0,1 s avec, pour les mêmes titres. 53 tests.
+- **Limite** : la page du test d'écoute joue les liens du moteur ; écouter une paire dans les 5 minutes.
+- **Les clés d'Aurian** : recréées dans `prive/ia.env` ; la clé Gradium est recopiée dans `app/mobile/.env.local` (ignoré par Git), où `app/server/deploy.sh` la cherche. Le déploiement demande encore l'accès SSH d'Eugene et son jeton `EXPO_PUBLIC_API_TOKEN`.
+
 ### Le correctif d'Eugene refait après la fusion (17 h 44 – 17 h 46)
 
 - **Pourquoi** : la fusion des priorités avait changé `recommend.ts` et `playlist.tsx`, et `engine/brancher-l-appli.patch` ne s'appliquait plus (`git apply --check`).

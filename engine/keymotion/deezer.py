@@ -3,6 +3,7 @@
 Au-delà d'une dizaine de requêtes par seconde, Deezer renvoie une erreur de quota
 à la place des données : on espace les appels et on vérifie chaque réponse.
 """
+import copy
 import json
 import threading
 import time
@@ -26,8 +27,30 @@ def nom_simple(nom):
     return "".join(c for c in unicodedata.normalize("NFKD", nom.casefold()) if c.isalnum())
 
 
+# Mémoire des réponses : le même appel dans les 10 minutes ne repart pas chez Deezer.
+# Pas plus de 10 minutes : les liens d'extraits contenus dans les réponses expirent au bout de 15.
+MEMOIRE_S = 600
+MEMOIRE_TAILLE = 2000  # au-delà, on oublie ce qui a expiré : sans ça, la mémoire grossirait jusqu'au redémarrage
+_memoire = {}
+
+
 def appel(chemin, **params):
     url = BASE + chemin + ("?" + urllib.parse.urlencode(params) if params else "")
+    with _verrou:
+        trouve = _memoire.get(url)
+    if trouve and time.monotonic() - trouve[0] < MEMOIRE_S:
+        return copy.deepcopy(trouve[1])  # une copie : l'appelant peut la modifier sans toucher la mémoire
+    donnees = _appel_reseau(chemin, url)
+    with _verrou:
+        _memoire[url] = (time.monotonic(), donnees)
+        if len(_memoire) > MEMOIRE_TAILLE:
+            limite = time.monotonic() - MEMOIRE_S
+            for u in [u for u, (quand, _) in _memoire.items() if quand < limite]:
+                del _memoire[u]
+    return copy.deepcopy(donnees)
+
+
+def _appel_reseau(chemin, url):
     for essai in range(4):
         with _verrou:
             attente = _dernier[0] + INTERVALLE - time.monotonic()

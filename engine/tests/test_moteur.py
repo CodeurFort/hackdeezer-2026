@@ -292,6 +292,52 @@ class Priorites(unittest.TestCase):
         self.assertEqual(self.premier(tout), self.premier(None))
 
 
+
+class MemoireDeezer(unittest.TestCase):
+    """La mémoire des réponses de Deezer : 10 minutes, des copies, et l'oubli de ce qui a expiré."""
+
+    def setUp(self):
+        self.appels = []
+
+        def reseau(chemin, url):
+            self.appels.append(url)
+            return {"data": [{"id": 1}]}
+
+        sv.deezer._memoire.clear()
+        self.addCleanup(sv.deezer._memoire.clear)
+        patch = mock.patch.object(sv.deezer, "_appel_reseau", reseau)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_un_meme_appel_ne_repart_pas_chez_deezer(self):
+        sv.deezer.appel("/artist/1/related", limit=20)
+        sv.deezer.appel("/artist/1/related", limit=20)
+        sv.deezer.appel("/artist/1/related", limit=5)  # d'autres paramètres : un autre appel
+        self.assertEqual(len(self.appels), 2)
+
+    def test_la_memoire_rend_une_copie(self):
+        sv.deezer.appel("/track/1")["data"].clear()  # l'appelant modifie ce qu'il reçoit…
+        self.assertEqual(sv.deezer.appel("/track/1")["data"], [{"id": 1}])  # …sans toucher la mémoire
+
+    def test_au_bout_de_dix_minutes_on_redemande(self):
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=1000.0):
+            sv.deezer.appel("/track/1")
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=1000.0 + sv.deezer.MEMOIRE_S - 1):
+            sv.deezer.appel("/track/1")
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=1000.0 + sv.deezer.MEMOIRE_S + 1):
+            sv.deezer.appel("/track/1")
+        self.assertEqual(len(self.appels), 2)
+
+    def test_ce_qui_a_expire_est_oublie(self):
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=0.0):
+            for i in range(sv.deezer.MEMOIRE_TAILLE + 1):
+                sv.deezer.appel(f"/track/{i}")
+        self.assertEqual(len(sv.deezer._memoire), sv.deezer.MEMOIRE_TAILLE + 1)  # rien n'a encore expiré
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=sv.deezer.MEMOIRE_S + 1.0):
+            sv.deezer.appel("/track/nouveau")
+        self.assertEqual(list(sv.deezer._memoire), [sv.deezer.BASE + "/track/nouveau"])
+
+
 class Candidats(unittest.TestCase):
     def test_chaque_trait_a_sa_phrase_anglaise(self):
         self.assertEqual(set(sq.TRAITS_EN), set(sq.TRAITS))

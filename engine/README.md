@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 49 tests, sans audio : la logique (42) et le jeu de données (7) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 53 tests, sans audio : la logique (46) et le jeu de données (7) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -166,7 +166,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 49 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 53 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```
@@ -181,7 +181,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 
 ## Ce qui a été vérifié, le 28 novembre
 
-- **Les 49 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro.
+- **Les 53 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro. Pour la mémoire des réponses de Deezer : un même appel ne repart pas, une copie est rendue, on redemande après 10 minutes, et ce qui a expiré est oublié.
 - **8 extraits de référence** :
   - Stand by Me sort la suite des années 50, en la majeur ;
   - Despacito et Let It Be sortent la boucle pop ;
@@ -199,6 +199,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
   - rythme puis basse donne « Balade » (0,782) et « If We Were Vampires » (0,777), avec une première raison sur le rythme ;
   - basse puis rythme donne « If We Were Vampires » (0,787) et « Coal » (0,747) ;
   - une couche inconnue est refusée en 0,0 s, avant Deezer.
+- **La mémoire des réponses de Deezer** (proposée par un ami d'Aurian) : la même requête `/playlist` prend 12 à 16 s sans elle, 0,1 s au deuxième appel avec elle, pour les mêmes titres.
 
 ## Limites connues
 
@@ -208,6 +209,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 - Beat This! compte parfois un morceau à moitié ou au double. Dans le jeu de données, 17 titres sont comptés sous 70 et 8 au-dessus de 165 : de vraies ballades, mais sans doute aussi des lectures à moitié ou au double. La ressemblance accepte les deux lectures. Les commandes « plus lent » et « plus rapide », elles, comparent les tempos comptés : un titre compté à moitié peut y passer pour lent. Pour la même raison, le tempo ne donne aucun trait.
 - Les titres analysés avant le 28 novembre à 17 h (les 173 du jeu de données à cette heure) gardent un tempo arrondi, à 2 ou 3 % près : l'audio n'est pas gardé, il faudrait tout réécouter. Les titres analysés ensuite ont un tempo précis.
 - Les candidats viennent des artistes proches selon Deezer, pas encore du jeu de données d'Unaite.
+- Les réponses de Deezer sont gardées 10 minutes en mémoire, et un lien d'extrait vaut 15 minutes (mesuré le 28 novembre). L'appli redemande un lien frais au moment de jouer ; la page du test d'écoute, elle, joue ceux du moteur : écouter une paire dans les 5 minutes.
 - **« Émergent » veut dire « peu suivi sur Deezer », pas « qui débute ».** Kacey Musgraves (81 981 fans) et Lainey Wilson (58 498), stars de la country américaine, passaient sous l'ancien seuil de 100 000. Le rang de popularité de Deezer ne les distingue pas non plus : 644 504 pour Kacey Musgraves, contre 708 113 pour Fallon et 943 762 pour miki (Deezer Next). Aurian a fixé le seuil à 50 000 le 28 novembre ; on vérifie quand même à la main les 2 artistes proposés. Plus tard : un signal extérieur à Deezer, par exemple le nombre de langues de Wikipédia qui ont une page sur l'artiste.
 - Dans le test d'écoute, le genre est approché par le voisinage d'artistes, pas mesuré. Si aucun titre du même voisinage ne convient, la paire prend le plus proche ailleurs, et le signale (`meme_voisinage: false`).
 
