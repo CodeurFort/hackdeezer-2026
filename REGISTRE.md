@@ -4,6 +4,23 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Un seul titre suffit, la longue-vue vise large, Mo présente les artistes, Verynext jusqu'au don (20 h 50 – 21 h 45)
+
+- **Demandes d'Aurian** : aller jusqu'au don à l'artiste dans la web app, comme dans l'appli d'Eugene ; la remarque d'un ami (« imposer 3 sons c'est pas forcément judicieux », au minimum un) ; l'idée d'Eugene, une courte présentation Gradium de l'artiste avant ses titres ; pour la longue-vue, ne plus reprendre des titres qu'on connaît, puisqu'on vise large. Et « on ne se base plus vraiment sur la rareté » : la veine n'a pas été touchée.
+- **Fait** :
+  - la Treasure map prend de 1 à 3 titres ; sur la carte, le chemin part du dernier titre posé jusqu'au trésor ; avec un seul titre, le moteur accorde ses raisons au singulier (« as your song ») ;
+  - la Spyglass finit sur « What Mo found » : 5 artistes émergents tirés parmi les 10 plus proches, aucun titre connu ; les noms de la veine ne se répètent plus ;
+  - la voix de Mo : `GET /voix` reprend l'appel Gradium du serveur d'Eugene (même voix, WAV, gardé sur le disque) ; la web app la prépare pendant qu'on lit les cartes, la joue au premier « play » d'un artiste, puis enchaîne sur l'extrait ;
+  - Verynext dans la web app : `GET /artiste/<id>`, la page de l'artiste (les 500 auditeurs, l'objectif, ses 5 titres, son parcours) et le soutien (chaque mois ou une fois), portés de l'appli d'Eugene avec les mêmes chiffres ; « Demo » à l'écran.
+- **Bugs trouvés en route, et leurs frères** :
+  - une poignée de main TLS trop lente chez Deezer coupait la connexion sans réponse : l'erreur réseau n'était pas traduite. Le même défaut vivait dans le retour de la connexion Deezer et dans le téléchargement d'un extrait, qui faisait échouer tout le lot. Corrigé à la source pour toute la famille, et le serveur répond toujours ;
+  - Gradium refuse une 3e voix en même temps (« Concurrency limit exceeded: 2 active sessions ») : la longue-vue en préparait 5. Le moteur les fait attendre leur tour ;
+  - une lecture interrompue par une autre marquait l'extrait d'avant comme expiré : ignoré désormais.
+  - le détecteur d'`impeccable`, passé sur les pages en marche : l'étiquette « Emerging artist » (blanc sur le rose du dégradé) n'avait que 3,3:1 de contraste, partout depuis le début ; son rose part maintenant plus profond (`--gem-tag`), 5,05:1 au pire point. Le halo violet sous le bouton principal reste : c'est la lampe de Mo, voulue par `DESIGN.md`.
+- **Vérifié** : 81 tests du moteur (15 nouveaux, chacun échoue sans son correctif) ; dans un navigateur, à 1280, 390 et 360 px, avec le vrai moteur, chaque écran regardé : la carte à 0, 1 et 2 titres, la fouille, le mix d'un seul titre, la Spyglass large, la page de Larry Fleet, le soutien jusqu'au don (15 € par mois enregistrés, paliers cochés, « You are listener n° 463 of 500 ») ; la voix de Mo puis l'extrait, seuls, et « Skip to the song » en 1,6 s.
+- **Pas vérifié** : la Spyglass avec un vrai compte Deezer ; un vrai téléphone.
+- **Pour Eugene** : son appli demande encore au moins 3 titres ; rien de lui sur GitHub depuis 16 h 26.
+
 ### La revue finale de la web app, et DESIGN.md (20 h 40 – 20 h 47)
 
 - **Pourquoi** : `impeccable` ne tient une surface pour finie qu'après la revue des captures, le verdict et `DESIGN.md`. Ses relectures passent par des sous-agents, que le `CLAUDE.md` d'Aurian interdit : faites ici, à part, d'après les captures et le contrat.

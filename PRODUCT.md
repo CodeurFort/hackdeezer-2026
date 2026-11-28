@@ -24,9 +24,9 @@ Discovery by the skeleton of the sound, not by genre or popularity: five layers 
 
 ## Operating Context
 
-- **Treasure map** (exploration ciblée): the listener picks 3 songs they love, chooses what matters to them, and the engine digs for songs that share it.
-- **Spyglass** (exploration large): the listener connects their Deezer account; the engine reads their favourite tracks, finds the 3 that are most alike, and explores from that vein.
-- Both end in « Your mix »: 3 songs you already love + 2 songs by emerging artists, each with its reasons, and 30-second previews to listen to.
+- **Treasure map** (exploration ciblée): the listener picks 1 to 3 songs they love, chooses what matters to them, and the engine digs for songs that share it. It ends in « Your mix »: their songs, then 2 emerging artists.
+- **Spyglass** (exploration large): the listener connects their Deezer account; the engine reads their favourite tracks, finds the 3 that are most alike, and explores from that vein. It aims wide and ends in « What Mo found »: 5 emerging artists, none of the songs they already know.
+- Each emerging artist comes with its reasons and a 30-second preview, which Mo introduces first in Eugene's Gradium voice; each opens on their Verynext page, up to backing them (made-up numbers, no payment, said on screen).
 - Shown live at the pitch (Sunday 29 November, 12:00 code freeze), on a laptop, at the Deezer venue.
 
 ## Capabilities and Constraints

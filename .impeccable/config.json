@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "app/web/src/styles.css"
+        ],
+        "createdAt": "2026-11-28T20:34:40.367Z",
+        "reason": "Mo's headlamp under the one primary action (DESIGN.md lamp-glow: offset 14px, not a halo); the One Light Rule"
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
 
 export type Layer = 'gamme' | 'harmonie' | 'basse' | 'rythme' | 'tempo'
 
-export type Artist = { id: number; name: string; picture_medium?: string; picture_xl?: string; nb_fan?: number }
+export type Artist = { id: number; name: string; picture_medium?: string; picture_big?: string; picture_xl?: string; nb_fan?: number }
 export type Album = { id: number; title: string; cover_medium: string; cover_big?: string; cover_xl?: string }
 export type Track = {
   id: number
@@ -52,6 +52,14 @@ export class EngineError extends Error {
   }
 }
 
+// The engine explains its errors in French, for the team; the listener reads them in the app's own words.
+const inWords = (status: number, raw?: string) =>
+  status === 502
+    ? 'Deezer did not answer in time. Try again in a moment.'
+    : status >= 500
+      ? 'Mo hit a rock in the engine. Try again.'
+      : (raw ?? `The engine answered ${status}`)
+
 async function call<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response
   try {
@@ -66,27 +74,37 @@ async function call<T>(path: string, body?: unknown, signal?: AbortSignal): Prom
     throw new EngineError('Mo cannot reach the Keymotion engine. Is it running on this computer?', 0)
   }
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new EngineError(data.erreur ?? `The engine answered ${res.status}`, res.status, Boolean(data.reconnecter))
+  if (!res.ok) throw new EngineError(inWords(res.status, data.erreur), res.status, Boolean(data.reconnecter))
   return data as T
 }
 
 /** How many emerging artists the engine is asked for: the mix shows 2 of them, drawn at random (lib/emerging.ts). */
 export const POOL = 5
+/** The Spyglass aims wide: 5 artists shown, drawn from 10. */
+export const WIDE_POOL = 10
 
 export const searchTracks = (q: string, signal?: AbortSignal) =>
   call<{ titres: Track[] }>(`/recherche?q=${encodeURIComponent(q)}`, undefined, signal).then((r) => r.titres.filter((t) => t.preview))
 
-export const buildMix = (seeds: number[], weights: Partial<Record<Layer, number>>, command?: string) =>
+export const buildMix = (seeds: number[], weights: Partial<Record<Layer, number>>, command?: string, pool = POOL) =>
   call<Mix>('/playlist', {
     seeds,
     langue: 'en',
-    n_emergents: POOL,
+    n_emergents: pool,
     ...(Object.keys(weights).length ? { poids: weights } : {}),
     ...(command ? { commande: command } : {}),
   })
 
+export type ArtistPage = { artiste: Artist; titres: Track[] }
+const artists = new Map<number, Promise<ArtistPage>>()
+/** An artist and their 5 most played songs. Kept for the visit, so the support page opens at once; a failure is not kept. */
+export function artist(id: number) {
+  if (!artists.has(id)) artists.set(id, call<ArtistPage>(`/artiste/${id}`).catch((e) => (artists.delete(id), Promise.reject(e))))
+  return artists.get(id)!
+}
+
 export const account = () => call<{ configure: boolean; connecte: boolean }>('/compte')
-export const startSpyglass = () => call<{ fouille: string }>('/longue-vue', { langue: 'en', n_emergents: POOL })
+export const startSpyglass = () => call<{ fouille: string }>('/longue-vue', { langue: 'en', n_emergents: WIDE_POOL })
 export const spyglass = (id: string) => call<Dig>(`/longue-vue/${id}`)
 export const disconnect = () => call<{ connecte: false }>('/compte/deconnexion', {})
 

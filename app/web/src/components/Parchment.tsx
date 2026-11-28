@@ -1,8 +1,8 @@
 import type { Track } from '../lib/api'
 import { Icon } from './Icon'
 
-// The Treasure map, drawn as ink on parchment: the listener's 3 songs land on its crosses, and once the three are
-// there the dashed path reaches the treasure, where Mo will dig.
+// The Treasure map, drawn as ink on parchment: the listener's songs (1 to 3) land on its crosses in turn, and the
+// dashed path runs from the last of them to the treasure, where Mo will dig.
 
 const SPOTS = [
   { x: 19, y: 66 },
@@ -11,6 +11,17 @@ const SPOTS = [
 ]
 const TREASURE = { x: 86, y: 82 }
 const at = (p: { x: number; y: number }) => `${p.x * 6} ${p.y * 4.4}`
+
+// The trail between two crosses, lit once both hold a song.
+const LEGS = [`M${at(SPOTS[0])} C150 240 190 150 ${at(SPOTS[1])}`, `M${at(SPOTS[1])} C326 122.8 360 210 ${at(SPOTS[2])}`]
+// From each cross to the treasure: only the one from the last song on the map is drawn.
+const TO_TREASURE = [
+  `M${at(SPOTS[0])} C190 390 400 390 ${at(TREASURE)}`,
+  `M${at(SPOTS[1])} C300 300 420 330 ${at(TREASURE)}`,
+  `M${at(SPOTS[2])} C460 280 470 330 ${at(TREASURE)}`,
+]
+const trail = { fill: 'none', stroke: 'var(--map-red)', strokeWidth: 4, strokeDasharray: '2 12', strokeLinecap: 'round' } as const
+const fade = { transition: 'opacity 600ms var(--ease)' }
 
 function Cross({ x, y, size = 13, strong = false }: { x: number; y: number; size?: number; strong?: boolean }) {
   const cx = x * 6
@@ -26,7 +37,6 @@ function Cross({ x, y, size = 13, strong = false }: { x: number; y: number; size
 }
 
 export function Parchment({ picks, onRemove }: { picks: Track[]; onRemove: (t: Track) => void }) {
-  const complete = picks.length === SPOTS.length
   return (
     <div className="parchment">
       <svg viewBox="0 0 600 440" aria-hidden>
@@ -75,26 +85,13 @@ export function Parchment({ picks, onRemove }: { picks: Track[]; onRemove: (t: T
           <path d="M0 -32 L6 -6 L0 0 L-6 -6 Z M0 32 L6 6 L0 0 L-6 6 Z" fill="var(--ink)" />
           <path d="M-32 0 L-6 -6 L0 0 L-6 6 Z M32 0 L6 -6 L0 0 L6 6 Z" fill="none" />
         </g>
-        {/* The path between the crosses, then on to the treasure once the three songs are there. */}
-        <path
-          d={`M${at(SPOTS[0])} C150 240 190 150 ${at(SPOTS[1])} S360 210 ${at(SPOTS[2])}`}
-          fill="none"
-          stroke="var(--map-red)"
-          strokeWidth="4"
-          strokeDasharray="2 12"
-          strokeLinecap="round"
-          opacity="0.75"
-        />
-        <path
-          d={`M${at(SPOTS[2])} C460 280 470 330 ${at(TREASURE)}`}
-          fill="none"
-          stroke="var(--map-red)"
-          strokeWidth="4"
-          strokeDasharray="2 12"
-          strokeLinecap="round"
-          opacity={complete ? 0.9 : 0.22}
-          style={{ transition: 'opacity 600ms var(--ease)' }}
-        />
+        {/* Faint between empty crosses, lit between songs; then on to the treasure from the last song placed. */}
+        {LEGS.map((d, i) => (
+          <path key={d} d={d} {...trail} opacity={picks.length > i + 1 ? 0.75 : 0.22} style={fade} />
+        ))}
+        {TO_TREASURE.map((d, i) => (
+          <path key={d} d={d} {...trail} opacity={picks.length ? (i === picks.length - 1 ? 0.9 : 0) : i === 2 ? 0.22 : 0} style={fade} />
+        ))}
         {SPOTS.map((s, i) => (!picks[i] ? <Cross key={i} {...s} /> : null))}
         <Cross {...TREASURE} size={20} strong />
       </svg>

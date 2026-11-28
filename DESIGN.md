@@ -124,7 +124,7 @@ A dark violet underground lit by one violet lamp, with a crystal gradient reserv
 - **Lamp Glow** (#c995ff): violet on the dark field where text must read (links, weights, the tunnel actions, focus outlines), 7.5:1 on Underground.
 
 ### Secondary
-- **Gem Pink** (#ff5c8a) and **Gem Blue** (#3d5afe): the two ends of the crystal gradient, `linear-gradient(135deg, #ff5c8a 0%, #a238ff 52%, #3d5afe 100%)`, cut around an emerging artist's card and on its tag.
+- **Gem Pink** (#ff5c8a) and **Gem Blue** (#3d5afe): the two ends of the crystal gradient, `linear-gradient(135deg, #ff5c8a 0%, #a238ff 52%, #3d5afe 100%)`, cut around an emerging artist's card and on its tag. Under the tag's white text its pink starts deeper, `#cc2f64`, so every point holds 4.5:1 (5.05 at worst; the bright pink gave 3.3).
 
 ### Tertiary
 - **Parchment** (#f2dcab), **Parchment Deep** (#dcbb7c), **Map Ink** (#5b3a1d) and **Map Red** (#cf3d27): the Treasure map only, its sheet, its pins, its ink and its dashed path and crosses.
@@ -200,9 +200,15 @@ Five rows in the brand's order (Scale, Chords, Bass, Rhythm, Tempo), each a full
 - **Edge:** a 1.5px cut of the crystal gradient around a 28px card.
 - **Inside:** the cover (with the gem tag on it and a 58px play button), the artist's name as Title, the song, the fans on Deezer, then the reasons, each led by a small crystal.
 - **Playing:** the button becomes pause and a 4px Lamp Glow bar fills the cover's bottom edge.
+- **Mo's voice:** the first play of an emerging artist starts with Mo introducing them: three Lamp Glow bars move beside « Mo is introducing … » (transform only, paused with the voice and in a hidden tab), with « Skip to the song ».
+- **Support:** a quiet pill at the foot of the card, level with the card beside it; never violet, the play button keeps the one light. In a narrow column a long name leaves the label (the name is the heading above).
+- **The wide find (Spyglass):** five gems; on a large screen the closest leads across the row and the four others follow two by two.
+
+### Verynext gauge
+A 10px bar sunk into the ground: the others' part in Faint Lilac, the listener's own part (their listen, their gift) as the one Headlamp Violet at its end. It fills once on arrival (transform only); its end state is its own, so it shows even without the animation.
 
 ### Treasure map (signature)
-The listener's three songs land on the crosses of an ink-on-parchment map as round cover pins; once all three are there, the dashed path to the treasure cross darkens. A pin removes its song.
+The listener's songs (one to three) land on the crosses of an ink-on-parchment map as round cover pins. The dashed path runs lit from the last song placed to the treasure cross; the legs between songs light up as they join, and empty crosses keep a faint trail. A pin removes its song.
 
 ### Spyglass eyepiece (signature)
 A rendered brass eyepiece with the listener's favourite covers sliding through its glass while Mo listens, above the four steps of the dig lit one by one.

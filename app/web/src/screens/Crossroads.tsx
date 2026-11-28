@@ -11,7 +11,7 @@ const WAYS: Way[] = [
     image: '/mo/mo-carte.webp',
     alt: 'Mo reading a treasure map',
     name: 'Treasure map',
-    line: 'Pick 3 songs you love and say what matters to you. Mo follows the map.',
+    line: 'Pick up to 3 songs you love and say what matters to you. Mo follows the map.',
     action: 'Follow the map',
   },
   {

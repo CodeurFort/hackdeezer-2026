@@ -17,6 +17,8 @@
   --gem-pink: #ff5c8a;
   --gem-blue: #3d5afe;
   --gem: linear-gradient(135deg, var(--gem-pink) 0%, var(--lamp) 52%, var(--gem-blue) 100%);
+  /* The same crystal under white text: a deeper pink start keeps every point of it at 4.5:1 or more (5.05 at worst). */
+  --gem-tag: linear-gradient(135deg, #cc2f64 0%, var(--lamp) 52%, var(--gem-blue) 100%);
   --parchment: #f2dcab;
   --parchment-deep: #dcbb7c;
   --ink: #5b3a1d;
@@ -1237,10 +1239,11 @@ html.is-hidden .lens-strip {
 }
 
 .gem-text {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   min-width: 0;
+  container-type: inline-size;
 }
 
 /* On the cover, never above the name: the found gem carries its tag like a label on a specimen. */
@@ -1251,7 +1254,7 @@ html.is-hidden .lens-strip {
   box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.8);
   padding: 5px 11px;
   border-radius: 999px;
-  background: var(--gem);
+  background: var(--gem-tag);
   color: #fff;
   font: 750 0.72rem/1 var(--face);
   letter-spacing: 0.08em;
@@ -1379,6 +1382,557 @@ html.is-hidden .lens-strip {
   display: flex;
   justify-content: center;
   margin-top: 48px;
+}
+
+/* ---------- The Spyglass's wide find: the closest gem leads, the four others follow two by two ---------- */
+
+@media (min-width: 861px) {
+  .gems-wide > .gem:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .gems-wide > .gem:first-child .gem-inner {
+    grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+  }
+
+  /* Alone on its row, the closest gem keeps Support right under its reasons. */
+  .gems-wide > .gem:first-child .gem-support {
+    margin-top: 6px;
+  }
+}
+
+.gem:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+.gem:nth-child(4) {
+  animation-delay: 260ms;
+}
+
+.gem:nth-child(5) {
+  animation-delay: 320ms;
+}
+
+/* Support sits at the foot of its card, level with the card beside it. */
+.gem-support {
+  align-self: flex-start;
+  min-height: 46px;
+  margin-top: auto;
+  padding: 0 18px;
+  font-size: 0.96rem;
+  white-space: nowrap;
+}
+
+.gem-text .reasons {
+  margin-bottom: 12px;
+}
+
+/* In a narrow column a long name leaves the button: the name is the heading right above it. */
+@container (max-width: 300px) {
+  .gem-support[data-long] .gem-support-name {
+    display: none;
+  }
+}
+
+/* ---------- Mo's voice, before an emerging artist's song ---------- */
+
+.gem-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 6px;
+  color: var(--lamp-text);
+  font-size: 0.95rem;
+}
+
+.voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 16px;
+}
+
+/* Feedback while Mo speaks: transform only, paused with the voice and in a hidden tab. */
+.voice i {
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--lamp-text);
+  animation: voice 900ms ease-in-out infinite;
+}
+
+.voice i:nth-child(2) {
+  animation-delay: -300ms;
+}
+
+.voice i:nth-child(3) {
+  animation-delay: -600ms;
+}
+
+@keyframes voice {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.gem-intro[data-paused] .voice i,
+html.is-hidden .voice i {
+  animation-play-state: paused;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 0.95rem/1.3 var(--face);
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration-color: var(--text);
+}
+
+/* ---------- Verynext: the artist, up close ---------- */
+
+.artist {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(24px, 4.4vw, 64px);
+  max-width: 1180px;
+  margin: 8px auto 0;
+  padding: 0 var(--gutter);
+}
+
+/* The found gem again, larger: its cut edge holds the artist's own photo. */
+.artist-photo {
+  position: sticky;
+  top: 20px;
+  padding: 1.5px;
+  border-radius: 30px;
+  background: var(--gem);
+}
+
+.artist-photo-inner {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 28.5px;
+  overflow: hidden;
+  background: var(--sunk);
+}
+
+.artist-photo-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.artist-main {
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+}
+
+.artist-head {
+  display: grid;
+  gap: 8px;
+}
+
+.artist-head h1 {
+  font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+  overflow-wrap: anywhere;
+}
+
+.artist-head > p {
+  color: var(--text-soft);
+  font-size: 1.06rem;
+}
+
+.demo {
+  max-width: var(--measure);
+  color: var(--text-faint);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.artist-block {
+  display: grid;
+  gap: 12px;
+  padding-top: 26px;
+  border-top: 1px solid var(--stratum);
+}
+
+.artist-block h2 {
+  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
+}
+
+.artist-block p {
+  max-width: var(--measure);
+  color: var(--text-soft);
+}
+
+.gauge {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--stratum);
+}
+
+/* Filled once, as the page opens; the end state is the element's own, so it shows even if the animation never runs. */
+.gauge-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--text-faint);
+  transform: scaleX(var(--v));
+  transform-origin: 0 50%;
+  animation: gauge-fill 1100ms var(--ease);
+}
+
+@keyframes gauge-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* The listener's own part: the one strong light of the bar. */
+.gauge-mine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--lamp);
+}
+
+.artist-cta {
+  display: flex;
+}
+
+.artist-mine {
+  gap: 14px;
+  padding: 22px 22px 24px;
+  border-top: 0;
+  border-radius: 24px;
+  background: rgb(162 56 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(162 56 255 / 0.45);
+  animation: unearth 700ms var(--ease) both;
+}
+
+.artist-mine p {
+  color: var(--text);
+}
+
+.tiers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tiers li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text-faint);
+}
+
+.tiers li[data-on='true'] {
+  color: var(--text);
+}
+
+.tiers li[data-on='true'] > span:first-child {
+  color: var(--lamp-text);
+}
+
+.tiers li > span:first-child {
+  display: inline-flex;
+  font-weight: 650;
+}
+
+.tiers li > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.tiers b {
+  font-weight: 700;
+}
+
+.tiers li > span:last-child > span {
+  color: var(--text-soft);
+}
+
+.tiers li[data-on='false'] > span:last-child > span {
+  color: var(--text-faint);
+}
+
+.artist-tracks {
+  grid-template-columns: 1fr;
+}
+
+.journey {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey li {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 0 0 20px 32px;
+}
+
+.journey li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--lamp-text);
+}
+
+.journey li[data-done='false']::before {
+  background: var(--ground);
+  box-shadow: inset 0 0 0 2px var(--lamp-text);
+}
+
+/* The thread from one step to the next. */
+.journey li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 25px;
+  bottom: 2px;
+  left: 10px;
+  width: 1px;
+  background: var(--stratum);
+}
+
+.journey b {
+  font-weight: 650;
+}
+
+.journey span {
+  color: var(--text-faint);
+  font-size: 0.92rem;
+}
+
+/* ---------- Verynext: backing an artist ---------- */
+
+.support {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  max-width: 560px;
+  margin: 8px auto 0;
+  padding: 0 var(--gutter);
+  text-align: center;
+}
+
+.support-head {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.support-head img {
+  width: 76px;
+  height: 76px;
+  padding: 2px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--gem);
+}
+
+.support-head h1 {
+  font-size: clamp(2.2rem, 5.4vw, 3.3rem);
+  overflow-wrap: anywhere;
+}
+
+.segmented {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--stratum);
+}
+
+.segmented button {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-soft);
+  font: 650 0.98rem/1 var(--face);
+  transition:
+    background-color 200ms var(--ease),
+    color 200ms var(--ease);
+}
+
+.segmented button[aria-checked='true'] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow:
+    inset 0 0 0 1px var(--stratum),
+    0 6px 14px -8px rgb(0 0 0 / 0.8);
+}
+
+.amount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.amount .icon-btn {
+  width: 52px;
+  height: 52px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--stratum);
+}
+
+.amount .icon-btn[disabled] {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.amount-field {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px 6px;
+  border-bottom: 2px solid transparent;
+  transition: border-color 200ms var(--ease);
+}
+
+.amount-field:focus-within {
+  border-bottom-color: var(--lamp);
+}
+
+.amount-field input {
+  min-width: 1.4ch;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 760 clamp(3.4rem, 11vw, 5rem)/1 var(--display);
+  text-align: right;
+}
+
+.amount-field input:focus,
+.amount-field input:focus-visible {
+  outline: none;
+}
+
+.amount-unit {
+  color: var(--text-soft);
+  font: 650 1.25rem/1 var(--face);
+  white-space: nowrap;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.presets button {
+  display: grid;
+  gap: 5px;
+  min-width: 100px;
+  min-height: 52px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--stratum);
+  transition:
+    background-color 200ms var(--ease),
+    box-shadow 200ms var(--ease);
+}
+
+.presets button:hover {
+  background: var(--stratum-soft);
+}
+
+.presets button[aria-checked='true'] {
+  background: rgb(162 56 255 / 0.12);
+  box-shadow: inset 0 0 0 1.5px var(--lamp);
+}
+
+.presets b {
+  font: 700 1.1rem/1 var(--face);
+}
+
+.presets span {
+  color: var(--text-faint);
+  font-size: 0.86rem;
+}
+
+.effect {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 16px 20px;
+  border-radius: 20px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--stratum);
+}
+
+.effect p:first-child {
+  font-weight: 650;
+}
+
+.effect p + p {
+  color: var(--text-soft);
+}
+
+.support-give {
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .artist {
+    grid-template-columns: 1fr;
+  }
+
+  .artist-photo {
+    position: static;
+    width: min(100%, 460px);
+  }
+
+  /* On a phone, backing the artist stays under the thumb until the button's own place scrolls into view. */
+  .artist-cta {
+    position: sticky;
+    bottom: 12px;
+    z-index: 2;
+  }
+
+  .artist-cta .btn {
+    flex: 1;
+    box-shadow:
+      0 18px 40px -10px rgb(0 0 0 / 0.85),
+      0 14px 34px -14px rgb(162 56 255 / 0.85);
+  }
 }
 
 /* ---------- View transitions ---------- */

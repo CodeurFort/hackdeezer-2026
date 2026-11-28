@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
-// A router of a few lines: the app has five places, and /spyglass must be a real address for Deezer's login to land on.
+// A router of a few lines: the app has a handful of places, and /spyglass must be a real address for Deezer's login to land on.
 
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((l) => l())

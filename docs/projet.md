@@ -24,13 +24,13 @@ flowchart LR
 
 1. **On écoute les morceaux que tu aimes.** Tu te connectes à ton compte Deezer dans notre appli, et on lit tes titres favoris.
 2. **On trouve ta veine.** On analyse le squelette de chaque morceau, puis on cherche ce qui revient chez toi plus souvent que chez tout le monde.
-3. **On te fait une playlist de 5 titres :** 3 titres que tu aimes déjà, d'artistes connus, et 2 titres d'artistes émergents (qui débutent) choisis parce qu'ils sont dans ta veine.
-4. **Une pub audio te présente l'un des deux.** Une voix fabriquée avec Gradium te dit qui c'est, et ce que sa musique a en commun avec la tienne.
+3. **On te fait une playlist.** Avec la carte au trésor : les titres que tu as choisis (de 1 à 3), puis 2 titres d'artistes émergents (qui débutent) choisis parce qu'ils sont dans ta veine. Avec la longue-vue : 5 titres d'artistes émergents, et aucun que tu connais déjà, puisque Mo part déjà de tes favoris.
+4. **Mo te présente chaque artiste émergent**, juste avant son titre. Une voix fabriquée avec Gradium te dit qui c'est, combien de fans cet artiste a déjà, et ce que sa musique a en commun avec la tienne.
 5. **Tu peux le soutenir.** Un bouton t'emmène sur sa page de soutien, Verynext. Pour la démo, ses chiffres sont fictifs, et c'est écrit à l'écran.
 
 ## L'appli aujourd'hui
 
-**La web app de démo** ([`app/web`](../app/web/README.md), samedi 28 novembre au soir) : sur ordinateur, elle s'ouvre sur Mo, la taupe, qui mine. Deux chemins : la carte au trésor (tu choisis 3 titres et ce qui compte pour toi) et la longue-vue (Mo regarde tes favoris Deezer, trouve les 3 qui se ressemblent le plus, ta veine, et creuse à partir d'elle). L'appli d'Eugene, ci-dessous, reste l'appli téléphone.
+**La web app de démo** ([`app/web`](../app/web/README.md), samedi 28 novembre au soir) : sur ordinateur, elle s'ouvre sur Mo, la taupe, qui mine. Deux chemins : la carte au trésor (tu choisis de 1 à 3 titres et ce qui compte pour toi) et la longue-vue (Mo regarde tes favoris Deezer, trouve les 3 qui se ressemblent le plus, ta veine, et creuse à partir d'elle ; il ne te propose que des artistes émergents). Avant le premier titre d'un artiste émergent, Mo le présente avec la voix Gradium choisie par Eugene. Chaque artiste a sa page Verynext, jusqu'au soutien (données fictives, sans paiement). L'appli d'Eugene, ci-dessous, reste l'appli téléphone.
 
 Eugene a construit une première version de l'appli, qui ressemble à Deezer. Elle marche sur téléphone et dans un navigateur ; le code et la façon de la lancer sont dans [`app/README.md`](../app/README.md).
 
@@ -127,10 +127,11 @@ Pour trouver des artistes émergents dans ta veine, il faut un grand tableau de 
 
 Six des huit artistes Deezer Next 2025-2026 retrouvés ont moins de 100 000 fans ; les artistes connus en ont plus d'un million. Attention : on a cherché par nom, et le premier résultat peut être un homonyme. Il faut le vérifier avant d'utiliser ces chiffres au pitch.
 
-## Ta playlist de 5 titres
+## Ta playlist
 
-- **3 titres que tu aimes déjà**, d'artistes connus. On prend ceux qui représentent le mieux ta veine. Ils servent de repères : la playlist sonne comme chez toi, et les nouveaux venus arrivent entre deux morceaux que tu adores.
-- **2 titres d'artistes émergents**, les plus proches de ta veine dans le jeu de données. Jamais deux fois le même artiste.
+- **Sur la carte au trésor, les titres que tu as choisis (de 1 à 3).** Ils servent de repères : la playlist sonne comme chez toi, et les nouveaux venus arrivent entre deux morceaux que tu adores. Un seul titre suffit : Mo cherche alors ce qui lui ressemble (l'idée d'un ami d'Aurian, le 28 novembre au soir).
+- **2 titres d'artistes émergents sur la carte, 5 avec la longue-vue**, tirés au sort parmi les plus proches de ta veine (5 pour la carte, 10 pour la longue-vue, l'idée de Maxence). Jamais deux fois le même artiste.
+- **Avec la longue-vue, aucun titre que tu connais déjà.** Mo part de tes favoris : te les repasser ne t'apprendrait rien, et on vise large (décidé par Aurian le 28 novembre au soir).
 - **Chaque titre porte sa raison**, tirée des mesures : « la basse descend comme dans tes favoris », « des accords tenus deux temps, comme chez toi ».
 - **Si c'est possible, la playlist se crée directement dans ton compte Deezer.** La documentation de Deezer a une page « Playlist management » : il reste à vérifier qu'on peut le faire avec nos accès.
 
@@ -142,9 +143,11 @@ Une IA écrit le texte, mais elle n'invente rien : elle ne dit que ce qu'on a me
 
 > « Tu aimes quand la basse descend, marche après marche ? [Artiste] aussi. Dans [titre], elle descend comme dans [ton morceau préféré]. [Artiste] a [nombre] fans sur Deezer : tu peux être parmi les premiers. »
 
-Dans l'appli, cette pub prend deux formes : la petite pub sous le titre d'un artiste émergent que tu aimes, et le récap de fin de playlist, qui recevra la voix.
+Dans l'appli d'Eugene, cette pub prend deux formes : la petite pub après le titre d'un artiste émergent que tu aimes, et le récap de fin de playlist.
 
-**À régler :** le crédit Gradium n'est pas encore attribué à notre équipe. Il faut le demander au staff.
+**Dans la web app, aujourd'hui** : Mo présente chaque artiste émergent juste avant son premier titre, en une dizaine de secondes, avec la voix Gradium choisie par Eugene. Pour la démo, aucune IA n'écrit le texte : il est assemblé à partir de ce qui est mesuré, par exemple « Mo dug up Larry Fleet: 2,767 fans on Deezer, just starting out. The same tempo as your song. Here is Working Man. » Un lien « Skip to the song » passe directement au titre.
+
+**Réglé :** la clé Gradium d'Aurian est dans `prive/ia.env`. Gradium ne fabrique que 2 voix à la fois par clé : le moteur fait attendre les suivantes.
 
 ## La page de soutien
 

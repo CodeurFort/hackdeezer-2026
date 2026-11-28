@@ -15,7 +15,7 @@ THESIS: Discovery is a dig. Mo mines under the style of your songs for your vein
 
 OWN-WORLD: the dark underground of Mo's renders. Ground near-black violet #0F0D13; the headlamp's violet #A238FF is the one strong light and lights what matters; the crystal gradient #FF5C8A → #A238FF → #3D5AFE belongs only to found gems; earth browns, parchment for the map, brass for the spyglass. Mo, rendered in 3D, is the protagonist of every step.
 
-STORY: the visitor opens on Mo mining, learns Keymotion digs under the style, chooses Treasure map (3 songs and what matters) or Spyglass (their Deezer favourites), watches Mo dig, and receives 3 known songs and 2 emerging artists, each with reasons to check by ear and a preview.
+STORY: the visitor opens on Mo mining, learns Keymotion digs under the style, chooses Treasure map (1 to 3 songs and what matters) or Spyglass (their Deezer favourites), watches Mo dig, and receives their songs and 2 emerging artists (Treasure map) or 5 emerging artists and no known song (Spyglass), each with reasons to check by ear and a preview that Mo introduces; each artist opens on their Verynext page, up to backing them.
 
 FIRST VIEWPORT: a dark scene; Mo mining, large and centred, his beam falling on the wordmark Keymotion and one line saying what he digs for; the single primary action, Start digging, under it.
 

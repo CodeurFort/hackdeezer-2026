@@ -10,13 +10,13 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 1. **On écoute les morceaux que tu aimes** sur ton compte Deezer.
 2. **On trouve ta veine** en mesurant leur squelette.
-3. **On te fait une playlist de 5 titres :** 3 titres que tu aimes déjà, et 2 titres d'artistes émergents dans ta veine.
-4. **Une pub audio te présente l'un des deux**, avec une voix fabriquée par Gradium. Elle te dit ce que sa musique a en commun avec la tienne.
+3. **On te fait une playlist.** Sur la carte au trésor : les titres que tu as choisis (de 1 à 3), puis 2 titres d'artistes émergents dans ta veine. Avec la longue-vue : 5 titres d'artistes émergents, et aucun que tu connais déjà.
+4. **Mo te présente chaque artiste émergent** juste avant son titre, avec une voix fabriquée par Gradium : qui c'est, combien de fans cet artiste a déjà, et ce que sa musique a en commun avec la tienne.
 5. **Tu peux le soutenir** sur sa page de soutien (données fictives pour la démo).
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (samedi 28 novembre, 20 h 38)
+## Où on en est (samedi 28 novembre, 21 h 45)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
@@ -26,7 +26,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] L'analyse du squelette testée avant l'événement : accords justes 96 % du temps, tempo juste 11 fois sur 11, basse qui descend confirmée à l'oreille 5 fois sur 5.
 - [x] Les accès Deezer de l'équipe ouverts : connexion, catalogue, compte Premium, SDK.
 - [x] La concurrence vérifiée : Spotify fait payer les artistes pour être mis en avant ; on n'a trouvé personne qui présente un artiste par le lien musical avec tes morceaux.
-- [ ] Mettre la clé Gradium d'Aurian dans `app/mobile/.env.local` (variable `GRADIUM_API_KEY`, fichier ignoré par Git) ; `app/server/deploy.sh` l'envoie au serveur d'Eugene.
+- [x] La clé Gradium d'Aurian est dans `prive/ia.env` et dans `app/mobile/.env.local` (fichiers ignorés par Git) ; le moteur la lit au démarrage pour la voix de Mo, `app/server/deploy.sh` l'envoie au serveur d'Eugene.
 - [ ] Demander au staff Unaite l'accès au jeu de données (popularité et empreintes audio des morceaux).
 - [x] L'appli appelle le moteur (Eugene, `recommend.ts`).
 - [x] Le correctif de l'appli appliqué ([`engine/brancher-l-appli.md`](engine/brancher-l-appli.md)) : raisons en anglais, une par ligne dans le lecteur, et la commande « Remix ». L'appli tire aussi 2 artistes émergents parmi les 5 plus proches (idée de Maxence) : chaque mix change sans sortir de la veine.
@@ -38,7 +38,10 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] **Les priorités de l'auditeur** (Vadim) : dans l'appli, l'auditeur classe ce qu'il veut retrouver dans un son, sans voir le calcul ; s'il ne classe rien, chaque couche compte autant ([comment](engine/README.md#les-priorités-de-lauditeur)).
 - [ ] Faire passer le test d'écoute à Aurian et 3 personnes extérieures à l'équipe.
 - [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
-- [x] **La web app de démo** ([`app/web`](app/web/README.md)) : elle s'ouvre sur Mo, la taupe, qui mine ; puis la Treasure map (3 titres et ce qui compte) et la Spyglass (tes favoris Deezer), jusqu'à « Your mix ».
+- [x] **La web app de démo** ([`app/web`](app/web/README.md)) : elle s'ouvre sur Mo, la taupe, qui mine ; puis la Treasure map (de 1 à 3 titres et ce qui compte) et la Spyglass (tes favoris Deezer, puis 5 artistes émergents et aucun titre connu).
+- [x] **La voix de Mo** (Gradium, la voix choisie par Eugene) : dans la web app, Mo présente chaque artiste émergent juste avant son titre, avec ce qui est mesuré.
+- [x] **Jusqu'au soutien dans la web app** : chaque artiste émergent a sa page Verynext et son soutien (mêmes objectifs, paliers et chiffres que l'appli d'Eugene ; données fictives et sans paiement, écrit à l'écran).
+- [ ] L'appli d'Eugene demande encore au moins 3 titres : la passer à 1 minimum, comme la web app (Eugene n'a pas encore poussé son dernier travail).
 - [ ] La connexion au compte Deezer est branchée dans la web app (Spyglass, sur `localhost:3000`) : à essayer avec un vrai compte.
 - [ ] Prendre les candidats dans le jeu de données d'Unaite (aujourd'hui : les artistes proches selon Deezer).
 - [ ] Écrire la playlist dans le compte Deezer de l'auditeur (aujourd'hui, elle vit dans l'appli).

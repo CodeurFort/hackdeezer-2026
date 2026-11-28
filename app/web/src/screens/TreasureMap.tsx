@@ -46,14 +46,15 @@ function Pick() {
   }, [query])
 
   const full = picks.length === MAX_PICKS
+  const ready = picks.length > 0
 
   return (
     <main className="page">
       <TopBar back="/dig" />
       <div className="map-layout">
         <div className="map-head">
-          <h1>Pick 3 songs you love</h1>
-          <p>Mo listens to what they share under their style: the chords, the bass, the rhythm, the tempo.</p>
+          <h1>Pick up to 3 songs you love</h1>
+          <p>One is enough. Mo listens to what lies under the style: the chords, the bass, the rhythm, the tempo.</p>
         </div>
         <section className="map-search" aria-label="Search Deezer">
           <label className="search">
@@ -102,9 +103,9 @@ function Pick() {
           <Parchment picks={picks} onRemove={togglePick} />
           <div className="board-foot">
             <span className="board-count num">
-              {full ? 'The map is ready.' : `${picks.length} of ${MAX_PICKS} songs on the map`}
+              {full ? 'The map is full.' : ready ? `${picks.length} of ${MAX_PICKS} songs on the map` : 'No song on the map yet'}
             </span>
-            <button className="btn btn-lamp" disabled={!full} onClick={() => go('/map/what')}>
+            <button className="btn btn-lamp" disabled={!ready} onClick={() => go('/map/what')}>
               Next: what matters
               <Icon name="next" />
             </button>
@@ -121,10 +122,11 @@ function WhatMatters() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (picks.length < MAX_PICKS) go('/map', { replace: true })
+    if (!picks.length) go('/map', { replace: true })
   }, [picks.length])
 
   const weights = weightsOf(ranking)
+  const one = picks.length === 1
 
   async function dig() {
     setDigging(true)
@@ -148,10 +150,10 @@ function WhatMatters() {
         <TopBar />
         <div className="digging">
           <MoMining />
-          <h1>Mo is digging under your 3 songs</h1>
+          <h1>Mo is digging under {one ? 'your song' : `your ${picks.length} songs`}</h1>
           <p>
-            He listens to them, then to the artists around them who have fewer than 50,000 fans. A song he has never
-            heard takes him a few seconds.
+            He listens to {one ? 'it' : 'them'}, then to the artists around {one ? 'it' : 'them'} who have fewer than
+            50,000 fans. A song he has never heard takes him a few seconds.
           </p>
         </div>
       </main>

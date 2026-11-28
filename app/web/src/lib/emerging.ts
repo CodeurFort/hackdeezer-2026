@@ -4,6 +4,8 @@ import type { Layer } from './api'
 // listener's vein, and the app draws the ones it shows. Each dig differs without leaving the vein.
 
 export const SHOWN = 2
+/** The Spyglass aims wide: it shows no song the listener already knows, and 5 emerging artists instead of 2. */
+export const SHOWN_WIDE = 5
 
 /** The known tracks, then `shown` emerging ones drawn from the pool, kept in the engine's order (closest first). */
 export function drawEmerging<T extends { emerging?: boolean }>(tracks: T[], shown = SHOWN, random = Math.random): T[] {
