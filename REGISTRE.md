@@ -4,9 +4,9 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
-### La mémoire des réponses de Deezer, proposée par un ami d'Aurian (18 h 00 – 18 h 05)
+### La mémoire des réponses de Deezer, proposée par un coéquipier (18 h 00 – 18 h 05)
 
-- **Demande d'Aurian** : appliquer un patch d'un ami « pour gagner en temps » (`memoire-deezer.patch`, 38 lignes, dans `engine/keymotion/deezer.py`).
+- **Demande d'Aurian** : appliquer un patch d'un coéquipier « pour gagner en temps » (`memoire-deezer.patch`, 38 lignes, dans `engine/keymotion/deezer.py`).
 - **Ce qu'il fait** : un même appel à Deezer dans les 10 minutes ne repart pas ; la mémoire rend une copie.
 - **Vérifié avant de l'appliquer** :
   - il s'applique proprement, écrit sur notre `deezer.py` actuel ;

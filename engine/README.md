@@ -199,7 +199,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
   - rythme puis basse donne « Balade » (0,782) et « If We Were Vampires » (0,777), avec une première raison sur le rythme ;
   - basse puis rythme donne « If We Were Vampires » (0,787) et « Coal » (0,747) ;
   - une couche inconnue est refusée en 0,0 s, avant Deezer.
-- **La mémoire des réponses de Deezer** (proposée par un ami d'Aurian) : la même requête `/playlist` prend 12 à 16 s sans elle, 0,1 s au deuxième appel avec elle, pour les mêmes titres.
+- **La mémoire des réponses de Deezer** (proposée par un coéquipier) : la même requête `/playlist` prend 12 à 16 s sans elle, 0,1 s au deuxième appel avec elle, pour les mêmes titres.
 
 ## Limites connues
 
