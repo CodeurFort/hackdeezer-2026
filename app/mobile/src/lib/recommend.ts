@@ -4,8 +4,23 @@ import { pickMix } from './mix';
 // Address of the Keymotion engine (engine/README.md), e.g. http://192.168.1.20:8787. Unset: the stand-in below is used.
 const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
 
+// One mix per set of picks, shared by the head start the store gives it and by "Create my mix".
+const mixes = new Map<string, Promise<Track[]>>();
+
 /** Seeds in, ordered playlist out: known artists first, then emerging ones flagged `emerging`, each with its `raisons`. */
-export async function recommend(seeds: Track[]): Promise<Track[]> {
+export function recommend(seeds: Track[]): Promise<Track[]> {
+  const key = seeds.map((t) => t.id).join(',');
+  let mix = mixes.get(key);
+  if (!mix) {
+    mix = build(seeds);
+    mix.catch(() => mixes.delete(key)); // a failed mix is tried again next time
+    mixes.set(key, mix);
+    if (mixes.size > 20) mixes.delete(mixes.keys().next().value!);
+  }
+  return mix;
+}
+
+async function build(seeds: Track[]): Promise<Track[]> {
   if (ENGINE) {
     try {
       const res = await fetch(`${ENGINE}/playlist`, { method: 'POST', body: JSON.stringify({ seeds: seeds.map((t) => t.id) }) });

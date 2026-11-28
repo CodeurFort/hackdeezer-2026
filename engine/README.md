@@ -31,10 +31,10 @@ flowchart TB
 | [`keymotion/squelette.py`](keymotion/squelette.py) | mesurer un extrait | `analyser(chemin)` donne tout le squelette ; `mesurer_accords` (lv-chordia), `mesurer_temps` (Beat This!), `decrire_harmonie`, `decrire_basse`, `decrire_rythme`, `decrire_tempo` ; `traits(squelette)` ; `deriver(squelette)` recalcule ce qui dépend de nos règles |
 | [`keymotion/veine.py`](keymotion/veine.py) | comprendre et choisir | `mesures(squelette)`, `echelles(base)`, `profil_complet(seeds)`, `similarites(titre, profil, echelles)`, `normaliser_poids(poids)`, `note(similarites, poids)`, `playlist(…, poids)`, `paires_test(…, poids)`, `raisons(…)` ; et pour les explications : `veine(seeds, freq)`, `frequences(base)`, `hasard(k, n, p)`, `lire_commande(texte)`, `appliquer(…)` |
 | [`keymotion/donnees.py`](keymotion/donnees.py) | le jeu de données SQLite | `enregistrer`, `lire`, `recalculer` (réapplique les règles à tous les morceaux), `liste`, `definir_liste`, `noter_artistes`, `morceaux_avec(trait, fans_max)`, `ajouter_retour`, `bilan_retours`, `resume`, `importer_json` |
-| [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
-| [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
+| [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `lancer(titres)` demande les analyses sans les attendre : une analyse déjà demandée n'est pas refaite, et la demande la plus récente passe devant ; `squelettes(titres)` les attend |
+| [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota, réponses gardées 10 minutes en mémoire), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 45 tests, sans audio : la logique (38) et le jeu de données (7) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 47 tests, sans audio : la logique (36), le jeu de données (7), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -119,6 +119,8 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `GET /test` | | la page du test d'écoute |
 | `GET /recherche?q=…` | | la recherche Deezer, pour la page du test (destination fixe, lecture seule) |
 
+La même demande à `POST /playlist`, en cours ou faite il y a moins de 10 minutes, n'est calculée qu'une fois. L'appli s'en sert : elle envoie la demande dès qu'on choisit un titre, et « Create my mix » retrouve ce calcul au lieu de le recommencer.
+
 ```bash
 curl -X POST localhost:8787/playlist -d '{"seeds": [4273247042, 3757199932, 4358409682, 4382329891, 4049283551], "commande": "garde cette basse, plus lent"}'
 ```
@@ -150,7 +152,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 45 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 47 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```

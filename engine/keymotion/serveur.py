@@ -19,7 +19,9 @@ GET  /test                                                   → la page du test
 import argparse
 import json
 import os
+import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,6 +32,9 @@ from .squelette import LANGUES
 # 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
 EMERGENT_MAX = int(os.environ.get("KEYMOTION_EMERGENT_MAX", "50000"))
 N_CANDIDATS = int(os.environ.get("KEYMOTION_CANDIDATS", "16"))
+# Les appels à Deezer en parallèle : chacun attend surtout le réseau, et deezer.appel garde le rythme de 8 par seconde.
+# Ne jamais l'appeler depuis une de ses propres tâches : elle attendrait une place qu'elle occupe.
+_reseau = ThreadPoolExecutor(8)
 
 
 def base():
@@ -71,8 +76,8 @@ def sans_homonyme_celebre(artistes):
     du même nom à EMERGENT_MAX fans ou plus le disqualifie (« Guy2bezbar », 18 461 fans, face à « Guy2Bezbar », 566 907).
     Les fiches trouvées entrent dans le jeu de données : la fois suivante, `noms_celebres` les connaît."""
     gardes = []
-    for a in artistes:
-        trouves = deezer.appel("/search/artist", q=a["name"], limit=5).get("data", [])
+    recherches = _reseau.map(lambda a: deezer.appel("/search/artist", q=a["name"], limit=5).get("data", []), artistes)
+    for a, trouves in zip(artistes, recherches):
         donnees.noter_artistes(trouves)
         if not any(deezer.nom_simple(x["name"]) == deezer.nom_simple(a["name"]) and x.get("nb_fan", 0) >= EMERGENT_MAX
                    for x in trouves):
@@ -98,18 +103,17 @@ def candidats_emergents(titres_seeds):
     """
     exclus = {t["artist"]["id"] for t in titres_seeds}
     sources = list(dict.fromkeys(t["artist"]["id"] for t in titres_seeds))
-    cercle1 = [deezer.proches(a) for a in sources]
+    cercle1 = list(_reseau.map(deezer.proches, sources))
     # Les proches d'artistes connus sont souvent connus : on ajoute les proches des moins suivis du premier cercle.
     moins_suivis = sorted(((a, s) for s, l in zip(sources, cercle1) for a in l if a["id"] not in exclus),
                           key=lambda x: x[0].get("nb_fan", 0))[:6]
-    listes = cercle1 + [deezer.proches(a["id"]) for a, _ in moins_suivis]
+    listes = cercle1 + list(_reseau.map(lambda x: deezer.proches(x[0]["id"]), moins_suivis))
     origines_listes = sources + [s for _, s in moins_suivis]
     donnees.noter_artistes([a for l in listes for a in l])  # leur nombre de fans, pour le jeu de données
     retenus = choisir_artistes(listes, titres_seeds, donnees.noms_celebres(EMERGENT_MAX))
     retenus = sans_homonyme_celebre(retenus[:N_CANDIDATS + 4])
     titres, vus, origines = [], set(), {}
-    for a in retenus[:N_CANDIDATS]:
-        t = titre_de(a)
+    for a, t in zip(retenus[:N_CANDIDATS], _reseau.map(titre_de, retenus[:N_CANDIDATS])):
         if t and deezer.nom_simple(t["title"]) not in vus:
             vus.add(deezer.nom_simple(t["title"]))
             t["artist"] = {**t["artist"], **{k: a[k] for k in ("picture_medium", "picture_xl", "nb_fan") if k in a}}
@@ -139,17 +143,45 @@ def _langue(corps):
 def _seeds(ids):
     if not ids:
         raise ValueError("il faut au moins un titre dans seeds")
-    return dedoublonner([deezer.titre(int(i)) for i in ids])
+    return dedoublonner(list(_reseau.map(deezer.titre, [int(i) for i in ids])))
 
 
 def route_squelette(corps):
     return {"morceaux": cache.squelettes([deezer.titre(int(i)) for i in corps.get("ids", [])])}
 
 
+DUREE_PLAYLIST = 600  # comme deezer.DUREE_CACHE : les liens d'extrait des titres renvoyés expirent
+_playlists = {}  # corps de la demande → (instant, Future) : la même demande, prête ou en cours, n'est calculée qu'une fois
+_verrou_playlists = threading.Lock()
+
+
 def route_playlist(corps):
+    """L'appli envoie la demande dès qu'on choisit un titre, avant « Create my mix » : ce bouton retrouve alors le calcul."""
+    cle = json.dumps(corps, sort_keys=True)
+    with _verrou_playlists:
+        maintenant = time.monotonic()
+        for k in [k for k, (quand, _) in _playlists.items() if maintenant - quand > DUREE_PLAYLIST]:
+            del _playlists[k]
+        calcul = _playlists.get(cle, (None, None))[1]
+        a_moi = calcul is None
+        if a_moi:
+            calcul = Future()
+            _playlists[cle] = (maintenant, calcul)
+    if a_moi:
+        try:
+            calcul.set_result(calculer_playlist(corps))
+        except Exception as e:  # une erreur ne se garde pas : la demande suivante recommence
+            with _verrou_playlists:
+                _playlists.pop(cle, None)
+            calcul.set_exception(e)
+    return calcul.result()
+
+
+def calculer_playlist(corps):
     debut = time.monotonic()
     langue = _langue(corps)
     titres = _seeds(corps.get("seeds"))
+    cache.lancer(titres)  # les titres choisis s'analysent pendant qu'on cherche les candidats
     candidats, _ = candidats_emergents(titres)
     sq = cache.squelettes(titres + candidats)
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]

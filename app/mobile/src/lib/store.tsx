@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { getTrack, type Track } from './deezer';
 import { promoText } from './promo';
+import { recommend } from './recommend';
 import { promoKind, type Play } from './signals';
 import type { Support } from './verynext';
 import { playBass, prepare, say, stopSpeaking } from './voice';
@@ -77,6 +78,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     live.current.saved = saved;
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved)).catch(() => {});
   }, [saved, loaded]);
+
+  // A pick is usually followed by "Create my mix", so the mix starts building now; the button picks up the same request.
+  // The short wait lets a quick run of picks start one build instead of one per tap.
+  const picksKey = saved.picks.map((t) => t.id).join(',');
+  const mixKey = saved.playlist?.seeds.map((t) => t.id).join(',');
+  useEffect(() => {
+    if (!loaded || saved.picks.length < MIN_PICKS || picksKey === mixKey) return;
+    const id = setTimeout(() => recommend(saved.picks).catch(() => {}), 700);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` stands for `saved.picks`
+  }, [picksKey, mixKey, loaded]);
 
   // Returns the changed fields, or nothing to leave the state (and the screen) untouched.
   const patch = (change: (s: Saved) => Partial<Saved> | undefined) =>
