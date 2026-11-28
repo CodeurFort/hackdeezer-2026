@@ -4,12 +4,41 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Keymotion, et la doc alignée sur l'appli d'Eugene (14 h 50 – 15 h 30)
+
+- **Demande d'Aurian** : le produit s'appelle Keymotion ; l'appli a été déployée.
+- **Fait** :
+  - le nom Keymotion est dans le README, `docs/projet.md` et `docs/marque.md` : un seul mot, K majuscule ;
+  - la doc décrit l'appli réelle d'Eugene : le parcours, Verynext pour la page de soutien, le récap pour la pub audio, et ce qui reste provisoire. Ses libellés sont cités en anglais, comme à l'écran ;
+  - le commit d'Eugene est intégré sans perdre l'entrée « chef marketing », qui n'était pas encore commitée.
+- **Relu dans l'appli** :
+  - le relais vers l'API Deezer a une destination fixe (`api.deezer.com`) et ne fait que lire : c'est conforme au guide ;
+  - la playlist suit encore une règle provisoire (`mix.ts`) : 3 artistes populaires proches de tes choix, puis jusqu'à 9 émergents. La règle de Keymotion est 3 titres que tu aimes déjà + 2 titres d'artistes émergents ;
+  - l'appli s'affiche sous le nom « Deezer Verynext » (`app.json`).
+- **L'adresse du déploiement** n'est pas dans le dépôt, qui n'a aucun fichier de déploiement : elle est à ajouter au README.
+- **Le nom existe ailleurs**, hors du streaming musical : une appli Windows de clavier, un événement au Sénégal, un artiste et un album sur Apple Music. Les liens sont dans `docs/marque.md`.
+- **À faire** : l'adresse du déploiement ; le nom affiché par l'appli ; la règle 3 + 2 ; la connexion Deezer ; le crédit Gradium ; l'accès au jeu de données.
+
 ### L'application de démo, première version
 
 - **Demande d'Eugene** : une application Expo qui ressemble à Deezer et qui porte tout le parcours de la démo, en commençant par Verynext, la plateforme de soutien aux artistes émergents.
 - **Fait** : `app/mobile`, avec trois onglets (Musique, Recherche, Verynext), la playlist générée, le récap en écrans successifs, la page d'artiste Verynext et la feuille de soutien. Recherche, classements et extraits de 30 secondes viennent de l'API publique de Deezer ; rien n'est stocké dans le dépôt.
 - **Ce qui est provisoire** : la recommandation (artistes similaires, les moins suivis d'abord), le récap (texte fabriqué sur le téléphone, sans voix), et les données Verynext (objectifs, paliers et soutiens inventés, aucun paiement). Chacun a un seul fichier à remplacer, voir [`app/README.md`](app/README.md).
 - **Vérifié** : le parcours complet dans un navigateur, de la sélection des morceaux jusqu'au don, la compilation pour iOS, et le lancement sur un téléphone Android (recherche, sélection et playlist). Pas encore essayé sur iPhone.
+
+### Claude devient chef marketing : la chaîne vidéo et visuels est installée (13 h 30 – 14 h)
+
+- **Demande d'Aurian** : être le chef marketing du projet (visuels, vidéos, vendre les idées), et chercher sur le web puis installer les skills Claude Code qui font les meilleures vidéos, en sachant qu'il a Higgsfield et tryholo.ai.
+- **Ce qui existait déjà sur l'ordinateur** : le CLI `higgsfield` 1.2.2 connecté (plan Plus, 898 crédits), `ffmpeg` 9.1, Node 24, Chrome, et le skill `higgsfield-expert` (l'art d'écrire les prompts).
+- **Installé dans `~/.claude/skills`** (35 skills, choisis parmi les dépôts officiels et l'index « awesome-claude-video-skills », qui note chaque dépôt en sécurité ; rien dans ce dépôt) :
+  - génération d'images et de vidéos IA : les 9 skills officiels Higgsfield (`higgsfield-generate`, `higgsfield-brandkit`, `higgsfield-youtube-thumbnail`, `higgsfield-faceless-video`…) ;
+  - motion design en code : 7 skills officiels HyperFrames (dont `slideshow`, un deck de pitch avec notes du présentateur, et `reverse-any-video`, qui recopie le style d'une vidéo modèle) et 7 skills officiels Remotion ;
+  - vidéo expliquée avec une voix fabriquée sur l'ordinateur, sans clé : `explainroo` (1er du test comparatif du 11 octobre 2026) ;
+  - montage : `editor` (MakeMyClip : coupe les silences et les reprises, sous-titres, format 9:16, export Final Cut, Resolve, Premiere) ;
+  - shorts et angles : `studio-script` (22 formules d'accroches, FR et EN), `short-editing`, `studio-setup`, `steal` (mesure le style d'un reel modèle) ;
+  - marketing : `product-marketing`, `launch`, `social`, `video`, `ad-creative`, `sales-enablement`.
+- **Piège trouvé** : il y a deux « Holo ». **tryholo.ai** est un service marketing (Brand DNA, rédaction et publication des pubs, posts, e-mails sur approbation) **sans API ni skill** : c'est notre canal de diffusion, on y colle ce qu'on produit. Le MCP `holo` de Claude Code est H Company, une autre société (agents qui pilotent un ordinateur).
+- **Voix et transcription en français prêtes** : `espeak-ng` 1.52 et `whisper.cpp` (Homebrew), les modèles de voix d'explainroo (1 Go, dans `~/.cache/explainroo/`) et le modèle Whisper `small` multilingue pour MakeMyClip ; `explainroo doctor --language fr` et `makemyclip doctor` répondent tout « ready ».
 
 ### L'idée évolue, les ressources Deezer sont ouvertes, tout est documenté pour tous (13 h 15 – 14 h 30)
 

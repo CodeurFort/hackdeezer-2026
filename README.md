@@ -1,8 +1,8 @@
-# Hackathon Unaite × Deezer 2026
+# Keymotion
 
-**On trouve dans quelle veine tu aimes la musique, puis on te fait découvrir deux artistes qui débutent dans cette veine, avec un moyen simple de les soutenir.**
+**Keymotion trouve dans quelle veine tu aimes la musique, puis te fait découvrir deux artistes qui débutent dans cette veine, avec un moyen simple de les soutenir.**
 
-Équipe : Aurian ([CodeurFort](https://github.com/CodeurFort)), Evgeny Kniazev ([kniazevgeny](https://github.com/kniazevgeny)), [vdmradj06](https://github.com/vdmradj06) et [Maxence-hzx](https://github.com/Maxence-hzx). Track 1 « GenAI, applicatif : hyper-personnalisation », chez Deezer à Paris, du samedi 28 novembre (10 h) au dimanche 29 novembre (12 h). Le jury juge un pitch de 6 minutes et la démo. Le nom du produit reste à choisir.
+Notre projet pour le hackathon Unaite × Deezer 2026. Équipe : Aurian ([CodeurFort](https://github.com/CodeurFort)), Eugene Kniazev ([kniazevgeny](https://github.com/kniazevgeny)), [vdmradj06](https://github.com/vdmradj06) et [Maxence-hzx](https://github.com/Maxence-hzx). Track 1 « GenAI, applicatif : hyper-personnalisation », chez Deezer à Paris, du samedi 28 novembre (10 h) au dimanche 29 novembre (12 h). Le jury juge un pitch de 6 minutes et la démo.
 
 ## L'idée en une minute
 
@@ -16,20 +16,24 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (samedi 28 novembre, 14 h)
+## Où on en est (samedi 28 novembre, 15 h 30)
 
+- [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
+- [x] L'appli de démo, faite par Eugene ([`app/`](app/README.md)) : tout le parcours marche dans un navigateur, des morceaux choisis jusqu'au soutien ; lancée sur Android, compilée pour iOS. Elle est déployée : son adresse est à ajouter ici.
+- [x] La page de soutien, en données fictives et sans paiement : Verynext, dans l'appli.
 - [x] L'analyse du squelette testée avant l'événement : accords justes 96 % du temps, tempo juste 11 fois sur 11, basse qui descend confirmée à l'oreille 5 fois sur 5.
 - [x] Les accès Deezer de l'équipe ouverts : connexion, catalogue, compte Premium, SDK.
 - [x] La concurrence vérifiée : Spotify fait payer les artistes pour être mis en avant ; on n'a trouvé personne qui présente un artiste par le lien musical avec tes morceaux.
 - [ ] Demander au staff le crédit Gradium : il n'est pas attribué à notre équipe.
 - [ ] Demander au staff Unaite l'accès au jeu de données (popularité et empreintes audio des morceaux).
-- [ ] Choisir le kit de départ, Python ou TypeScript, et le lancer sur `localhost:3000`.
+- [ ] Aligner la playlist sur la règle de Keymotion. Aujourd'hui, l'appli prend 3 artistes populaires proches de tes choix, puis jusqu'à 9 artistes émergents. La règle : 3 titres que tu aimes déjà + 2 titres d'artistes émergents dans ta veine.
+- [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
+- [ ] Connecter l'appli au compte Deezer de l'auditeur. La connexion n'accepte que `localhost:3000/callback` : il faut le relais d'un kit, ou une exception du staff.
 - [ ] Réécrire l'analyse du squelette : le code de préparation ne peut pas être repris.
 - [ ] Choisir les 2 artistes émergents à partir du jeu de données.
-- [ ] Créer la playlist de 5 titres, si possible dans le compte Deezer.
-- [ ] La pub audio.
-- [ ] La page de soutien.
+- [ ] Écrire la playlist dans le compte Deezer de l'auditeur (aujourd'hui, elle vit dans l'appli).
+- [ ] La pub audio : la voix Gradium dans le récap de fin de playlist (sa place est prête dans l'appli).
 - [ ] Le pitch et la démo, puis le rendu sur Discord avant dimanche midi.
 
 Le détail, les étapes horaires et le partage du travail proposés sont dans [`docs/projet.md`](docs/projet.md#comment-on-le-construit).

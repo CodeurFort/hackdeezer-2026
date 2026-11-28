@@ -6,14 +6,17 @@ Mis à jour le samedi 28 novembre 2026. Chaque chose se dit d'une seule façon, 
 
 | Concept | On dit | Ce que ça veut dire | On évite |
 | --- | --- | --- | --- |
+| Le produit | **Keymotion** : un seul mot, K majuscule (choisi par Aurian le 28 novembre) | | « KeyMotion », « Key Motion », « keymotion » |
 | Le squelette | « le squelette du son », « le squelette » | ce qui tient un morceau debout sous son style | « ADN » : c'est le mot de Spotify (SongDNA) |
 | Ses couches | **cinq couches**, toujours dans cet ordre : mélodie et gamme, harmonie, basse, rythme, tempo | | un autre nombre (« trois familles ») |
 | La veine | « ta veine » (le mot d'Aurian) | ce que les morceaux que tu aimes ont en commun dans leur squelette, plus souvent que chez tout le monde | « profil », « goûts » employés seuls |
-| La playlist | « ta playlist de 5 titres » : **3 titres que tu aimes déjà + 2 titres d'artistes émergents** dans ta veine | toujours 3 + 2 | « mix », « radio » |
+| La playlist | « ta playlist de 5 titres » : **3 titres que tu aimes déjà + 2 titres d'artistes émergents** dans ta veine ; dans l'appli : « Your mix » | toujours 3 + 2 | un autre compte de titres |
 | Les artistes qui débutent | « artiste émergent », le mot de Deezer Next ; pour expliquer : « qui débute, encore peu connu » | | « petit artiste » |
 | Les artistes des 3 titres | « artiste connu » | | « mainstream » à l'écran |
-| La pub | « la pub audio » (nom de travail) | la présentation d'un des 2 artistes émergents, dite par une voix Gradium | |
-| La page de soutien | « la page de soutien » (nom de travail ; Aurian dit aussi « plateforme de rémunération ») | là où l'auditeur peut aider l'artiste présenté | |
+| La pub | « la pub audio » (nom de travail) | la présentation d'un des 2 artistes émergents, dite par une voix Gradium ; dans l'appli, la petite pub sous un titre aimé et le **récap** de fin de playlist | |
+| La page de soutien | « la page de soutien » ; dans l'appli d'Eugene, **Verynext** (« Deezer Verynext ») ; Aurian dit aussi « plateforme de rémunération » | là où l'auditeur peut aider l'artiste présenté | |
+
+L'appli est en anglais : ses mots sont « Your mix » et « Create my mix » pour la playlist, « Watch the recap » pour le récap, Verynext pour la page de soutien, et les onglets Music, Search et Verynext. Les documents restent en français.
 
 ## La voix
 
@@ -25,6 +28,10 @@ Mis à jour le samedi 28 novembre 2026. Chaque chose se dit d'une seule façon, 
 
 ## À choisir
 
-- **Le nom du produit.** Les pistes du 26 novembre : Squelette, Radiographie, Sous la peau.
-- **Les noms de la pub audio et de la page de soutien.**
-- **L'allure de l'appli.** La décision du 26 novembre : s'inspirer du site web de Deezer. Couleurs, typographies et icônes restent à fixer ici.
+- **Le nom affiché par l'appli.** `app.json` dit encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
+- **Verynext comme nom de la page de soutien**, à valider par Aurian, et le nom de la pub audio.
+- **L'allure de l'appli.** La décision du 26 novembre : s'inspirer du site web de Deezer. L'appli d'Eugene est sombre (fond `#0F0D13`) ; couleurs, typographies et icônes restent à fixer ici.
+
+## Le nom existe déjà ailleurs
+
+Rien de musical en streaming, mais bon à savoir avant de le montrer en public (recherche du 28 novembre) : une [appli Windows qui pilote un clavier lumineux](https://github.com/cebersaban44-rgb/keymotion) ; un [événement au Sénégal](https://keymotion.netlify.app) consacré aux industries culturelles et créatives africaines ; un [artiste](https://music.apple.com/sg/artist/key-motion/1635079933) et un [album](https://music.apple.com/us/album/keymotion/889292902) sur Apple Music.

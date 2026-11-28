@@ -15,4 +15,4 @@ Ces documents viennent du dépôt de préparation, supprimé le 28 novembre ; Au
 - Le parcours ajoute la playlist de 5 titres (3 titres que tu aimes déjà + 2 titres d'artistes émergents), la pub audio et la page de soutien.
 - La connexion Deezer ne marche que sur `localhost:3000` : la démo ne sera pas hébergée sur Vercel.
 - Le jeu de données d'Unaite (popularité et empreintes audio) remplace le catalogue qu'on comptait construire à la main.
-- L'avatar 3D et l'agent vocal ne sont pas dans le nouveau parcours : à trancher s'ils reviennent.
+- L'avatar 3D et l'agent vocal ne sont pas dans le nouveau parcours.

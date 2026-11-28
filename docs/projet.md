@@ -1,10 +1,10 @@
-# Le projet, expliqué simplement
+# Keymotion, expliqué simplement
 
-Mis à jour le samedi 28 novembre 2026 à 14 h. Tout ce qu'on sait du projet et où on en est. C'est écrit pour qu'un collégien comprenne : chaque mot technique est expliqué la première fois, et le [lexique](#lexique) les reprend tous.
+Mis à jour le samedi 28 novembre 2026 à 15 h 30. Tout ce qu'on sait du projet et où on en est. C'est écrit pour qu'un collégien comprenne : chaque mot technique est expliqué la première fois, et le [lexique](#lexique) les reprend tous.
 
 ## En une phrase
 
-On trouve **dans quelle veine tu aimes la musique** en regardant le squelette des morceaux que tu écoutes, puis on te présente **deux artistes qui débutent** dans cette veine, et on te donne un moyen simple de **les soutenir**.
+**Keymotion** trouve **dans quelle veine tu aimes la musique** en regardant le squelette des morceaux que tu écoutes, puis te présente **deux artistes qui débutent** dans cette veine, et te donne un moyen simple de **les soutenir**.
 
 ## Le problème
 
@@ -26,7 +26,27 @@ flowchart LR
 2. **On trouve ta veine.** On analyse le squelette de chaque morceau, puis on cherche ce qui revient chez toi plus souvent que chez tout le monde.
 3. **On te fait une playlist de 5 titres :** 3 titres que tu aimes déjà, d'artistes connus, et 2 titres d'artistes émergents (qui débutent) choisis parce qu'ils sont dans ta veine.
 4. **Une pub audio te présente l'un des deux.** Une voix fabriquée avec Gradium te dit qui c'est, et ce que sa musique a en commun avec la tienne.
-5. **Tu peux le soutenir.** Un bouton t'emmène sur sa page de soutien. Pour la démo, ses chiffres sont fictifs, et c'est écrit à l'écran.
+5. **Tu peux le soutenir.** Un bouton t'emmène sur sa page de soutien, Verynext. Pour la démo, ses chiffres sont fictifs, et c'est écrit à l'écran.
+
+## L'appli aujourd'hui
+
+Eugene a construit une première version de l'appli, qui ressemble à Deezer. Elle marche sur téléphone et dans un navigateur ; le code et la façon de la lancer sont dans [`app/README.md`](../app/README.md).
+
+L'appli est en anglais ; ses boutons sont cités tels quels.
+
+1. Dans les onglets Music ou Search, tu choisis au moins 3 morceaux avec le bouton `+`.
+2. « Create my mix » ouvre la playlist : d'abord des artistes connus, puis des artistes émergents.
+3. Quand tu aimes le titre d'un artiste émergent, une petite pub apparaît dessous, avec un lien pour le soutenir.
+4. À la fin de la playlist, « Watch the recap » lance le **récap** : des écrans qui défilent comme une story pour présenter les artistes.
+5. La page **Verynext** de l'artiste montre ses titres, l'objectif pour lequel l'artiste réunit de l'argent, et comment l'aider : un soutien chaque mois ou un don.
+
+Ce qui est encore provisoire, chaque fois dans un seul fichier à remplacer :
+
+- **la recommandation** : l'appli prend sur Deezer les artistes proches de tes choix, les 3 plus suivis, puis jusqu'à 9 parmi les moins suivis. La règle de Keymotion est différente : 3 titres que tu aimes déjà + 2 titres d'artistes émergents dans ta veine. C'est le moteur du squelette qui prendra cette place ;
+- **le récap** : son texte est fabriqué sur le téléphone, sans voix ; la place pour la voix Gradium est prête ;
+- **Verynext** : les objectifs, les paliers et les soutiens sont inventés, et il n'y a aucun paiement.
+
+Pas encore fait : la connexion au compte Deezer de l'auditeur, qui n'accepte que `localhost:3000`, et l'écoute des morceaux en entier.
 
 ## Le squelette du son
 
@@ -97,11 +117,13 @@ Une IA écrit le texte, mais elle n'invente rien : elle ne dit que ce qu'on a me
 
 > « Tu aimes quand la basse descend, marche après marche ? [Artiste] aussi. Dans [titre], elle descend comme dans [ton morceau préféré]. [Artiste] a [nombre] fans sur Deezer : tu peux être parmi les premiers. »
 
+Dans l'appli, cette pub prend deux formes : la petite pub sous le titre d'un artiste émergent que tu aimes, et le récap de fin de playlist, qui recevra la voix.
+
 **À régler :** le crédit Gradium n'est pas encore attribué à notre équipe. Il faut le demander au staff.
 
 ## La page de soutien
 
-C'est la page où tu peux aider l'artiste qu'on vient de te présenter. Aurian l'appelle la « plateforme de rémunération ». Pour la démo, elle utilise des **données fictives**, annoncées comme telles à l'écran. On pourra y voir par exemple :
+C'est la page où tu peux aider l'artiste qu'on vient de te présenter. Dans l'appli, elle s'appelle **Verynext** ; Aurian l'appelle aussi la « plateforme de rémunération ». Pour la démo, elle utilise des **données fictives**, annoncées comme telles à l'écran. On pourra y voir par exemple :
 
 - s'abonner pour soutenir l'artiste chaque mois, comme sur Patreon ;
 - le suivre sur Deezer et ajouter ses titres à ses favoris ;
@@ -153,8 +175,8 @@ Le code de ces mesures n'est pas réutilisé : le règlement demande que le code
 
 ```mermaid
 flowchart TB
-    N["Navigateur"] --> A["Notre appli sur l'ordinateur<br/>localhost:3000, à partir d'un kit Deezer"]
-    A -->|connexion| O["Compte Deezer de l'auditeur"]
+    N["Téléphone ou navigateur"] --> A["L'appli Keymotion<br/>(Expo)"]
+    A -->|"connexion (à faire)"| O["Compte Deezer de l'auditeur"]
     A -->|favoris, playlist| P["Pipe, l'API GraphQL de Deezer"]
     A --> S["Service d'analyse du squelette<br/>(Python)"]
     S --> X["Extraits de 30 secondes"]
@@ -163,7 +185,8 @@ flowchart TB
     A --> M["Page de soutien<br/>données fictives"]
 ```
 
-- **L'appli tourne sur l'ordinateur de démo**, à l'adresse `localhost:3000` : la connexion à Deezer n'accepte que cette adresse. On part d'un des deux kits fournis (Python ou TypeScript), qui savent déjà se connecter, chercher et lire un morceau.
+- **L'appli est faite avec Expo** : on l'écrit une fois, et elle marche sur iPhone, sur Android et dans un navigateur. Elle est dans `app/mobile`.
+- **La connexion au compte Deezer n'accepte que l'adresse `localhost:3000`.** Pour la brancher, il faut le petit serveur d'un des deux kits fournis (Python ou TypeScript), ou une exception demandée au staff.
 - **Pipe** est la porte d'entrée de Deezer pour lire les favoris d'un auditeur et, peut-être, créer sa playlist. Les pages « User Personal library management » et « Playlist management » de la référence disent comment : à vérifier en premier.
 - **Le service d'analyse** mesure le squelette des extraits : accords, temps, basse, rythme.
 - **Le jeu de données** se télécharge sur la plateforme Unaite, une fois l'équipe validée par leur staff. Il ne sort jamais de nos ordinateurs.
@@ -175,7 +198,7 @@ flowchart TB
 | --- | --- |
 | 1. Le squelette | réécrire l'analyse en Python : accords, temps, basse, rythme ; la servir à l'appli |
 | 2. Les données | le jeu de données ; la règle « émergent » ; trouver les candidats par l'empreinte audio ; retrouver leurs titres sur Deezer |
-| 3. L'appli | le kit sur `localhost:3000`, la connexion Deezer, les favoris, la playlist, le lecteur, les écrans dans l'esprit de Deezer |
+| 3. L'appli | l'appli Expo d'Eugene : écrans, playlist, récap, Verynext ; puis la connexion Deezer, les favoris et le lecteur |
 | 4. La pub et le soutien | le texte de la pub, la voix Gradium, la page de soutien, le pitch |
 
 ### Les étapes jusqu'à dimanche midi (proposition)
@@ -194,12 +217,12 @@ Si on prend du retard, on coupe dans cet ordre : la création de la playlist dan
 
 ## À décider ensemble
 
-- [ ] Le nom du produit : Squelette, Radiographie, Sous la peau, ou un autre.
-- [ ] Le kit de départ : Python ou TypeScript.
+- [x] Le nom du produit : Keymotion, choisi par Aurian.
+- [ ] Le nom affiché par l'appli (aujourd'hui « Deezer Verynext ») : Keymotion, avec Verynext pour la page de soutien ?
+- [ ] Comment brancher la connexion Deezer : le relais d'un kit sur `localhost:3000`, ou une exception demandée au staff.
 - [ ] La règle « émergent » : un seuil de popularité dans le jeu de données, un nombre de fans, ou les deux.
 - [ ] Quel compte Deezer sert à la démo : celui de l'équipe, avec des favoris choisis, ou celui d'un juré.
 - [ ] Quelle IA écrit le texte de la pub.
-- [ ] L'avatar 3D et l'agent vocal prévus le 26 novembre : ils ne sont pas dans le nouveau parcours ; on les garde ou pas ?
 
 ## Les règles à respecter
 
@@ -222,18 +245,22 @@ Si on prend du retard, on coupe dans cet ordre : la création de la playlist dan
 | Connexion Deezer (PKCE) | une façon sûre de te connecter à ton compte sans donner ton mot de passe à notre appli |
 | Données fictives | des chiffres inventés pour la démo, annoncés comme tels |
 | Deezer Next | le programme de Deezer qui aide des artistes émergents depuis 2017 |
+| Expo | un outil pour écrire une seule appli qui marche sur iPhone, sur Android et dans un navigateur |
 | Empreinte (embedding) | une liste de nombres qui résume un morceau ; deux morceaux proches ont des empreintes proches |
 | Extrait | les 30 secondes d'un morceau que Deezer laisse écouter librement ; c'est ce qu'on analyse |
 | Gamme | les notes qu'un morceau utilise ; elle lui donne sa couleur, lumineuse ou sombre |
 | Gradium | une entreprise française dont l'IA fabrique des voix naturelles ; partenaire du hackathon |
+| Keymotion | le nom de notre produit |
 | Jeu de données | un grand tableau d'informations ; ici, des morceaux avec leur popularité et leurs empreintes |
 | `localhost:3000` | l'adresse de l'appli quand elle tourne sur ton propre ordinateur |
 | Pipe | l'API de Deezer qui répond en GraphQL, une façon de poser des questions précises |
+| Récap | des écrans qui défilent comme une story, à la fin de la playlist, pour présenter les artistes |
 | Rang de popularité | de 1 (le moins écouté) à 1 000 000 (le plus écouté) |
 | Squelette | ce qui tient un morceau debout sous son style : ses cinq couches |
 | Suite d'accords | l'ordre dans lequel les accords s'enchaînent |
 | Syncope | un coup placé entre deux temps, qui donne envie de bouger |
 | Tempo | la vitesse, en battements par minute |
+| Verynext | le nom de la page de soutien dans l'appli |
 | Veine | ce que tes morceaux préférés ont en commun dans leur squelette, plus souvent que chez tout le monde |
 
 ## Sources
