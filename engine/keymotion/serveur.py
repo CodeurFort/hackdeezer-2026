@@ -36,7 +36,7 @@ import secrets
 import threading
 import time
 import traceback
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -284,6 +284,34 @@ N_FAVORIS = int(os.environ.get("KEYMOTION_FAVORIS", "40"))
 _fouilles, _verrou_fouilles = {}, threading.Lock()
 
 
+def fiches_favoris(ids, suivre=None):
+    """Les fiches Deezer des favoris, demandées en parallèle (au rythme de deezer.appel), dans l'ordre des favoris.
+    `suivre(fait, fiche)` est appelé à chaque fiche reçue, pour la progression de Mo ; une fiche introuvable est sautée."""
+    demandes = {_reseau.submit(deezer.titre, i): i for i in ids}
+    fiches, fait = {}, 0
+    for f in as_completed(demandes):
+        fait += 1
+        try:
+            fiches[demandes[f]] = f.result()
+        except deezer.ErreurDeezer:
+            continue
+        finally:
+            if suivre:
+                suivre(fait, fiches.get(demandes[f]))
+    return [fiches[i] for i in ids if i in fiches]
+
+
+def prechauffer(id_session):
+    """Dès la connexion à Deezer : lit les favoris et lance leur analyse, sans rien attendre. Quand l'auditeur ouvre
+    la Spyglass, ses fiches sont en mémoire et ses analyses faites ou en cours : la fouille démarre presque aussitôt.
+    Silencieux : en cas d'échec, la Spyglass refera tout elle-même."""
+    try:
+        titres = fiches_favoris(compte.favoris(id_session, N_FAVORIS)["ids"])
+        cache.lancer([t for t in titres if t.get("preview")])
+    except Exception:
+        pass
+
+
 def _longue_vue(fouille, id_session, corps, n_emergents, langue):
     """La Spyglass, pas à pas : chaque étape met à jour `fouille`, que l'appli lit pour montrer Mo au travail."""
     debut = time.monotonic()
@@ -293,21 +321,24 @@ def _longue_vue(fouille, id_session, corps, n_emergents, langue):
         fouille["favoris_total"] = fav["total"]
         if len(fav["ids"]) < 3:
             raise ValueError("Spyglass needs at least 3 favourite songs on your Deezer account")
-        titres = []
-        for k, i in enumerate(fav["ids"]):
-            fouille.update(etape="titres", fait=k, total=len(fav["ids"]))
-            try:
-                titres.append(deezer.titre(i))
-            except deezer.ErreurDeezer:
-                continue
-            pochette = (titres[-1].get("album") or {}).get("cover_medium")
+        fouille.update(etape="titres", fait=0, total=len(fav["ids"]))
+
+        def suivre(fait, fiche):
+            fouille.update(fait=fait)
+            pochette = ((fiche or {}).get("album") or {}).get("cover_medium")
             if pochette:  # l'appli les fait défiler dans la longue-vue pendant que Mo écoute
                 fouille.setdefault("pochettes", []).append(pochette)
-        titres = dedoublonner([t for t in titres if t.get("preview")])
+
+        # Les fiches en parallèle (comme les autres appels à Deezer depuis la contribution d'Eugene), puis toutes les
+        # analyses lancées d'un coup dans la file de cache.py : les processus d'analyse ne s'arrêtent jamais.
+        titres = dedoublonner([t for t in fiches_favoris(fav["ids"], suivre) if t.get("preview")])
+        futurs = cache.lancer(titres)
+        fouille.update(etape="analyse", fait=0, total=len(titres))
         sq = {}
-        for k in range(0, len(titres), 6):
-            fouille.update(etape="analyse", fait=k, total=len(titres))
-            sq.update(cache.squelettes(titres[k:k + 6]))
+        for k, f in enumerate(as_completed(futurs.values()), start=1):
+            s = f.result()
+            sq[s["id"]] = s
+            fouille.update(fait=k)
         mesures = [sq[t["id"]] for t in titres if "erreur" not in sq.get(t["id"], {"erreur": True})]
         fouille.update(etape="veine", fait=len(mesures), total=len(titres))
         if len(mesures) < 3:
@@ -484,6 +515,8 @@ class Api(BaseHTTPRequestHandler):
                 if q.get("error"):
                     raise compte.ErreurCompte("connexion refusée sur Deezer")
                 compte.rappel(self._id_session(), q.get("code", ""), q.get("state", ""))
+                # Départ anticipé (comme le mix d'Eugene) : les favoris se lisent et s'analysent pendant que la page s'ouvre.
+                threading.Thread(target=prechauffer, args=(self._id_session(),), daemon=True).start()
                 self._rediriger("/spyglass")
             except compte.ErreurCompte as e:
                 self._rediriger("/spyglass?erreur=" + urllib.parse.quote(str(e)))
