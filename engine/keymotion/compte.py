@@ -7,6 +7,7 @@ L'identifiant de l'appli Deezer est lu dans l'environnement (DEEZER_CLIENT_ID), 
 """
 import base64
 import hashlib
+import http.client
 import json
 import os
 import secrets
@@ -71,6 +72,10 @@ def url_connexion(id_session):
     return s["id"], AUTORISATION + "?" + urllib.parse.urlencode(q)
 
 
+# Coupure, délai dépassé, réponse tronquée ou illisible : la même famille que dans deezer.py.
+PANNES = (OSError, http.client.HTTPException, ValueError)
+
+
 def _poster(url, corps, jeton=None):
     entetes = {"Content-Type": "application/json", "Accept": "application/json"}
     if jeton:
@@ -82,8 +87,10 @@ def _poster(url, corps, jeton=None):
     except urllib.error.HTTPError as e:
         try:
             return e.code, json.loads(e.read() or b"{}")
-        except ValueError:
+        except PANNES:
             return e.code, {}
+    except PANNES as e:
+        raise ErreurCompte(f"Deezer ne répond pas ({type(e).__name__})") from None
 
 
 def _accepter(s, statut, d):

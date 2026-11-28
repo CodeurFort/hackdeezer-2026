@@ -1,5 +1,8 @@
 """Tests de la logique du moteur, sans audio : python -m unittest discover -s tests"""
+import io
+import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from keymotion import squelette as sq
@@ -258,6 +261,170 @@ def mesure(id_, kick=0.2, conjoints=0.6):
     s["rythme"] = {"kick": kick, "caisse": 0.1, "charleston": 0.5, "contretemps": 0.3, "air": 0.4}
     s["basse"] = {"descentes": 0, "montees": 0, "conjoints": conjoints, "sauts": 0.1, "chromatisme": 0.1}
     return s
+
+
+class UnSeulTitre(unittest.TestCase):
+    def test_raisons_au_singulier_avec_un_seul_titre(self):
+        base = [faux(100 + i, []) for i in range(20)]
+        for langue, un, plusieurs in (("en", "as your song", "as your songs"), ("fr", "que ton titre", "que tes titres")):
+            seul = ve.playlist([faux(1, [])], [faux(10, [])], base, langue=langue)["emergents"][0]["raisons"]
+            self.assertTrue(any(un in r for r in seul), seul)
+            self.assertFalse(any(plusieurs in r for r in seul), seul)
+            trois = ve.playlist([faux(i, []) for i in range(3)], [faux(10, [])], base, langue=langue)["emergents"][0]["raisons"]
+            self.assertTrue(any(plusieurs in r for r in trois), trois)
+
+    def test_un_seul_titre_ne_fait_pas_de_veine(self):
+        # La veine reste ce que plusieurs titres partagent : un trait d'un seul titre n'y entre pas.
+        base = [faux(100 + i, []) for i in range(20)]
+        self.assertEqual(ve.veine([faux(1, ["basse_descend"])], ve.frequences(base)), [])
+
+
+class Voix(unittest.TestCase):
+    WAV = b"RIFF\x24\x00\x00\x00WAVEfmt "
+
+    def setUp(self):
+        import tempfile
+        from keymotion import voix
+        self.voix, self.dossier = voix, tempfile.TemporaryDirectory()
+        self.addCleanup(self.dossier.cleanup)
+        p = mock.patch.object(voix, "DOSSIER", Path(self.dossier.name))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _reponse(self, corps):
+        r = mock.MagicMock()
+        r.__enter__.return_value.read.return_value = corps
+        return r
+
+    def test_sans_cle_la_voix_est_refusee(self):
+        with mock.patch.dict("os.environ", {}, clear=True), self.assertRaises(self.voix.ErreurVoix):
+            self.voix.dire("Mo dug up someone.")
+
+    def test_texte_vide_ou_trop_long_refuse_avant_gradium(self):
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), mock.patch("urllib.request.urlopen") as appel:
+            for texte in ("", "   ", "a" * 601):
+                with self.assertRaises(ValueError):
+                    self.voix.dire(texte)
+            appel.assert_not_called()
+
+    def test_une_phrase_n_est_fabriquee_qu_une_fois(self):
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), \
+                mock.patch("urllib.request.urlopen", return_value=self._reponse(self.WAV)) as appel:
+            self.assertEqual(self.voix.dire("Mo dug up  someone."), self.WAV)
+            self.assertEqual(self.voix.dire("Mo dug up someone."), self.WAV)  # mêmes mots, espaces près
+            self.assertEqual(appel.call_count, 1)
+
+    def test_jamais_plus_de_deux_voix_a_la_fois(self):
+        import threading
+        import time
+        en_cours, pic, verrou = [0], [0], threading.Lock()
+
+        def ouvrir(*a, **k):  # un Gradium qui prend son temps : on compte les voix fabriquées en même temps
+            with verrou:
+                en_cours[0] += 1
+                pic[0] = max(pic[0], en_cours[0])
+            time.sleep(0.05)
+            with verrou:
+                en_cours[0] -= 1
+            return self._reponse(self.WAV)
+
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), mock.patch("urllib.request.urlopen", ouvrir):
+            fils = [threading.Thread(target=self.voix.dire, args=(f"Phrase {i}.",)) for i in range(5)]
+            [f.start() for f in fils]
+            [f.join() for f in fils]
+        self.assertEqual(pic[0], 2)
+
+    def test_la_limite_de_gradium_atteinte_on_reessaie(self):
+        import urllib.error
+        plein = urllib.error.HTTPError(self.voix.TTS, 400, "Bad Request", {},
+                                       io.BytesIO(b'{"detail":"Concurrency limit exceeded: 2 active sessions"}'))
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), mock.patch.object(self.voix.time, "sleep"), \
+                mock.patch("urllib.request.urlopen", side_effect=[plein, self._reponse(self.WAV)]) as appel:
+            self.assertEqual(self.voix._gradium("Mo dug up someone."), self.WAV)
+        self.assertEqual(appel.call_count, 2)
+
+    def test_un_200_qui_n_est_pas_un_son_n_est_pas_garde(self):
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), \
+                mock.patch("urllib.request.urlopen", return_value=self._reponse(b'{"error": "quota"}')):
+            with self.assertRaises(self.voix.ErreurVoix):
+                self.voix.dire("Mo dug up someone.")
+        self.assertEqual(list(Path(self.dossier.name).rglob("*")), [])
+
+
+class Pannes(unittest.TestCase):
+    """Une panne réseau devient l'erreur de son module, et le serveur répond toujours (jamais une connexion coupée)."""
+
+    def setUp(self):
+        import urllib.error
+        self.coupure = urllib.error.URLError("_ssl.c:983: The handshake operation timed out")
+        p = mock.patch.object(sv.deezer.time, "sleep")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _reponse(self, corps):
+        r = mock.MagicMock()
+        r.__enter__.return_value = io.BytesIO(corps)
+        return r
+
+    def test_deezer_reessaie_une_fois_apres_une_coupure(self):
+        with mock.patch("urllib.request.urlopen", side_effect=[self.coupure, self._reponse(b'{"data": [1]}')]) as appel:
+            self.assertEqual(sv.deezer._appel_reseau("/chart", "https://api.deezer.com/chart"), {"data": [1]})
+        self.assertEqual(appel.call_count, 2)
+
+    def test_deezer_deux_coupures_donnent_une_erreur_deezer(self):
+        with mock.patch("urllib.request.urlopen", side_effect=[self.coupure, self.coupure]) as appel:
+            with self.assertRaises(sv.deezer.ErreurDeezer):
+                sv.deezer._appel_reseau("/chart", "https://api.deezer.com/chart")
+        self.assertEqual(appel.call_count, 2)
+
+    def test_deezer_une_page_qui_n_est_pas_du_json(self):
+        with mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: self._reponse(b"<html>502</html>")):
+            with self.assertRaises(sv.deezer.ErreurDeezer):
+                sv.deezer._appel_reseau("/chart", "https://api.deezer.com/chart")
+
+    def test_un_extrait_injoignable_ne_fait_pas_tomber_le_lot(self):
+        with mock.patch.object(sv.cache.deezer, "telecharger", side_effect=self.coupure):
+            r = sv.cache._analyser_titre({"id": 7, "preview": "https://cdn/x.mp3", "title": "t", "artist": {"id": 1, "name": "a"}})
+        self.assertEqual(r["id"], 7)
+        self.assertIn("extrait injoignable", r["erreur"])
+
+    def test_le_compte_deezer_coupe_devient_une_erreur_de_compte(self):
+        from keymotion import compte
+        with mock.patch("urllib.request.urlopen", side_effect=self.coupure), self.assertRaises(compte.ErreurCompte):
+            compte._poster("https://oauth.deezer.com/token", {})
+
+    def test_gradium_qui_raccroche_devient_une_erreur_de_voix(self):
+        from keymotion import voix
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), \
+                mock.patch("urllib.request.urlopen", side_effect=ConnectionResetError()), self.assertRaises(voix.ErreurVoix):
+            voix._gradium("Mo dug up someone.")
+
+    def test_le_serveur_repond_toujours(self):
+        import http.client
+        import threading
+        from http.server import ThreadingHTTPServer
+        serveur = ThreadingHTTPServer(("127.0.0.1", 0), sv.Api)
+        threading.Thread(target=serveur.serve_forever, daemon=True).start()
+        self.addCleanup(serveur.server_close)
+        self.addCleanup(serveur.shutdown)
+
+        def demander(methode, chemin):
+            c = http.client.HTTPConnection("127.0.0.1", serveur.server_address[1], timeout=5)
+            c.request(methode, chemin, body=b"{}" if methode == "POST" else None)
+            r = c.getresponse()
+            return r.status, json.loads(r.read())
+
+        def boum(*a, **k):
+            raise RuntimeError("imprévu")
+
+        with mock.patch.object(sv.traceback, "print_exc"):
+            with mock.patch.dict(sv.ROUTES, {"/boum": boum}):
+                self.assertEqual(demander("POST", "/boum")[0], 500)
+            with mock.patch.object(sv.deezer, "appel", boum):
+                self.assertEqual(demander("GET", "/recherche?q=x")[0], 500)
+            with mock.patch.object(sv.deezer, "appel", side_effect=sv.deezer.ErreurDeezer("/artist/1 : Deezer ne répond pas")):
+                statut, corps = demander("GET", "/artiste/1")
+                self.assertEqual((statut, "Deezer ne répond pas" in corps["erreur"]), (502, True))
 
 
 class Priorites(unittest.TestCase):

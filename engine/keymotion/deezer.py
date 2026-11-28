@@ -4,6 +4,7 @@ Au-delà d'une dizaine de requêtes par seconde, Deezer renvoie une erreur de qu
 à la place des données : on espace les appels et on vérifie chaque réponse.
 """
 import copy
+import http.client
 import json
 import threading
 import time
@@ -50,15 +51,29 @@ def appel(chemin, **params):
     return copy.deepcopy(donnees)
 
 
+# Ce qu'un appel réseau peut lever : coupure, délai dépassé, réponse HTTP d'erreur (OSError, dont URLError),
+# réponse tronquée (HTTPException), page qui n'est pas du JSON (ValueError).
+PANNES = (OSError, http.client.HTTPException, ValueError)
+
+
 def _appel_reseau(chemin, url):
+    pannes = 0
     for essai in range(4):
         with _verrou:
             attente = _dernier[0] + INTERVALLE - time.monotonic()
             if attente > 0:
                 time.sleep(attente)
             _dernier[0] = time.monotonic()
-        with urllib.request.urlopen(url, timeout=15) as r:
-            donnees = json.load(r)
+        try:
+            with urllib.request.urlopen(url, timeout=15) as r:
+                donnees = json.load(r)
+        except PANNES as e:
+            # Un second essai, puis on le dit : une erreur qui traverserait le serveur fermerait la connexion sans réponse.
+            pannes += 1
+            if pannes < 2:
+                time.sleep(0.5)
+                continue
+            raise ErreurDeezer(f"{chemin} : Deezer ne répond pas ({type(e).__name__})") from None
         erreur = donnees.get("error") if isinstance(donnees, dict) else None
         if not erreur:
             return donnees

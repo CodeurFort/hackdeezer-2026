@@ -254,6 +254,13 @@ PHRASES_COUCHE = {
            "rythme": "drums that hit like in your songs", "tempo": "the same tempo as your songs",
            "gamme": "the same colour, major or minor, as your songs"},
 }
+# Un seul titre de départ : les phrases qui disent « tes titres » passent au singulier.
+UN_TITRE = {
+    "fr": {"rythme": "une batterie qui frappe comme dans ton titre", "tempo": "le même tempo que ton titre",
+           "gamme": "la même couleur, majeure ou mineure, que ton titre"},
+    "en": {"rythme": "drums that hit like in your song", "tempo": "the same tempo as your song",
+           "gamme": "the same colour, major or minor, as your song"},
+}
 NOMS_COUCHE = {"fr": {"harmonie": "l'harmonie", "basse": "la basse", "rythme": "le rythme", "tempo": "le tempo",
                       "gamme": "la couleur (majeure ou mineure)"},
                "en": {"harmonie": "the harmony", "basse": "the bass", "rythme": "the rhythm", "tempo": "the tempo",
@@ -276,7 +283,7 @@ def raisons(c, communs, seeds, sims, aimes=(), langue="fr", prio=None):
                 else f"{p[0].upper()}{p[1:]}, comme dans « {titres[exemple]} »")
 
     def de_la_couche(couche, x):
-        p = PHRASES_COUCHE[langue][couche]
+        p = (UN_TITRE[langue].get(couche) if len(seeds) == 1 else None) or PHRASES_COUCHE[langue][couche]
         return f"{p[0].upper()}{p[1:]} ({round(100 * x)}{'%' if langue == 'en' else ' %'})"
 
     if prio:

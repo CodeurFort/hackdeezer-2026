@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 66 tests, sans audio : la logique (50), le jeu de données (7) et la connexion Deezer (9) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 81 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le jeu de données (7) et la connexion Deezer (9) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -123,7 +123,7 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 
 | Route | Entrée | Sortie |
 | --- | --- | --- |
-| `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 50000}` |
+| `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 50000, "voix": true}` (`voix` : la clé Gradium est-elle là ?) |
 | `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…", "poids": {…}, "n_emergents": 2}` ou `"reglages": {…}`. `n_emergents` (de 1 à 10, 2 par défaut, idée de Maxence) demande plus d'émergents, classés du plus proche au moins proche, pour en tirer 2 au sort | `veine`, `profil`, `poids`, `reglages`, `tracks` (3 titres aimés puis `n_emergents` émergents, des objets `Track` Deezer, avec `emerging`, `raisons`, `score` et `similarites`), `candidats_analyses`, `duree_s` |
 | `POST /similarites` | `{"seeds": [ids], "ids": [ids], "poids": {…}}` | pour chaque titre de `ids` : `score` et `similarites`, couche par couche |
 | `POST /squelette` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
@@ -134,6 +134,8 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `GET /donnees/trait?nom=basse_descend&emergents=1` | | les morceaux qui ont ce trait, d'artistes émergents si `emergents=1` |
 | `GET /test` | | la page du test d'écoute |
 | `GET /recherche?q=…` | | la recherche Deezer, pour la page du test (destination fixe, lecture seule) |
+| `GET /voix?texte=…` | | la phrase dite par Gradium (WAV), avec la voix choisie par Eugene ; 600 caractères au plus. Chaque phrase n'est fabriquée qu'une fois (gardée dans `cache/voix/`). 400 si le texte manque, 503 sans `GRADIUM_API_KEY`, 502 si Gradium échoue |
+| `GET /artiste/<id>` | | `{"artiste": {id, name, picture_xl, picture_big, nb_fan}, "titres": [ses 5 titres les plus écoutés, avec extrait]}` : la page Verynext de la web app |
 | `GET /compte` | | `{"configure": bool, "connecte": bool}` : la Spyglass est-elle prête, l'auditeur connecté ? |
 | `GET /compte/connexion` | | redirige vers Deezer (PKCE, scope `all`) ; Deezer revient sur `GET /callback`, qui pose la session (un cookie) et renvoie vers `/spyglass` |
 | `POST /longue-vue` | `{"langue": "en", "n_emergents": 5, "poids": {…}}` | `{"fouille": id}` : la Spyglass démarre en arrière-plan |
@@ -182,7 +184,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 66 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 81 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```
@@ -191,13 +193,17 @@ Réglables par variables d'environnement :
 - `KEYMOTION_EMERGENT_MAX` (50 000 fans par défaut) ;
 - `KEYMOTION_CANDIDATS` (16) ;
 - `KEYMOTION_PROCESSUS` (3) ;
-- `KEYMOTION_CACHE` (`engine/cache/`).
+- `KEYMOTION_CACHE` (`engine/cache/`) ;
+- `GRADIUM_API_KEY` (la voix de Mo ; à lire dans `prive/ia.env` sans l'afficher, voir `app/web/README.md`), `GRADIUM_VOICE_ID` (la voix d'Eugene par défaut), `GRADIUM_SESSIONS` (2 : la limite de Gradium par clé).
 
 Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré par Git et se supprime après le hackathon, comme le reste.
 
 ## Ce qui a été vérifié, le 28 novembre
 
-- **Les 66 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro. Pour la mémoire des réponses de Deezer : un même appel ne repart pas, une copie est rendue, on redemande après 10 minutes, et ce qui a expiré est oublié.
+- **Les 81 tests passent** (21 h 30). Les 15 nouveaux du soir : les raisons au singulier avec un seul titre, la voix (clé absente, texte refusé, une phrase fabriquée une fois, un 200 qui n'est pas un son, jamais plus de 2 voix à la fois, nouvel essai quand Gradium est plein) et les pannes réseau (Deezer, l'extrait, la connexion, Gradium, le serveur qui répond toujours). Chacun échoue sans son correctif.
+- **Un seul titre suffit** : « Phone, Keys, Wallet » seul donne Larry Fleet et Lauren Alaina, avec des raisons au singulier (« The same tempo as your song (97%) »). La veine reste ce que plusieurs titres partagent : avec un seul titre, elle est vide, et les raisons viennent de la ressemblance couche par couche.
+- **La voix** : Gradium rend un WAV de 9,6 s en 4,5 s, relu ensuite en 0,02 s ; 5 voix demandées ensemble arrivent toutes, 2 par 2.
+- **Les 66 tests du midi passent toujours.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro. Pour la mémoire des réponses de Deezer : un même appel ne repart pas, une copie est rendue, on redemande après 10 minutes, et ce qui a expiré est oublié.
 - **8 extraits de référence** :
   - Stand by Me sort la suite des années 50, en la majeur ;
   - Despacito et Let It Be sortent la boucle pop ;
@@ -228,6 +234,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 - Les réponses de Deezer sont gardées 10 minutes en mémoire, et un lien d'extrait vaut 15 minutes (mesuré le 28 novembre). L'appli redemande un lien frais au moment de jouer ; la page du test d'écoute, elle, joue ceux du moteur : écouter une paire dans les 5 minutes.
 - **« Émergent » veut dire « peu suivi sur Deezer », pas « qui débute ».** Kacey Musgraves (81 981 fans) et Lainey Wilson (58 498), stars de la country américaine, passaient sous l'ancien seuil de 100 000. Le rang de popularité de Deezer ne les distingue pas non plus : 644 504 pour Kacey Musgraves, contre 708 113 pour Fallon et 943 762 pour miki (Deezer Next). Aurian a fixé le seuil à 50 000 le 28 novembre ; on vérifie quand même à la main les 2 artistes proposés. Plus tard : un signal extérieur à Deezer, par exemple le nombre de langues de Wikipédia qui ont une page sur l'artiste.
 - Dans le test d'écoute, le genre est approché par le voisinage d'artistes, pas mesuré. Si aucun titre du même voisinage ne convient, la paire prend le plus proche ailleurs, et le signale (`meme_voisinage: false`).
+- `/voix` dit n'importe quel texte de 600 caractères au plus : sur une adresse publique, n'importe qui pourrait dépenser le crédit Gradium. À fermer avant de publier le moteur.
 
 ## Les pièges qui ont déjà mordu
 
@@ -249,4 +256,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 - **Beat This! pose ses temps sur une grille de 1/50 de seconde.** L'écart médian entre deux temps tombait donc en escalier (130,4 ; 136,4 ; 142,9) : 173 titres, mais 43 tempos différents seulement. La moyenne des écarts proches de l'écart habituel n'a pas ce défaut.
 - **Comparer deux tempos dans la lecture la plus proche inverse parfois le sens.** 81 face à 125 se relit 162, donc « plus rapide ». Les commandes « plus lent » et « plus rapide » comparent les tempos comptés tels quels.
 - **Deux sens pour une couche absente des poids.** Le moteur lui donnait 1 ; l'écran de Vadim n'envoie que les couches classées, et compte 0 pour les autres. Branchés tels quels, « rythme puis basse » partait avec 1 pour l'harmonie, le tempo et la gamme, contre 0,75 et 0,25 : l'ordre de l'auditeur était inversé. Dès qu'un poids est envoyé, une couche absente vaut 0.
+- **Une erreur réseau qui n'est pas traduite ferme la connexion sans réponse.** Une poignée de main TLS trop lente chez Deezer levait `URLError`, que le serveur n'attrapait pas : le navigateur recevait « other side closed ». Le même défaut vivait dans le retour de la connexion Deezer (`compte._poster`) et dans le téléchargement d'un extrait, qui faisait tomber tout le lot d'analyse. Toute panne réseau devient maintenant l'erreur de son module (`ErreurDeezer` après un second essai, `ErreurCompte`, `ErreurVoix`, avec la même famille `PANNES`), un extrait injoignable n'est qu'une erreur de ce titre, et le serveur répond toujours (500 en dernier recours). Tout nouvel appel réseau suit la même règle.
+- **Gradium ne fabrique que 2 voix à la fois par clé.** Au-delà, il répond 400 « Concurrency limit exceeded: 2 active sessions ». Le moteur fait attendre les suivantes (`voix.SESSIONS`) et réessaie si une autre appli occupe la clé (le serveur d'Eugene utilise la même).
+- **Un 200 ne prouve pas qu'on a un son** : la voix n'est gardée que si c'est un vrai WAV (`RIFF…WAVE`), sinon une erreur serait servie comme un son, pour toujours.
 - **Python** : une `lambda` créée dans une boucle lit ses variables au moment de l'appel. Il faut les figer en argument par défaut (`lambda c, sens=sens: …`).

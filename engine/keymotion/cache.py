@@ -20,7 +20,10 @@ def _analyser_titre(t):
         return {"id": t["id"], "erreur": "pas d'extrait"}
     with tempfile.TemporaryDirectory() as dossier:
         chemin = os.path.join(dossier, "extrait.mp3")
-        deezer.telecharger(t["preview"], chemin)
+        try:
+            deezer.telecharger(t["preview"], chemin)
+        except deezer.PANNES as e:  # un lien expiré ou une coupure : ce titre seulement, le lot continue
+            return {"id": t["id"], "erreur": f"extrait injoignable ({type(e).__name__})"}
         try:
             f = squelette.analyser(chemin)
         except Exception as e:  # un extrait illisible ne doit pas faire tomber tout le lot

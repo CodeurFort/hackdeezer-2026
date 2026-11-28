@@ -13,6 +13,8 @@ POST /test-ecoute  {"seeds": [ids]}                          → des paires pour
 POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
 POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
 GET  /retours                                                → le bilan du test d'écoute
+GET  /voix?texte=…                                         → la phrase dite par Gradium (WAV), pour présenter un artiste
+GET  /artiste/<id>                                           → l'artiste (fans, photo) et ses 5 titres les plus écoutés, pour Verynext
 GET  /compte                                                 → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
 GET  /compte/connexion  puis  GET /callback                  → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
 POST /longue-vue   {"n_emergents": 5, "langue": "en"}        → lance la Spyglass sur les favoris ; GET /longue-vue/<id> la suit
@@ -28,11 +30,12 @@ import os
 import secrets
 import threading
 import time
+import traceback
 from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import cache, compte, deezer, donnees, veine
+from . import cache, compte, deezer, donnees, veine, voix
 from .squelette import LANGUES
 
 # 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
@@ -307,6 +310,15 @@ class Api(BaseHTTPRequestHandler):
         self._entetes(code, len(corps))
         self.wfile.write(corps)
 
+    def _son(self, corps):
+        self.send_response(200)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Length", str(len(corps)))
+        self.send_header("Cache-Control", "public, max-age=86400")  # une même phrase donne toujours le même son
+        self.end_headers()
+        self.wfile.write(corps)
+
     def do_OPTIONS(self):
         self._entetes(204)
 
@@ -333,7 +345,22 @@ class Api(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corps)
 
+    def _toujours_repondre(self, traiter):
+        try:
+            traiter()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # l'auditeur est parti avant la réponse : plus personne à qui répondre
+        except Exception:
+            traceback.print_exc()
+            self._repondre(500, {"erreur": "le moteur a trébuché : réessaie"})
+
     def do_GET(self):
+        self._toujours_repondre(self._get)
+
+    def do_POST(self):
+        self._toujours_repondre(self._post)
+
+    def _get(self):
         url = urllib.parse.urlsplit(self.path)
         q = dict(urllib.parse.parse_qsl(url.query))
         if url.path == "/test":
@@ -344,13 +371,28 @@ class Api(BaseHTTPRequestHandler):
             except deezer.ErreurDeezer as e:
                 self._repondre(502, {"erreur": str(e)})
         elif url.path == "/sante":
-            self._repondre(200, {"ok": True, "base": len(base()), "emergent_max": EMERGENT_MAX})
+            self._repondre(200, {"ok": True, "base": len(base()), "emergent_max": EMERGENT_MAX, "voix": voix.configuree()})
         elif url.path == "/donnees":
             self._repondre(200, donnees.resume())
         elif url.path == "/donnees/trait" and q.get("nom"):
             self._repondre(200, {"morceaux": donnees.morceaux_avec(q["nom"], EMERGENT_MAX if q.get("emergents") else None)})
         elif url.path == "/retours":
             self._repondre(200, donnees.bilan_retours())
+        elif url.path.startswith("/artiste/") and url.path.rsplit("/", 1)[1].isdigit():
+            id_artiste = int(url.path.rsplit("/", 1)[1])
+            try:
+                a = deezer.appel(f"/artist/{id_artiste}")
+                titres = [t for t in deezer.top(id_artiste, 5) if t.get("preview")]
+                self._repondre(200, {"artiste": {k: a.get(k) for k in ("id", "name", "picture_xl", "picture_big", "nb_fan")}, "titres": titres})
+            except deezer.ErreurDeezer as e:
+                self._repondre(502, {"erreur": str(e)})
+        elif url.path == "/voix":
+            try:
+                self._son(voix.dire(q.get("texte", "")))
+            except ValueError as e:
+                self._repondre(400, {"erreur": str(e)})
+            except voix.ErreurVoix as e:
+                self._repondre(502 if voix.configuree() else 503, {"erreur": str(e)})
         elif url.path == "/compte":
             self._repondre(200, {"configure": compte.configure(), "connecte": compte.connecte(self._id_session())})
         elif url.path == "/compte/connexion":
@@ -376,7 +418,7 @@ class Api(BaseHTTPRequestHandler):
         else:
             self._repondre(404, {"erreur": "route inconnue"})
 
-    def do_POST(self):
+    def _post(self):
         route, route_compte = ROUTES.get(self.path), ROUTES_COMPTE.get(self.path)
         if not route and not route_compte:
             return self._repondre(404, {"erreur": "route inconnue"})
