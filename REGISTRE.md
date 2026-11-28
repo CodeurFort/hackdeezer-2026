@@ -4,7 +4,48 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
-### Keymotion, et la doc alignée sur l'appli d'Eugene (14 h 50 – 15 h 30)
+### Le moteur d'analyse marche (15 h – 15 h 40)
+
+- **Demande d'Aurian** :
+  - « niveau song analysis, on est au point ou pas ? c'est le cœur du travail » ;
+  - mettre le code, ses fonctions et son architecture sur GitHub ;
+  - pourquoi pas de base de données du squelette ?
+  - prendre en compte l'avis de Codex : le test d'écoute, basse et accords séparés, une commande qui change la suite, un planning de 26 heures.
+- **Constat de départ** : aucune ligne d'analyse dans le dépôt. L'appli choisit les émergents par nombre de fans, sans rien écouter. Les outils de la préparation tournent encore sur l'ordinateur.
+- **Fait** : [`engine/`](engine/README.md), du code neuf :
+  - `squelette.py` mesure un extrait ;
+  - `veine.py` trouve la veine et choisit ;
+  - `cache.py` ne mesure qu'une fois, en 3 processus ;
+  - `deezer.py` parle à Deezer ;
+  - `serveur.py` est l'API pour l'appli ;
+  - 26 tests ;
+  - la base de comparaison : les 100 premiers titres du classement Deezer, en 3 à 4 minutes.
+- **Mesuré** :
+  - par extrait, avec les modèles chargés : 1,3 s pour les accords et 1,1 s pour les temps ;
+  - 8 références justes (années 50, boucle pop, andalouse, tempos 73 à 120) ;
+  - sur les 5 titres validés à l'oreille, la veine sort « la basse descend » à 5 sur 5, contre 17 % dans la base ;
+  - les émergents : 1D1R et Lori McKenna ;
+  - « garde cette basse, plus lent » donne Lori McKenna et Dylan Gossett ;
+  - 58 s la première fois, 6 s en cache.
+- **Bugs trouvés et corrigés** :
+  - mon propre réglage « deux descentes de basse », posé pour écarter un Despacito supposé faux positif, écartait 4 des 5 titres validés : la règle d'origine est rétablie, avec un test de non-régression ;
+  - Vacra était proposé comme émergent : c'était une autre fiche Deezer du même nom.
+- **Bugs cousins** (même cause, cherchés et corrigés) :
+  - le trait « rapide » ne pouvait jamais apparaître : retiré ;
+  - les boucles écrites en mineur ne se reconnaissaient pas : elles se cherchent maintenant aussi dans la majeure relative. Sans effet sur la base (2 % avant comme après), donc ce n'est pas la cause de la rareté des boucles ;
+  - un même morceau sous plusieurs identifiants comptait plusieurs fois : dédoublonné ;
+  - deux autres comparaisons d'artistes se faisaient par identifiant ;
+  - la raison citait un titre absent de la playlist.
+- **Ce que l'avis de Codex a changé** :
+  - la basse et les accords sont mesurés séparément : sur les 5 titres, la basse descend 5 fois sur 5, les accords 1 fois ;
+  - les réglages par phrase ;
+  - `POST /test-ecoute` fournit les paires du test.
+
+  Le planning de `docs/projet.md` était déjà juste (gel dimanche 10 h) ; la note de l'ancienne architecture est corrigée.
+- **À faire** : brancher l'appli (`recommend.ts`) ; la base de données SQLite du squelette ; le test d'écoute avec 4 personnes ; les candidats depuis le jeu de données d'Unaite.
+
+
+### Keymotion, et la doc alignée sur l'appli d'Eugene (14 h 45 – 14 h 55)
 
 - **Demande d'Aurian** : le produit s'appelle Keymotion ; l'appli a été déployée.
 - **Fait** :

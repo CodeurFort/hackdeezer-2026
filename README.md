@@ -16,22 +16,24 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (samedi 28 novembre, 15 h 30)
+## Où on en est (samedi 28 novembre, 15 h 40)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
 - [x] L'appli de démo, faite par Eugene ([`app/`](app/README.md)) : tout le parcours marche dans un navigateur, des morceaux choisis jusqu'au soutien ; lancée sur Android, compilée pour iOS. Elle est déployée : son adresse est à ajouter ici.
 - [x] La page de soutien, en données fictives et sans paiement : Verynext, dans l'appli.
+- [x] **Le moteur d'analyse** ([`engine/`](engine/README.md)) : il mesure le squelette des extraits, trouve ta veine et choisit 2 artistes émergents avec leurs raisons. Sur les 5 titres validés à l'oreille, il retrouve seul « la basse descend » à 5 sur 5.
 - [x] L'analyse du squelette testée avant l'événement : accords justes 96 % du temps, tempo juste 11 fois sur 11, basse qui descend confirmée à l'oreille 5 fois sur 5.
 - [x] Les accès Deezer de l'équipe ouverts : connexion, catalogue, compte Premium, SDK.
 - [x] La concurrence vérifiée : Spotify fait payer les artistes pour être mis en avant ; on n'a trouvé personne qui présente un artiste par le lien musical avec tes morceaux.
 - [ ] Demander au staff le crédit Gradium : il n'est pas attribué à notre équipe.
 - [ ] Demander au staff Unaite l'accès au jeu de données (popularité et empreintes audio des morceaux).
-- [ ] Aligner la playlist sur la règle de Keymotion. Aujourd'hui, l'appli prend 3 artistes populaires proches de tes choix, puis jusqu'à 9 artistes émergents. La règle : 3 titres que tu aimes déjà + 2 titres d'artistes émergents dans ta veine.
+- [ ] Brancher l'appli sur le moteur : `recommend.ts` appelle `POST /playlist` ([le contrat](engine/README.md#lapi)). Le moteur suit la règle 3 + 2 ; l'appli prend encore 3 artistes populaires proches puis jusqu'à 9 émergents.
+- [ ] Une base de données du squelette (SQLite) : chaque morceau analysé enrichit notre jeu de données.
+- [ ] Le test d'écoute proposé par Codex : 4 personnes, deux titres proches dont un seul a le trait de leur veine (`POST /test-ecoute`).
 - [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
 - [ ] Connecter l'appli au compte Deezer de l'auditeur. La connexion n'accepte que `localhost:3000/callback` : il faut le relais d'un kit, ou une exception du staff.
-- [ ] Réécrire l'analyse du squelette : le code de préparation ne peut pas être repris.
-- [ ] Choisir les 2 artistes émergents à partir du jeu de données.
+- [ ] Prendre les candidats dans le jeu de données d'Unaite (aujourd'hui : les artistes proches selon Deezer).
 - [ ] Écrire la playlist dans le compte Deezer de l'auditeur (aujourd'hui, elle vit dans l'appli).
 - [ ] La pub audio : la voix Gradium dans le récap de fin de playlist (sa place est prête dans l'appli).
 - [ ] Le pitch et la démo, puis le rendu sur Discord avant dimanche midi.
@@ -47,6 +49,7 @@ Le détail, les étapes horaires et le partage du travail proposés sont dans [`
 | [`docs/marque.md`](docs/marque.md) | les mots du projet, à respecter partout |
 | [`docs/preparation/`](docs/preparation/) | la préparation du 24 au 26 novembre : mesures, concept, architecture |
 | [`REGISTRE.md`](REGISTRE.md) | le journal du travail, étape par étape |
+| [`engine/README.md`](engine/README.md) | le moteur : architecture, fonctions, API, limites |
 | [`app/`](app/README.md) | le code : l'application de démo (Expo), comment la lancer, et où brancher la recommandation, le récap et la page de soutien |
 
 ## Les règles qui touchent ce dépôt

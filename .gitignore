@@ -43,3 +43,6 @@ pip.conf
 
 # Brouillons des agents
 .context/
+
+# Moteur : mesures dérivées des extraits Deezer (règle 4)
+engine/cache/

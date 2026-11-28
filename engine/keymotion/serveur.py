@@ -1,0 +1,170 @@
+"""L'API du moteur Keymotion pour l'appli.
+
+    python -m keymotion.serveur              # http://localhost:8787
+    python -m keymotion.serveur --base 100   # analyse les 100 premiers titres du classement Deezer, puis quitte
+
+GET  /sante
+POST /squelette    {"ids": [3135556]}                       → le squelette de chaque titre
+POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent"}
+                   → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
+POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
+"""
+import argparse
+import json
+import os
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import cache, deezer, veine
+
+EMERGENT_MAX = int(os.environ.get("KEYMOTION_EMERGENT_MAX", "100000"))  # 6 des 8 artistes Deezer Next 2025-2026 en ont moins
+N_CANDIDATS = int(os.environ.get("KEYMOTION_CANDIDATS", "16"))
+BASE = cache.CACHE / "base.json"
+
+
+def base():
+    ids = json.loads(BASE.read_text()) if BASE.exists() else []
+    return [s for s in map(cache.lire, ids) if s]
+
+
+def construire_base(n):
+    titres = deezer.classement(n)
+    cache.squelettes(titres)
+    BASE.write_text(json.dumps([t["id"] for t in titres]))
+    return len(base())
+
+
+def choisir_artistes(listes, titres_seeds):
+    """Chacun son tour dans chaque liste de proches : les artistes sous EMERGENT_MAX fans, ni déjà vus ni ceux de l'auditeur."""
+    vus_ids = {t["artist"]["id"] for t in titres_seeds}
+    vus_noms = {deezer.nom_simple(t["artist"]["name"]) for t in titres_seeds}
+    retenus = []
+    for rang in range(max(map(len, listes), default=0)):
+        for l in listes:
+            if rang >= len(l):
+                continue
+            a = l[rang]
+            if a["id"] in vus_ids or deezer.nom_simple(a["name"]) in vus_noms or a.get("nb_fan", EMERGENT_MAX) >= EMERGENT_MAX:
+                continue
+            vus_ids.add(a["id"])
+            vus_noms.add(deezer.nom_simple(a["name"]))
+            retenus.append(a)
+    return retenus
+
+
+def candidats_emergents(titres_seeds):
+    """Les artistes proches de ceux de l'auditeur qui ont moins de EMERGENT_MAX fans, et leur titre le plus écouté."""
+    exclus = {t["artist"]["id"] for t in titres_seeds}
+    cercle1 = [deezer.proches(a) for a in dict.fromkeys(t["artist"]["id"] for t in titres_seeds)]
+    # Les proches d'artistes connus sont souvent connus : on ajoute les proches des moins suivis du premier cercle.
+    moins_suivis = sorted((a for l in cercle1 for a in l if a["id"] not in exclus), key=lambda a: a.get("nb_fan", 0))[:6]
+    retenus = choisir_artistes(cercle1 + [deezer.proches(a["id"]) for a in moins_suivis], titres_seeds)
+    titres, vus = [], set()
+    for a in retenus[:N_CANDIDATS]:
+        t = next(iter(deezer.top(a["id"], 1)), None)
+        if t and t.get("preview") and deezer.nom_simple(t["title"]) not in vus:  # un featuring peut être le top de deux artistes
+            vus.add(deezer.nom_simple(t["title"]))
+            t["artist"] = {**t["artist"], **{k: a[k] for k in ("picture_medium", "picture_xl", "nb_fan") if k in a}}
+            titres.append(t)
+    return titres
+
+
+def dedoublonner(titres):
+    """Deux versions du même morceau (même titre, même artiste) ne comptent qu'une fois dans ta veine."""
+    vus, garde = set(), []
+    for t in titres:
+        cle = (deezer.nom_simple(t["title"]), deezer.nom_simple(t["artist"]["name"]))
+        if cle not in vus:
+            vus.add(cle)
+            garde.append(t)
+    return garde
+
+
+def _seeds(ids):
+    if not ids:
+        raise ValueError("il faut au moins un titre dans seeds")
+    return dedoublonner([deezer.titre(int(i)) for i in ids])
+
+
+def route_squelette(corps):
+    return {"morceaux": cache.squelettes([deezer.titre(int(i)) for i in corps.get("ids", [])])}
+
+
+def route_playlist(corps):
+    debut = time.monotonic()
+    titres = _seeds(corps.get("seeds"))
+    candidats = candidats_emergents(titres)
+    sq = cache.squelettes(titres + candidats)
+    seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
+    cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
+    reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
+    res = veine.playlist(seeds, cands, base(), reglages)
+    par_id = {t["id"]: t for t in titres + candidats}
+    tracks = [{**par_id[i], "emerging": False, "raisons": []} for i in res["aimes"]]
+    tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"]} for e in res["emergents"]]
+    return {"veine": res["veine"], "profil": res["profil"], "reglages": res["reglages"], "tracks": tracks,
+            "candidats_analyses": len(cands), "base": len(base()), "duree_s": round(time.monotonic() - debut, 1)}
+
+
+def route_test(corps):
+    titres = _seeds(corps.get("seeds"))
+    candidats = candidats_emergents(titres)
+    sq = cache.squelettes(titres + candidats)
+    res = veine.paires_test([sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]],
+                            [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]], base())
+    par_id = {t["id"]: t for t in candidats}
+    for p in res["paires"]:
+        p["avec"], p["sans"] = par_id[p["avec"]], par_id[p["sans"]]
+    return res
+
+
+ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test}
+
+
+class Api(BaseHTTPRequestHandler):
+    def _entetes(self, code, longueur=0):
+        self.send_response(code)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(longueur))
+        self.end_headers()
+
+    def _repondre(self, code, donnees):
+        corps = json.dumps(donnees, ensure_ascii=False).encode()
+        self._entetes(code, len(corps))
+        self.wfile.write(corps)
+
+    def do_OPTIONS(self):
+        self._entetes(204)
+
+    def do_GET(self):
+        if self.path == "/sante":
+            self._repondre(200, {"ok": True, "base": len(base()), "emergent_max": EMERGENT_MAX})
+        else:
+            self._repondre(404, {"erreur": "route inconnue"})
+
+    def do_POST(self):
+        route = ROUTES.get(self.path)
+        if not route:
+            return self._repondre(404, {"erreur": "route inconnue"})
+        try:
+            corps = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            self._repondre(200, route(corps))
+        except (ValueError, KeyError, TypeError) as e:
+            self._repondre(400, {"erreur": f"{type(e).__name__}: {e}"})
+        except deezer.ErreurDeezer as e:
+            self._repondre(502, {"erreur": str(e)})
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("--port", type=int, default=8787)
+    a.add_argument("--base", type=int, help="analyse les N premiers titres du classement Deezer pour la base, puis quitte")
+    args = a.parse_args()
+    if args.base:
+        print(f"base : {construire_base(args.base)} titres analysés")
+    else:
+        print(f"Moteur Keymotion sur http://localhost:{args.port} (base : {len(base())} titres)")
+        ThreadingHTTPServer(("0.0.0.0", args.port), Api).serve_forever()

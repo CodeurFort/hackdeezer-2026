@@ -110,7 +110,7 @@ Le navigateur ne lit que le catalogue ; toutes les écritures passent par l'API 
 | 3. Agent vocal | Claude, transcription et synthèse Gradium | TypeScript |
 | 4. Écran et avatar | Next.js inspiré du web Deezer, TalkingHead | TypeScript |
 
-Jalons :
+Jalons (dépassés : l'événement dure 26 heures, du samedi 10 h au dimanche 12 h, et un gel du code à la 28e heure tomberait après le rendu ; le planning à jour est dans [`../projet.md`](../projet.md)) :
 - **6e heure** : un morceau analysé de bout en bout ;
 - **12e heure** : profil et recommandations sur un catalogue partiel ;
 - **18e heure** : la voix ;
