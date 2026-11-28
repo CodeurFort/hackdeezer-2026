@@ -50,13 +50,16 @@ Pas encore fait : la connexion au compte Deezer de l'auditeur, qui n'accepte que
 
 ## Le moteur aujourd'hui
 
-Le moteur, c'est le programme qui écoute et qui choisit. Il est dans [`engine/`](../engine/README.md), et il marche depuis le 28 novembre à 15 h 40.
+Le moteur, c'est le programme qui écoute et qui choisit. Il est dans [`engine/`](../engine/README.md), et il marche depuis le 28 novembre à 15 h 24.
 
 - **Il retrouve seul ce que tu as entendu.** Sur les 5 titres où Aurian avait entendu la basse descendre, il trouve « la basse descend marche par marche » à 5 sur 5. Seulement 17 % des 100 titres du classement Deezer l'ont : le hasard ne ferait ça qu'environ une fois sur 7 000.
 - **Il choisit 2 artistes émergents qui ont ce trait** : 1D1R (« Balade », 10 742 fans) et Lori McKenna (« People Get Old », 1 651 fans). Il donne la raison : « La basse descend marche par marche, comme dans « LES DIAMANTS DE BOKASSA » ».
 - **Il obéit à une phrase.** « Garde cette basse, essaie quelque chose de plus lent » remplace 1D1R par Dylan Gossett (« Coal »), plus lent, avec la même basse.
 - **Il sépare la basse et les accords.** Sur ces 5 titres, c'est la basse qui descend (5 sur 5), pas les accords (1 sur 5) : la veine est dans la ligne de basse.
 - **Il prépare le test d'écoute** : deux titres proches, dont un seul a le trait de ta veine.
+- **Il garde tout dans notre jeu de données.** C'est une base SQLite sur l'ordinateur : chaque morceau analysé y entre avec les informations clés de son squelette (tonalité, tempo, mouvements de la basse, rythme), plus le nombre de fans des artistes et les résultats du test d'écoute. On peut lui poser des questions, par exemple « quels titres d'artistes émergents ont la basse qui descend ? ». Le 28 novembre à 15 h 30 : 120 morceaux, 172 artistes.
+
+**Attention à « émergent ».** Le moteur juge avec le nombre de fans sur Deezer. Or Kacey Musgraves, une star de la country américaine, n'a que 81 981 fans sur Deezer, parce que son public n'est pas là. Pour le moteur, elle passe pour émergente. Pour la démo, on baisse le seuil à 50 000 fans et on vérifie les deux artistes proposés. Plus tard, il faudra une information extérieure à Deezer.
 
 Ce qu'il ne fait pas encore : mesurer la mélodie, reconnaître de façon fiable les boucles de 4 accords, et prendre ses candidats dans le jeu de données d'Unaite. L'appli ne l'appelle pas encore : c'est le prochain branchement.
 
@@ -265,6 +268,7 @@ Si on prend du retard, on coupe dans cet ordre : la création de la playlist dan
 | Keymotion | le nom de notre produit |
 | Jeu de données | un grand tableau d'informations ; ici, des morceaux avec leur popularité et leurs empreintes |
 | `localhost:3000` | l'adresse de l'appli quand elle tourne sur ton propre ordinateur |
+| Jeu de données (SQLite) | notre base sur l'ordinateur, avec le squelette de chaque morceau analysé, interrogeable comme un tableur géant |
 | Moteur | le programme qui écoute les extraits, trouve ta veine et choisit les artistes émergents (dossier `engine/`) |
 | Pipe | l'API de Deezer qui répond en GraphQL, une façon de poser des questions précises |
 | Récap | des écrans qui défilent comme une story, à la fin de la playlist, pour présenter les artistes |

@@ -10,7 +10,8 @@ Première version, écrite pendant le hackathon le 28 novembre 2026. Sur les 5 t
 flowchart TB
     A["L'appli<br/>POST /playlist (tes titres)"] --> S["serveur.py<br/>l'API HTTP"]
     S -->|titres, artistes proches, top| D["deezer.py<br/>API publique Deezer"]
-    S --> C["cache.py<br/>squelettes en cache, 3 processus"]
+    S --> C["cache.py<br/>3 processus d'analyse"]
+    C <--> B[("donnees.py<br/>le jeu de données SQLite")]
     C -->|extrait de 30 s, effacé après| Q["squelette.py<br/>harmonie, basse, rythme, tempo, gamme"]
     S --> V["veine.py<br/>ta veine, les réglages, le choix des 2 émergents, les raisons"]
     V --> R["Réponse : 5 titres Deezer<br/>3 que tu aimes + 2 émergents, avec leurs raisons"]
@@ -18,7 +19,7 @@ flowchart TB
 
 1. **Tes titres** : le serveur lit chaque titre sur Deezer, et ne compte qu'une fois deux versions du même morceau.
 2. **Les candidats** : les artistes proches des tiens selon Deezer, plus les proches des 6 moins suivis d'entre eux. On garde ceux qui ont moins de 100 000 fans, et jamais tes propres artistes, même sous une autre fiche du même nom. Pour chacun, on prend son titre le plus écouté, 16 au plus.
-3. **Les squelettes** : chaque extrait est téléchargé, mesuré, puis effacé. Les mesures restent en cache : la deuxième fois, c'est instantané.
+3. **Les squelettes** : chaque extrait est téléchargé, mesuré, puis effacé. Les mesures entrent dans le jeu de données : la deuxième fois, c'est instantané.
 4. **Ta veine** : les traits que tes titres ont plus souvent que la base de comparaison, au point que le hasard l'expliquerait mal.
 5. **Le choix** : chaque candidat marque des points pour chaque trait de ta veine qu'il partage, plus un bonus de proximité (tempo ressenti, air, contretemps). On prend les 2 meilleurs, de 2 artistes différents. Les 3 titres aimés sont ceux qui portent le plus ta veine.
 
@@ -28,10 +29,11 @@ flowchart TB
 | --- | --- | --- |
 | [`keymotion/squelette.py`](keymotion/squelette.py) | mesurer un extrait | `analyser(chemin)` donne tout le squelette ; `mesurer_accords` (lv-chordia), `mesurer_temps` (Beat This!), `decrire_harmonie`, `decrire_basse`, `decrire_rythme`, `decrire_tempo` ; `traits(squelette)` ; `deriver(squelette)` recalcule ce qui dépend de nos règles |
 | [`keymotion/veine.py`](keymotion/veine.py) | comprendre et choisir | `veine(seeds, freq)`, `frequences(base)`, `hasard(k, n, p)`, `profil`, `proximite`, `lire_commande(texte)`, `appliquer(candidats, …, reglages)`, `playlist(…)`, `paires_test(…)`, `raisons(…)` |
-| [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque ; `lire(id)` relit et réapplique les règles du moment |
+| [`keymotion/donnees.py`](keymotion/donnees.py) | le jeu de données SQLite | `enregistrer`, `lire`, `recalculer` (réapplique les règles à tous les morceaux), `liste`, `definir_liste`, `noter_artistes`, `morceaux_avec(trait, fans_max)`, `ajouter_retour`, `bilan_retours`, `resume`, `importer_json` |
+| [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/test_moteur.py`](tests/test_moteur.py) | 26 tests de la logique, sans audio | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 32 tests, sans audio : la logique (26) et le jeu de données (6) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -44,6 +46,27 @@ flowchart TB
 | Tempo | le tempo compté et le tempo ressenti | Beat This! ; au-delà de 130, le ressenti est la moitié | juste sur les références ; le ressenti reste une estimation |
 
 Une mesure impossible vaut `null` : « non mesuré », jamais « absent ». Un titre sans basse audible ne compte pas comme « basse qui ne descend pas ».
+
+## Le jeu de données
+
+Chaque morceau analysé entre dans `engine/cache/keymotion.sqlite`, que Git ignore et qu'on supprimera après le hackathon (règle 4). Le 28 novembre à 15 h 30, il contient 120 morceaux et 172 artistes.
+
+| Table | Ce qu'elle contient |
+| --- | --- |
+| `morceaux` | une ligne par titre Deezer : les mesures brutes (accords, tempo compté, basse, rythme), et les informations clés en colonnes (`tonalite`, `mode`, `bpm`, `tempo_ressenti`, `rythme_harmonique`, `part_enrichis`, `suites`, `basse_descentes`, `basse_conjoints`, `contretemps`, `air`…) |
+| `traits` | un trait par ligne (`basse_descend`, `boucle_pop`…), pour chercher vite |
+| `artistes` | le nombre de fans vu sur Deezer |
+| `listes` | la base de comparaison (`base`) |
+| `retours` | le test d'écoute : la paire proposée et le titre gardé (ou aucun) |
+
+Les colonnes clés dépendent de nos règles : quand une règle change, `python -m keymotion.donnees --recalculer` les remet à jour, sans réécouter l'audio. Le serveur le fait à chaque démarrage. Exemple de question :
+
+```sql
+-- les titres d'artistes à moins de 100 000 fans dont la basse descend, du plus lent au plus rapide
+SELECT m.titre, m.artiste_nom, a.nb_fan, m.tempo_ressenti FROM traits t
+JOIN morceaux m ON m.id = t.morceau_id JOIN artistes a ON a.id = m.artiste_id
+WHERE t.trait = 'basse_descend' AND a.nb_fan < 100000 ORDER BY m.tempo_ressenti;
+```
 
 ## Ta veine, le calcul
 
@@ -66,12 +89,47 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `POST /playlist` | `{"seeds": [ids Deezer], "commande": "…"}` ou `"reglages": {…}` | `veine`, `profil`, `reglages`, `tracks` (5 objets `Track` Deezer, avec `emerging` et `raisons`), `candidats_analyses`, `duree_s` |
 | `POST /squelette` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
 | `POST /test-ecoute` | `{"seeds": [ids Deezer]}` | pour chaque trait de ta veine, deux titres proches dont un seul a le trait |
+| `POST /retour` | `{"personne": "P1", "trait": "basse_descend", "avec": id, "sans": id, "garde": id ou null}` | le bilan du test d'écoute ; 400 si `garde` n'est pas un titre de la paire |
+| `GET /retours` | | `{"essais", "avec", "sans", "aucun", "personnes"}` |
+| `GET /donnees` | | le résumé du jeu de données : morceaux, artistes, fréquence de chaque trait, bilan du test |
+| `GET /donnees/trait?nom=basse_descend&emergents=1` | | les morceaux qui ont ce trait, d'artistes émergents si `emergents=1` |
 
 ```bash
 curl -X POST localhost:8787/playlist -d '{"seeds": [4273247042, 3757199932, 4358409682, 4382329891, 4049283551], "commande": "garde cette basse, plus lent"}'
 ```
 
 Les objets `tracks` ont la forme du type `Track` de l'appli (`app/mobile/src/lib/deezer.ts`), avec en plus `raisons`, une liste de phrases. Le CORS est ouvert pour l'appli web. Pour un téléphone, il faut l'adresse de l'ordinateur sur le même Wi-Fi, port 8787.
+
+## Brancher l'appli
+
+Dans l'appli d'Eugene, le point de branchement est `recommend(seeds)` dans `app/mobile/src/lib/recommend.ts`. Le moteur renvoie déjà des `Track` au bon format. À coller, puis à vérifier avec `npm run typecheck` :
+
+```ts
+// app/mobile/src/lib/deezer.ts, dans le type Track :
+  /** Ce que le titre partage avec tes morceaux, en mots simples (moteur Keymotion). */
+  raisons?: string[];
+
+// app/mobile/src/lib/recommend.ts
+const MOTEUR = process.env.EXPO_PUBLIC_KEYMOTION_MOTEUR; // par exemple http://192.168.1.20:8787
+
+export async function recommend(seeds: Track[]): Promise<Track[]> {
+  if (MOTEUR) {
+    try {
+      const res = await fetch(`${MOTEUR}/playlist`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seeds: seeds.map((t) => t.id) }),
+      });
+      if (res.ok) return (await res.json()).tracks;
+    } catch {
+      // Moteur injoignable (appli en ligne, autre réseau) : on garde le bouche-trou ci-dessous.
+    }
+  }
+  return recommendSansMoteur(seeds); // l'actuel corps de recommend(), renommé
+}
+```
+
+Pour la commande « garde cette basse, plus lent », envoyer `{"seeds": [...], "commande": texte}` à la même route. Les raisons sont dans `track.raisons` : à afficher sous les titres émergents.
 
 ## Lancer
 
@@ -113,6 +171,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 - La tonalité confond parfois un morceau et sa relative : Someone Like You est lu en fa♯ mineur.
 - Le tempo ressenti est une estimation. Il n'y a pas de trait « rapide », car au-delà de 130 on ne sait pas trancher entre le tempo compté et sa moitié.
 - Les candidats viennent des artistes proches selon Deezer, pas encore du jeu de données d'Unaite.
+- **« Émergent » veut dire « peu suivi sur Deezer », pas « qui débute ».** Kacey Musgraves (81 981 fans) et Lainey Wilson (58 498), stars de la country américaine, passent sous le seuil de 100 000. Le rang de popularité de Deezer ne les distingue pas non plus : 644 504 pour Kacey Musgraves, contre 708 113 pour Fallon et 943 762 pour miki (Deezer Next). Pour la démo, `KEYMOTION_EMERGENT_MAX=50000`, et on vérifie à la main les 2 artistes proposés. Plus tard : un signal extérieur à Deezer, par exemple le nombre de langues de Wikipédia qui ont une page sur l'artiste.
 - Dans le test d'écoute, le genre n'est pas contrôlé : une paire peut mélanger rap et country.
 
 ## Les pièges qui ont déjà mordu

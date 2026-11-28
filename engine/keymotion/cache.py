@@ -1,29 +1,17 @@
-"""Le squelette d'un titre Deezer, calculé une fois puis gardé sur le disque.
+"""Le squelette d'un titre Deezer, calculé une fois puis gardé dans le jeu de données (donnees.py).
 
 L'extrait audio est téléchargé dans un dossier temporaire et supprimé après l'analyse :
-seules nos mesures restent, dans engine/cache/ (ignoré par Git).
+seules nos mesures restent, dans engine/cache/keymotion.sqlite (ignoré par Git).
 """
-import json
 import os
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
 
-from . import deezer, squelette
-
-CACHE = Path(os.environ.get("KEYMOTION_CACHE", Path(__file__).resolve().parents[1] / "cache"))
-
-
-def _fichier(id_titre):
-    return CACHE / f"{int(id_titre)}.json"
+from . import deezer, donnees, squelette
 
 
 def lire(id_titre):
-    f = _fichier(id_titre)
-    if not f.exists():
-        return None
-    s = json.loads(f.read_text())
-    return squelette.deriver(s) if s.get("version") == squelette.VERSION else None
+    return donnees.lire(id_titre)
 
 
 def _analyser_titre(t):
@@ -52,7 +40,6 @@ def pool():
 
 def squelettes(titres):
     """{id: squelette} pour des titres Deezer (objets complets avec `preview`), en parallèle et en cache."""
-    CACHE.mkdir(parents=True, exist_ok=True)
     resultat, a_faire = {}, []
     for t in titres:
         s = lire(t["id"])
@@ -62,6 +49,6 @@ def squelettes(titres):
             a_faire.append(t)
     for s in pool().map(_analyser_titre, a_faire):
         if "erreur" not in s:
-            _fichier(s["id"]).write_text(json.dumps(s, ensure_ascii=False))
+            donnees.enregistrer(s)
         resultat[s["id"]] = s
     return resultat

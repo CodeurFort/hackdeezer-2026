@@ -8,29 +8,32 @@ POST /squelette    {"ids": [3135556]}                       → le squelette de 
 POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent"}
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
+POST /retour       {"personne", "trait", "avec", "sans", "garde"} → note un essai du test d'écoute
+GET  /retours                                                → le bilan du test d'écoute
+GET  /donnees                                                → le résumé du jeu de données
+GET  /donnees/trait?nom=basse_descend&emergents=1            → les morceaux qui ont ce trait
 """
 import argparse
 import json
 import os
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import cache, deezer, veine
+from . import cache, deezer, donnees, veine
 
 EMERGENT_MAX = int(os.environ.get("KEYMOTION_EMERGENT_MAX", "100000"))  # 6 des 8 artistes Deezer Next 2025-2026 en ont moins
 N_CANDIDATS = int(os.environ.get("KEYMOTION_CANDIDATS", "16"))
-BASE = cache.CACHE / "base.json"
 
 
 def base():
-    ids = json.loads(BASE.read_text()) if BASE.exists() else []
-    return [s for s in map(cache.lire, ids) if s]
+    return donnees.liste("base")
 
 
 def construire_base(n):
     titres = deezer.classement(n)
     cache.squelettes(titres)
-    BASE.write_text(json.dumps([t["id"] for t in titres]))
+    donnees.definir_liste("base", [t["id"] for t in titres])
     return len(base())
 
 
@@ -58,7 +61,9 @@ def candidats_emergents(titres_seeds):
     cercle1 = [deezer.proches(a) for a in dict.fromkeys(t["artist"]["id"] for t in titres_seeds)]
     # Les proches d'artistes connus sont souvent connus : on ajoute les proches des moins suivis du premier cercle.
     moins_suivis = sorted((a for l in cercle1 for a in l if a["id"] not in exclus), key=lambda a: a.get("nb_fan", 0))[:6]
-    retenus = choisir_artistes(cercle1 + [deezer.proches(a["id"]) for a in moins_suivis], titres_seeds)
+    listes = cercle1 + [deezer.proches(a["id"]) for a in moins_suivis]
+    donnees.noter_artistes([a for l in listes for a in l])  # leur nombre de fans, pour le jeu de données
+    retenus = choisir_artistes(listes, titres_seeds)
     titres, vus = [], set()
     for a in retenus[:N_CANDIDATS]:
         t = next(iter(deezer.top(a["id"], 1)), None)
@@ -118,7 +123,13 @@ def route_test(corps):
     return res
 
 
-ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test}
+def route_retour(corps):
+    donnees.ajouter_retour(corps.get("personne"), corps.get("trait"), corps["avec"], corps["sans"], corps.get("garde"),
+                           corps.get("note"))
+    return donnees.bilan_retours()
+
+
+ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour}
 
 
 class Api(BaseHTTPRequestHandler):
@@ -140,8 +151,16 @@ class Api(BaseHTTPRequestHandler):
         self._entetes(204)
 
     def do_GET(self):
-        if self.path == "/sante":
+        url = urllib.parse.urlsplit(self.path)
+        q = dict(urllib.parse.parse_qsl(url.query))
+        if url.path == "/sante":
             self._repondre(200, {"ok": True, "base": len(base()), "emergent_max": EMERGENT_MAX})
+        elif url.path == "/donnees":
+            self._repondre(200, donnees.resume())
+        elif url.path == "/donnees/trait" and q.get("nom"):
+            self._repondre(200, {"morceaux": donnees.morceaux_avec(q["nom"], EMERGENT_MAX if q.get("emergents") else None)})
+        elif url.path == "/retours":
+            self._repondre(200, donnees.bilan_retours())
         else:
             self._repondre(404, {"erreur": "route inconnue"})
 
@@ -166,5 +185,6 @@ if __name__ == "__main__":
     if args.base:
         print(f"base : {construire_base(args.base)} titres analysés")
     else:
+        print(f"{donnees.recalculer()} morceaux du jeu de données remis aux règles du moment")
         print(f"Moteur Keymotion sur http://localhost:{args.port} (base : {len(base())} titres)")
         ThreadingHTTPServer(("0.0.0.0", args.port), Api).serve_forever()

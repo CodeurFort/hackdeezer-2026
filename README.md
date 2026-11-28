@@ -16,7 +16,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (samedi 28 novembre, 15 h 40)
+## Où on en est (samedi 28 novembre, 15 h 30)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
@@ -29,7 +29,8 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [ ] Demander au staff le crédit Gradium : il n'est pas attribué à notre équipe.
 - [ ] Demander au staff Unaite l'accès au jeu de données (popularité et empreintes audio des morceaux).
 - [ ] Brancher l'appli sur le moteur : `recommend.ts` appelle `POST /playlist` ([le contrat](engine/README.md#lapi)). Le moteur suit la règle 3 + 2 ; l'appli prend encore 3 artistes populaires proches puis jusqu'à 9 émergents.
-- [ ] Une base de données du squelette (SQLite) : chaque morceau analysé enrichit notre jeu de données.
+- [x] **Le jeu de données du squelette**, une base SQLite : chaque morceau analysé y entre avec ses informations clés. 120 morceaux et 172 artistes le 28 novembre à 15 h 30 ; le test d'écoute y range ses résultats.
+- [ ] Décider ce qu'« émergent » veut dire. Avec les seules données Deezer, Kacey Musgraves (81 981 fans sur Deezer) passe pour émergente : seuil à 50 000 pour la démo, et vérification à la main.
 - [ ] Le test d'écoute proposé par Codex : 4 personnes, deux titres proches dont un seul a le trait de leur veine (`POST /test-ecoute`).
 - [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
 - [ ] Connecter l'appli au compte Deezer de l'auditeur. La connexion n'accepte que `localhost:3000/callback` : il faut le relais d'un kit, ou une exception du staff.

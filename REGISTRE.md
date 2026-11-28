@@ -4,7 +4,30 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
-### Le moteur d'analyse marche (15 h – 15 h 40)
+### Le jeu de données du squelette, en SQLite (15 h 24 – 15 h 30)
+
+- **Demande d'Aurian** : « pourquoi on a pas une base de données qui recueille les informations clés sur le squelette ».
+- **Fait** : `engine/keymotion/donnees.py`, une base SQLite dans `engine/cache/` (ignorée par Git). Ses tables :
+  - `morceaux` : les mesures brutes, plus les informations clés en colonnes ;
+  - `traits` ;
+  - `artistes` : le nombre de fans ;
+  - `listes` : la base de comparaison ;
+  - `retours` : le test d'écoute.
+
+  Le moteur y lit et y écrit à la place des fichiers JSON. `recalculer()` réapplique les règles à tous les morceaux, et le serveur le fait à chaque démarrage. Nouvelles routes : `GET /donnees`, `GET /donnees/trait`, `POST /retour`, `GET /retours`.
+- **Vérifié** :
+  - 32 tests (6 nouveaux), y compris le refus d'un retour qui garde un titre hors de la paire ;
+  - les 120 fichiers JSON importés, 120 morceaux, et la base de 100 titres conservée ;
+  - la playlist relue depuis SQLite donne le même résultat, en 6,4 s ;
+  - 172 artistes notés avec leurs fans ;
+  - ma ligne d'essai dans `retours` est effacée.
+- **Trouvé en interrogeant la base** : « émergent » veut dire « peu suivi sur Deezer ». Kacey Musgraves (81 981 fans) et Lainey Wilson (58 498) passent sous le seuil.
+
+  Le rang de popularité de Deezer ne les sépare pas non plus : 644 504 pour Kacey Musgraves, contre 708 113 pour Fallon (Deezer Next). L'hypothèse est testée et réfutée avant tout code.
+
+  Pour la démo : seuil à 50 000 et vérification à la main. À trancher par l'équipe.
+
+### Le moteur d'analyse marche (15 h – 15 h 24)
 
 - **Demande d'Aurian** :
   - « niveau song analysis, on est au point ou pas ? c'est le cœur du travail » ;
