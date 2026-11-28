@@ -4,6 +4,22 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### La web app de démo : Mo qui mine, la Treasure map et la Spyglass (20 h 05 – 20 h 39)
+
+- **Demande d'Aurian** : une web app « béton » et impeccable, qui s'ouvre sur la mascotte en train de miner ; deux parcours, l'exploration guidée (3 titres choisis, les critères) et l'exploration large (3 titres likés très proches entre eux) ; la taupe tient une carte pour l'une, une longue-vue pour l'autre. Ses réponses : une web app dédiée, la Spyglass sur son compte Deezer, Mo généré puis animé, les noms Treasure map et Spyglass.
+- **Fait** :
+  - Mo généré avec Higgsfield : trois poses (la mine, la carte, la longue-vue) à partir de son rendu, puis une boucle de 5 s où il mine (raccord mesuré à 0,969 sur 1) ; chaque image garde son prompt ;
+  - `app/web` (React, Vite, TypeScript) : l'ouverture, la croisée des chemins, la Treasure map (recherche Deezer, les 3 titres posés sur les croix d'une carte au trésor dessinée en SVG, ce qui compte, la fouille), la Spyglass (connexion, l'oculaire où défilent les pochettes de tes favoris, ta veine), « Your mix » (2 émergents tirés parmi 5, raisons, extraits, Remix) ;
+  - le moteur : la connexion Deezer (`compte.py`, PKCE comme le kit de l'événement), les favoris par Pipe, la recherche du trio le plus proche (`veine.trio`), la fouille suivie pas à pas (`/longue-vue`) ; `/playlist` et la Spyglass partagent `composer` ;
+  - `PRODUCT.md`, la fiche de direction d'`impeccable` (direction fixée par les mots d'Aurian, sans tirage), la marque à jour (Mo choisi, les deux noms).
+- **Vérifié** :
+  - 66 tests du moteur, dont 9 pour la connexion (le vecteur PKCE de la RFC 7636, l'état à usage unique, le renouvellement du jeton, une réponse 200 avec erreurs) et 3 pour le trio ;
+  - « Connect Deezer » renvoie vers `oauth.deezer.com/authorize` avec `scope=all`, le retour `localhost:3000/callback` et le défi S256 ;
+  - dans un navigateur, à 1280 × 800, 390 et 360 px : l'ouverture, la croisée, la Treasure map de bout en bout avec le vrai moteur (Rythme puis Basse : Jason Isbell et Ruston Kelly, raisons dans cet ordre, en 23 s), un extrait joué ;
+  - le détecteur d'`impeccable` : aucun constat ; typage et construction propres.
+- **Corrigé en regardant les captures** : le bord carré de la vidéo d'ouverture, un bouton choisi qui perdait sa couleur au survol, des îles qui ressemblaient à des trous, l'ordre de la carte sur téléphone, un nom d'artiste avec une espace finale (« L2B »), une image de Mo qui débordait.
+- **Pas encore vérifié** : la Spyglass avec un vrai compte Deezer (Aurian doit s'y connecter), et sur un téléphone. La revue finale d'`impeccable` et `DESIGN.md` restent à faire.
+
 ### Le correctif de l'appli appliqué, et le tirage de Maxence (18 h 42 – 18 h 46)
 
 - **Demande d'Aurian** : « oui vas-y, à fond » pour le correctif (raisons en anglais, Remix, une raison par ligne) ; Maxence demande la partie appli de `n_emergents`.

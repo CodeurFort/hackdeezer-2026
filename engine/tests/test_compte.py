@@ -1,0 +1,113 @@
+"""Tests de la connexion Deezer de la Spyglass, sans réseau : python -m unittest discover -s tests"""
+import os
+import time
+import unittest
+import urllib.parse
+from unittest import mock
+
+from keymotion import compte
+
+
+class Connexion(unittest.TestCase):
+    def setUp(self):
+        compte._sessions.clear()
+        env = mock.patch.dict(os.environ, {"DEEZER_CLIENT_ID": "appli-test"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.addCleanup(compte._sessions.clear)
+        self.envois = []
+
+    def poster(self, *reponses):
+        """Remplace l'appel réseau : chaque envoi est noté, et reçoit la réponse suivante."""
+        file = list(reponses)
+
+        def faux(url, corps, jeton=None):
+            self.envois.append((url, corps, jeton))
+            return file.pop(0)
+
+        p = mock.patch.object(compte, "_poster", faux)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def connecter(self):
+        id_, adresse = compte.url_connexion("")
+        etat = urllib.parse.parse_qs(urllib.parse.urlsplit(adresse).query)["state"][0]
+        compte.rappel(id_, "code-1", etat)
+        return id_
+
+    def test_defi_pkce_de_la_rfc_7636(self):
+        self.assertEqual(compte.defi("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+
+    def test_adresse_de_connexion(self):
+        id_, adresse = compte.url_connexion("")
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(adresse).query)
+        self.assertTrue(adresse.startswith(compte.AUTORISATION + "?"))
+        self.assertEqual((q["client_id"], q["scope"], q["redirect_uri"], q["code_challenge_method"]),
+                         (["appli-test"], ["all"], ["http://localhost:3000/callback"], ["S256"]))
+        s = compte._sessions[id_]
+        self.assertEqual(q["code_challenge"], [compte.defi(s["verificateur"])])
+        self.assertEqual(q["state"], [s["etat"]])
+
+    def test_sans_identifiant_d_appli_on_le_dit(self):
+        with mock.patch.dict(os.environ, {"DEEZER_CLIENT_ID": ""}):
+            self.assertFalse(compte.configure())
+            with self.assertRaises(compte.ErreurCompte):
+                compte.url_connexion("")
+
+    def test_retour_avec_le_bon_etat_puis_jamais_deux_fois(self):
+        self.poster((200, {"access_token": "acces-1", "refresh_token": "renouv-1", "expires_in": 3600}))
+        id_, adresse = compte.url_connexion("")
+        etat = urllib.parse.parse_qs(urllib.parse.urlsplit(adresse).query)["state"][0]
+        verificateur = compte._sessions[id_]["verificateur"]
+        compte.rappel(id_, "code-1", etat)
+        self.assertTrue(compte.connecte(id_))
+        url, corps, _ = self.envois[0]
+        self.assertEqual((url, corps["grant_type"], corps["code"], corps["code_verifier"], corps["redirect_uri"]),
+                         (compte.JETON, "authorization_code", "code-1", verificateur, compte.RETOUR))
+        with self.assertRaises(compte.ErreurCompte):  # un état ne sert qu'une fois
+            compte.rappel(id_, "code-1", etat)
+
+    def test_mauvais_etat_refuse_sans_appeler_deezer(self):
+        self.poster()
+        id_, _ = compte.url_connexion("")
+        with self.assertRaises(compte.ErreurCompte):
+            compte.rappel(id_, "code-1", "un-autre-etat")
+        self.assertEqual(self.envois, [])
+        self.assertFalse(compte.connecte(id_))
+
+    def test_le_jeton_expire_est_renouvele(self):
+        self.poster((200, {"access_token": "acces-1", "refresh_token": "renouv-1", "expires_in": 3600}),
+                    (200, {"access_token": "acces-2", "expires_in": 3600}),
+                    (200, {"data": {"me": {"favorites": {"estimatedTracksCount": 0, "rawTracks": []}}}}))
+        id_ = self.connecter()
+        compte._sessions[id_]["jetons"]["expire"] = time.time() - 1
+        compte.favoris(id_)
+        self.assertEqual(self.envois[1][1], {"grant_type": "refresh_token", "client_id": "appli-test", "refresh_token": "renouv-1"})
+        self.assertEqual(self.envois[2][2], "acces-2")  # Pipe reçoit le nouveau jeton
+        self.assertEqual(compte._sessions[id_]["jetons"]["renouvellement"], "renouv-1")  # l'ancien est gardé
+
+    def test_une_reponse_200_avec_des_erreurs_est_une_erreur(self):
+        self.poster((200, {"access_token": "acces-1", "expires_in": 3600}), (200, {"data": None, "errors": [{"message": "nope"}]}))
+        id_ = self.connecter()
+        with self.assertRaises(compte.ErreurCompte):
+            compte.favoris(id_)
+
+    def test_un_401_de_pipe_deconnecte(self):
+        self.poster((200, {"access_token": "acces-1", "expires_in": 3600}), (401, {}))
+        id_ = self.connecter()
+        with self.assertRaises(compte.ErreurCompte):
+            compte.favoris(id_)
+        self.assertFalse(compte.connecte(id_))
+
+    def test_favoris_les_plus_recents_sans_doublon(self):
+        bruts = [{"id": "10", "favoritedAt": "2026-01-01T10:00:00Z"}, {"id": "30", "favoritedAt": "2026-11-27T10:00:00Z"},
+                 {"id": "20", "favoritedAt": "2026-06-01T10:00:00Z"}, {"id": "30", "favoritedAt": "2026-11-27T10:00:00Z"},
+                 {"id": "pas-un-nombre", "favoritedAt": "2026-11-28T10:00:00Z"}, None]
+        self.poster((200, {"access_token": "acces-1", "expires_in": 3600}),
+                    (200, {"data": {"me": {"favorites": {"estimatedTracksCount": 512, "rawTracks": bruts}}}}))
+        id_ = self.connecter()
+        self.assertEqual(compte.favoris(id_, n=2), {"ids": [30, 20], "total": 512})
+
+
+if __name__ == "__main__":
+    unittest.main()

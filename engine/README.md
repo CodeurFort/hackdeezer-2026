@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 54 tests, sans audio : la logique (47) et le jeu de données (7) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 66 tests, sans audio : la logique (50), le jeu de données (7) et la connexion Deezer (9) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -134,12 +134,28 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `GET /donnees/trait?nom=basse_descend&emergents=1` | | les morceaux qui ont ce trait, d'artistes émergents si `emergents=1` |
 | `GET /test` | | la page du test d'écoute |
 | `GET /recherche?q=…` | | la recherche Deezer, pour la page du test (destination fixe, lecture seule) |
+| `GET /compte` | | `{"configure": bool, "connecte": bool}` : la Spyglass est-elle prête, l'auditeur connecté ? |
+| `GET /compte/connexion` | | redirige vers Deezer (PKCE, scope `all`) ; Deezer revient sur `GET /callback`, qui pose la session (un cookie) et renvoie vers `/spyglass` |
+| `POST /longue-vue` | `{"langue": "en", "n_emergents": 5, "poids": {…}}` | `{"fouille": id}` : la Spyglass démarre en arrière-plan |
+| `GET /longue-vue/<id>` | | où en est la fouille (`etape`, `fait`, `total`, `favoris_total`, `pochettes`), puis `resultat` (la playlist, `trio`, `favoris`) ou `erreur` ; seule la session qui l'a lancée la lit |
 
 ```bash
 curl -X POST localhost:8787/playlist -d '{"seeds": [4273247042, 3757199932, 4358409682, 4382329891, 4049283551], "commande": "garde cette basse, plus lent"}'
 ```
 
 Les objets `tracks` ont la forme du type `Track` de l'appli (`app/mobile/src/lib/deezer.ts`), avec en plus `raisons`, une liste de phrases. Le CORS est ouvert pour l'appli web. Pour un téléphone, il faut l'adresse de l'ordinateur sur le même Wi-Fi, port 8787.
+
+## La Spyglass : tes favoris Deezer
+
+Pour la web app (`app/web`), demandée par Aurian le 28 novembre. Le moteur fait le petit serveur que la doc de l'événement demande : le navigateur ne voit aucun secret, et ne parle qu'au serveur de la web app, qui fait suivre au moteur.
+
+1. **La connexion** (`compte.py`) suit le kit de l'événement : Authorization Code + PKCE (S256), scope `all`, retour sur `http://localhost:3000/callback`, un état à usage unique, et le jeton renouvelé avant qu'il expire. L'identifiant de l'appli Deezer vient de l'environnement (`DEEZER_CLIENT_ID`), jamais du dépôt.
+2. **Les favoris** : `me { favorites { rawTracks { id favoritedAt } } }` sur Pipe, l'API GraphQL de Deezer. Une réponse 200 qui porte des erreurs est une erreur. Le moteur garde les 40 plus récents (`KEYMOTION_FAVORIS`).
+3. **L'écoute** : leurs extraits sont analysés comme les autres titres, quelques secondes pour un titre jamais entendu, rien ensuite.
+4. **Ta veine** (`veine.trio`) : chaque paire de favoris est notée dans les deux sens, toutes couches à égalité ; le trio retenu est celui dont la paire la moins proche est la plus proche possible, avec trois artistes différents quand c'est possible.
+5. **L'exploration** part de ce trio, comme `/playlist` (`composer`).
+
+Pas encore essayée avec un vrai compte Deezer, le 28 novembre à 20 h 38 : il faut s'y connecter dans un navigateur, sur `http://localhost:3000/spyglass`.
 
 ## Le test d'écoute
 
@@ -166,7 +182,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 54 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 66 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```
@@ -181,7 +197,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 
 ## Ce qui a été vérifié, le 28 novembre
 
-- **Les 54 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro. Pour la mémoire des réponses de Deezer : un même appel ne repart pas, une copie est rendue, on redemande après 10 minutes, et ce qui a expiré est oublié.
+- **Les 66 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens. Pour le tempo : il reste précis malgré l'arrondi de Beat This! et un temps manqué, il ne donne aucun trait, et deux lectures d'un même tempo se ressemblent. Pour les priorités : l'ordre choisi change le titre retenu dans les deux sens, les raisons suivent cet ordre, et tout classer à égalité revient au point zéro. Pour la mémoire des réponses de Deezer : un même appel ne repart pas, une copie est rendue, on redemande après 10 minutes, et ce qui a expiré est oublié.
 - **8 extraits de référence** :
   - Stand by Me sort la suite des années 50, en la majeur ;
   - Despacito et Let It Be sortent la boucle pop ;

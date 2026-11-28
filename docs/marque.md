@@ -35,3 +35,13 @@ L'appli est en anglais : ses mots sont « Your mix » et « Create my mix » pou
 ## Le nom existe déjà ailleurs
 
 Rien de musical en streaming, mais bon à savoir avant de le montrer en public (recherche du 28 novembre) : une [appli Windows qui pilote un clavier lumineux](https://github.com/cebersaban44-rgb/keymotion) ; un [événement au Sénégal](https://keymotion.netlify.app) consacré aux industries culturelles et créatives africaines ; un [artiste](https://music.apple.com/sg/artist/key-motion/1635079933) et un [album](https://music.apple.com/us/album/keymotion/889292902) sur Apple Music.
+
+## Décidé le 28 novembre au soir (Aurian)
+
+- **La mascotte est Mo, la taupe.** La web app s'ouvre sur Mo en train de miner : pioche levée, lampe frontale violette braquée sur une veine de cristaux. Il tient la **carte au trésor** pour Treasure map et la **longue-vue** pour Spyglass. Les poses sont dans `app/web/public/mo/`.
+- **Deux parcours**, et leurs noms dans l'appli, en anglais :
+  - **Treasure map** (« exploration ciblée », ou « guidée ») : tu choisis 3 titres que tu aimes et ce qui compte pour toi ; Mo creuse vers les titres qui le partagent ;
+  - **Spyglass** (« exploration large ») : tu connectes ton compte Deezer ; Mo regarde tes titres favoris, trouve les 3 qui se ressemblent le plus, ta veine, et explore à partir d'elle.
+
+  À l'écran, on ne dit ni « mode » ni « algorithme ».
+- **La web app** (`app/web`) porte la démo du pitch ; l'appli Expo d'Eugene reste l'appli téléphone.

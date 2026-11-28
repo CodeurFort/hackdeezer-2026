@@ -16,7 +16,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (samedi 28 novembre, 18 h 46)
+## Où on en est (samedi 28 novembre, 20 h 38)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
@@ -38,7 +38,8 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] **Les priorités de l'auditeur** (Vadim) : dans l'appli, l'auditeur classe ce qu'il veut retrouver dans un son, sans voir le calcul ; s'il ne classe rien, chaque couche compte autant ([comment](engine/README.md#les-priorités-de-lauditeur)).
 - [ ] Faire passer le test d'écoute à Aurian et 3 personnes extérieures à l'équipe.
 - [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
-- [ ] Connecter l'appli au compte Deezer de l'auditeur. La connexion n'accepte que `localhost:3000/callback` : il faut le relais d'un kit, ou une exception du staff.
+- [x] **La web app de démo** ([`app/web`](app/web/README.md)) : elle s'ouvre sur Mo, la taupe, qui mine ; puis la Treasure map (3 titres et ce qui compte) et la Spyglass (tes favoris Deezer), jusqu'à « Your mix ».
+- [ ] La connexion au compte Deezer est branchée dans la web app (Spyglass, sur `localhost:3000`) : à essayer avec un vrai compte.
 - [ ] Prendre les candidats dans le jeu de données d'Unaite (aujourd'hui : les artistes proches selon Deezer).
 - [ ] Écrire la playlist dans le compte Deezer de l'auditeur (aujourd'hui, elle vit dans l'appli).
 - [ ] La pub audio : la voix Gradium dans le récap de fin de playlist (sa place est prête dans l'appli).

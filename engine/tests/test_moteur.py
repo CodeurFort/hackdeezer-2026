@@ -363,6 +363,34 @@ class NombreDEmergents(unittest.TestCase):
                     sv.route_playlist({"seeds": [1], "n_emergents": mauvais})
 
 
+
+class Trio(unittest.TestCase):
+    """La Spyglass : parmi les favoris, les 3 qui se ressemblent le plus, de préférence de trois artistes."""
+
+    def setUp(self):
+        self.base = [mesure(100 + i, kick=0.05 * (i % 12), conjoints=0.05 * (i % 19)) for i in range(20)]
+
+    def test_les_trois_favoris_les_plus_proches(self):
+        proches = [mesure(1, kick=0.6, conjoints=0.9), mesure(2, kick=0.62, conjoints=0.88), mesure(3, kick=0.58, conjoints=0.9)]
+        loin = [mesure(4, kick=0.05, conjoints=0.1), mesure(5, kick=0.3, conjoints=0.5)]
+        r = ve.trio(loin[:1] + proches + loin[1:], self.base)
+        self.assertEqual(sorted(r["ids"]), [1, 2, 3])
+        self.assertGreater(r["cohesion"], 0.8)
+
+    def test_trois_artistes_differents_quand_c_est_possible(self):
+        memes = [mesure(i, kick=0.6, conjoints=0.9) for i in (1, 2, 3)]
+        for s in memes:
+            s["artiste"] = {"id": 7, "nom": "Un seul artiste"}
+        autres = [mesure(i, kick=0.6 + 0.01 * (i - 10), conjoints=0.9) for i in (11, 12, 13)]
+        r = ve.trio(memes + autres, self.base)
+        par_id = {s["id"]: s for s in memes + autres}
+        self.assertEqual(len({par_id[i]["artiste"]["nom"] for i in r["ids"]}), 3)
+
+    def test_moins_de_trois_titres_refuse(self):
+        with self.assertRaises(ValueError):
+            ve.trio([mesure(1), mesure(2)], self.base)
+
+
 class Candidats(unittest.TestCase):
     def test_chaque_trait_a_sa_phrase_anglaise(self):
         self.assertEqual(set(sq.TRAITS_EN), set(sq.TRAITS))

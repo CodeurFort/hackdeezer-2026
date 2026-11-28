@@ -3,6 +3,7 @@
 Ta veine = les traits du squelette que tes morceaux ont plus souvent que la base de comparaison,
 au point que le hasard l'expliquerait mal. On ne garde que ce qui est mesuré.
 """
+import itertools
 import math
 from statistics import median, pstdev
 
@@ -299,6 +300,27 @@ def raisons(c, communs, seeds, sims, aimes=(), langue="fr", prio=None):
             break
         phrases.append(de_la_couche(couche, x))
     return phrases
+
+
+def trio(squelettes, base):
+    """Pour la Spyglass : parmi les favoris analysés, les 3 qui se ressemblent le plus entre eux, ta veine.
+    Chaque paire est notée dans les deux sens (toutes les couches à égalité), puis moyennée ; le trio retenu est celui
+    dont la paire la moins proche est la plus proche possible, avec trois artistes différents quand c'est possible."""
+    if len(squelettes) < 3:
+        raise ValueError("il faut au moins 3 titres analysés")
+    ech, pw = echelles(base), normaliser_poids()
+    profils = [profil_complet([s]) for s in squelettes]
+    n = len(squelettes)
+    proche = [[0.0] * n for _ in range(n)]
+    for i, j in itertools.combinations(range(n), 2):
+        proche[i][j] = proche[j][i] = (note(similarites(squelettes[i], profils[j], ech), pw)
+                                       + note(similarites(squelettes[j], profils[i], ech), pw)) / 2
+    artiste = [nom_simple(s["artiste"]["nom"]) for s in squelettes]
+    trios = list(itertools.combinations(range(n), 3))
+    distincts = [c for c in trios if len({artiste[x] for x in c}) == 3]
+    paires = lambda c: [proche[c[0]][c[1]], proche[c[0]][c[2]], proche[c[1]][c[2]]]
+    meilleur = max(distincts or trios, key=lambda c: (min(paires(c)), sum(paires(c))))
+    return {"ids": [squelettes[x]["id"] for x in meilleur], "cohesion": round(min(paires(meilleur)), 3)}
 
 
 def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, langue="fr", poids=None):

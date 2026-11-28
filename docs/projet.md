@@ -30,6 +30,8 @@ flowchart LR
 
 ## L'appli aujourd'hui
 
+**La web app de démo** ([`app/web`](../app/web/README.md), samedi 28 novembre au soir) : sur ordinateur, elle s'ouvre sur Mo, la taupe, qui mine. Deux chemins : la carte au trésor (tu choisis 3 titres et ce qui compte pour toi) et la longue-vue (Mo regarde tes favoris Deezer, trouve les 3 qui se ressemblent le plus, ta veine, et creuse à partir d'elle). L'appli d'Eugene, ci-dessous, reste l'appli téléphone.
+
 Eugene a construit une première version de l'appli, qui ressemble à Deezer. Elle marche sur téléphone et dans un navigateur ; le code et la façon de la lancer sont dans [`app/README.md`](../app/README.md).
 
 L'appli est en anglais ; ses boutons sont cités tels quels.

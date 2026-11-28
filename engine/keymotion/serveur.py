@@ -13,20 +13,26 @@ POST /test-ecoute  {"seeds": [ids]}                          → des paires pour
 POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
 POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
 GET  /retours                                                → le bilan du test d'écoute
+GET  /compte                                                 → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
+GET  /compte/connexion  puis  GET /callback                  → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
+POST /longue-vue   {"n_emergents": 5, "langue": "en"}        → lance la Spyglass sur les favoris ; GET /longue-vue/<id> la suit
 GET  /donnees                                                → le résumé du jeu de données
 GET  /donnees/trait?nom=basse_descend&emergents=1            → les morceaux qui ont ce trait
 GET  /recherche?q=…                                          → la recherche Deezer (pour la page du test)
 GET  /test                                                   → la page du test d'écoute
 """
 import argparse
+import http.cookies
 import json
 import os
+import secrets
+import threading
 import time
 from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import cache, deezer, donnees, veine
+from . import cache, compte, deezer, donnees, veine
 from .squelette import LANGUES
 
 # 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
@@ -155,7 +161,11 @@ def route_playlist(corps):
     # au moins proche, pour en tirer 2 au sort et varier la playlist sans sortir de la veine. Vérifié lui aussi avant Deezer.
     n_emergents = max(1, min(int(corps.get("n_emergents", 2)), 10))
     langue = _langue(corps)
-    titres = _seeds(corps.get("seeds"))
+    return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut)
+
+
+def composer(titres, corps, n_emergents, langue, debut):
+    """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici."""
     candidats, _ = candidats_emergents(titres)
     sq = cache.squelettes(titres + candidats)
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
@@ -212,6 +222,72 @@ def route_similarites(corps):
 
 
 PAGE_TEST = Path(__file__).with_name("test.html")
+N_FAVORIS = int(os.environ.get("KEYMOTION_FAVORIS", "40"))
+_fouilles, _verrou_fouilles = {}, threading.Lock()
+
+
+def _longue_vue(fouille, id_session, corps, n_emergents, langue):
+    """La Spyglass, pas à pas : chaque étape met à jour `fouille`, que l'appli lit pour montrer Mo au travail."""
+    debut = time.monotonic()
+    try:
+        fouille.update(etape="favoris")
+        fav = compte.favoris(id_session, N_FAVORIS)
+        fouille["favoris_total"] = fav["total"]
+        if len(fav["ids"]) < 3:
+            raise ValueError("Spyglass needs at least 3 favourite songs on your Deezer account")
+        titres = []
+        for k, i in enumerate(fav["ids"]):
+            fouille.update(etape="titres", fait=k, total=len(fav["ids"]))
+            try:
+                titres.append(deezer.titre(i))
+            except deezer.ErreurDeezer:
+                continue
+            pochette = (titres[-1].get("album") or {}).get("cover_medium")
+            if pochette:  # l'appli les fait défiler dans la longue-vue pendant que Mo écoute
+                fouille.setdefault("pochettes", []).append(pochette)
+        titres = dedoublonner([t for t in titres if t.get("preview")])
+        sq = {}
+        for k in range(0, len(titres), 6):
+            fouille.update(etape="analyse", fait=k, total=len(titres))
+            sq.update(cache.squelettes(titres[k:k + 6]))
+        mesures = [sq[t["id"]] for t in titres if "erreur" not in sq.get(t["id"], {"erreur": True})]
+        fouille.update(etape="veine", fait=len(mesures), total=len(titres))
+        if len(mesures) < 3:
+            raise ValueError("Mo could not listen to 3 of your favourite songs: Deezer has no preview for them")
+        t3 = veine.trio(mesures, base())
+        par_id = {t["id"]: t for t in titres}
+        fouille.update(etape="exploration")
+        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut)
+        fouille.update(etape="fini", resultat={**mix, "trio": t3, "favoris": {"total": fav["total"], "ecoutes": len(mesures)}})
+    except compte.ErreurCompte as e:
+        fouille.update(etape="erreur", erreur=str(e), reconnecter=True)
+    except Exception as e:  # une fouille en arrière-plan dit toujours pourquoi elle s'arrête
+        fouille.update(etape="erreur", erreur=f"{type(e).__name__}: {e}")
+
+
+def route_longue_vue(corps, id_session):
+    veine.normaliser_poids(corps.get("poids"))  # vérifiés avant d'appeler Deezer, comme pour /playlist
+    n_emergents = max(1, min(int(corps.get("n_emergents", 2)), 10))
+    langue = _langue(corps)
+    if not compte.connecte(id_session):
+        raise compte.ErreurCompte("pas connecté à Deezer")
+    fouille = {"id": secrets.token_urlsafe(8), "session": id_session, "etape": "depart", "fait": 0, "total": 0}
+    with _verrou_fouilles:
+        for vieille in list(_fouilles)[:-20]:  # on garde les 20 dernières
+            del _fouilles[vieille]
+        _fouilles[fouille["id"]] = fouille
+    threading.Thread(target=_longue_vue, args=(fouille, id_session, corps, n_emergents, langue), daemon=True).start()
+    return {"fouille": fouille["id"]}
+
+
+def route_deconnexion(corps, id_session):
+    compte.deconnecter(id_session)
+    return {"connecte": False}
+
+
+# Les routes qui ont besoin de la session du navigateur (le cookie posé à la connexion Deezer).
+ROUTES_COMPTE = {"/longue-vue": route_longue_vue, "/compte/deconnexion": route_deconnexion}
+
 ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour,
           "/similarites": route_similarites}
 
@@ -233,6 +309,21 @@ class Api(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         self._entetes(204)
+
+    def _id_session(self):
+        try:
+            c = http.cookies.SimpleCookie(self.headers.get("Cookie", ""))
+        except http.cookies.CookieError:
+            return ""
+        return c[compte.COOKIE].value if compte.COOKIE in c else ""
+
+    def _rediriger(self, adresse, id_session=None):
+        self.send_response(302)
+        self.send_header("Location", adresse)
+        if id_session:
+            self.send_header("Set-Cookie", f"{compte.COOKIE}={id_session}; Path=/; HttpOnly; SameSite=Lax; Max-Age={compte.DUREE_S}")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _page(self, chemin):
         corps = chemin.read_bytes()
@@ -260,16 +351,40 @@ class Api(BaseHTTPRequestHandler):
             self._repondre(200, {"morceaux": donnees.morceaux_avec(q["nom"], EMERGENT_MAX if q.get("emergents") else None)})
         elif url.path == "/retours":
             self._repondre(200, donnees.bilan_retours())
+        elif url.path == "/compte":
+            self._repondre(200, {"configure": compte.configure(), "connecte": compte.connecte(self._id_session())})
+        elif url.path == "/compte/connexion":
+            try:
+                id_session, adresse = compte.url_connexion(self._id_session())
+                self._rediriger(adresse, id_session)
+            except compte.ErreurCompte as e:
+                self._rediriger("/spyglass?erreur=" + urllib.parse.quote(str(e)))
+        elif url.path == "/callback":
+            try:
+                if q.get("error"):
+                    raise compte.ErreurCompte("connexion refusée sur Deezer")
+                compte.rappel(self._id_session(), q.get("code", ""), q.get("state", ""))
+                self._rediriger("/spyglass")
+            except compte.ErreurCompte as e:
+                self._rediriger("/spyglass?erreur=" + urllib.parse.quote(str(e)))
+        elif url.path.startswith("/longue-vue/"):
+            f = _fouilles.get(url.path.rsplit("/", 1)[1])
+            if not f or f["session"] != self._id_session():
+                self._repondre(404, {"erreur": "fouille inconnue"})
+            else:
+                self._repondre(200, {k: v for k, v in dict(f).items() if k != "session"})
         else:
             self._repondre(404, {"erreur": "route inconnue"})
 
     def do_POST(self):
-        route = ROUTES.get(self.path)
-        if not route:
+        route, route_compte = ROUTES.get(self.path), ROUTES_COMPTE.get(self.path)
+        if not route and not route_compte:
             return self._repondre(404, {"erreur": "route inconnue"})
         try:
             corps = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            self._repondre(200, route(corps))
+            self._repondre(200, route(corps) if route else route_compte(corps, self._id_session()))
+        except compte.ErreurCompte as e:
+            self._repondre(401, {"erreur": str(e), "reconnecter": True})
         except (ValueError, KeyError, TypeError) as e:
             self._repondre(400, {"erreur": f"{type(e).__name__}: {e}"})
         except deezer.ErreurDeezer as e:
