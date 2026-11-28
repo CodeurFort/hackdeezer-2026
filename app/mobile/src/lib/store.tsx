@@ -8,7 +8,7 @@ import { getTrack, type Track } from './deezer';
 import { promoText } from './promo';
 import { promoKind, type Play } from './signals';
 import type { Support } from './verynext';
-import { prepare, say, stopSpeaking } from './voice';
+import { playBass, prepare, say, stopSpeaking } from './voice';
 
 export const MIN_PICKS = 3;
 
@@ -41,6 +41,10 @@ type Store = Saved & {
   /** Seconds played and total seconds of the current track. */
   progress: () => { time: number; duration: number };
   seek: (fraction: number) => void;
+  /** Which bass line is playing during a comparison: the listener's own pick, or the track being compared. */
+  hearing: 'yours' | 'theirs' | null;
+  /** Plays the bass line of the pick `t` was reached from, then the bass line of `t`. */
+  compareBass: (t: Track) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -63,6 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [promo, setPromo] = useState<Store['promo']>(null);
+  const [hearing, setHearing] = useState<Store['hearing']>(null);
   const player = useRef<AudioPlayer | null>(null);
   const queue = useRef<Track[]>([]);
   // What the audio callbacks need to read. `turn` grows each time something new starts, so a slow step can tell it was overtaken.
@@ -85,6 +90,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const turn = ++live.current.turn;
     stopSpeaking();
     setPromo(null);
+    setHearing(null);
     live.current.current = t;
     setCurrent(t);
     // Deezer preview links expire after about 15 minutes, so a fresh one is fetched at play time.
@@ -105,6 +111,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (kind) {
       const turn = ++live.current.turn;
       const text = promoText(kind, t, s.promosHeard);
+      player.current?.pause(); // the track may still be playing when the listener skipped it
+      setHearing(null);
       setPromo({ track: t, text });
       patch((p) => ({ promosHeard: p.promosHeard + 1 }));
       await say(text);
@@ -147,8 +155,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const skip: Store['skip'] = (by) => {
     const from = promo?.track ?? current;
-    const to = from && neighbour(from, by);
+    if (!from) return;
+    // Skipping ahead after at least 10 s counts as having heard the track, so its promo still gets its turn.
+    if (by === 1 && !promo && saved.plays[from.id]) return void afterTrack(from);
+    const to = neighbour(from, by);
     if (to) start(to);
+  };
+
+  const compareBass: Store['compareBass'] = async (t) => {
+    const mine = saved.playlist?.seeds.find((s) => s.id === t.viaId) ?? saved.playlist?.seeds[0];
+    if (!mine) return;
+    const turn = ++live.current.turn;
+    player.current?.pause();
+    setPromo(null);
+    setHearing('yours');
+    await playBass(mine.id);
+    if (turn !== live.current.turn) return;
+    setHearing('theirs');
+    await playBass(t.id);
+    if (turn === live.current.turn) setHearing(null);
   };
 
   const store: Store = {
@@ -180,11 +205,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     togglePlay: () => {
       if (promo) skip(1);
-      else if (playing) player.current?.pause();
+      else if (hearing) {
+        live.current.turn++;
+        stopSpeaking();
+        setHearing(null);
+      } else if (playing) player.current?.pause();
       else player.current?.play();
     },
     skip,
     progress: () => ({ time: player.current?.currentTime ?? 0, duration: player.current?.duration ?? 0 }),
+    hearing,
+    compareBass,
     seek: (fraction) => void player.current?.seekTo(fraction * (player.current.duration || 0)),
   };
 

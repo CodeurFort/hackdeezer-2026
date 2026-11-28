@@ -1,14 +1,15 @@
 import { formatFans, type Track } from './deezer';
 import { INTRO_PROMOS } from './signals';
-import { verynextProfile } from './verynext';
+import { DOUBLE_AT, verynextProfile } from './verynext';
 
 /**
- * The words spoken after a liked emerging track. The first few explain what Verynext is; later ones are one line.
+ * The words spoken after a liked emerging track. The first few explain what Verynext is; later ones are one line,
+ * rotating between four angles: the musical link, the goal, the 500 listeners, the other supporters.
  * shortcut: fixed sentences; the recap agent can return this text instead, and these stay as the fallback.
  */
 export function promoText(kind: 'intro' | 'short', t: Track, promosHeard: number) {
   const { name } = t.artist;
-  const { goal, supporters } = verynextProfile(t.artist.id);
+  const { goal, supporters, listeners } = verynextProfile(t.artist.id);
   const fans = formatFans(t.artist.nb_fan);
   if (kind === 'intro') {
     return (
@@ -18,8 +19,9 @@ export function promoText(kind: 'intro' | 'short', t: Track, promosHeard: number
     );
   }
   const short = [
+    t.raisons?.[0] ? `That was ${name}. ${t.raisons[0]}` : `That was ${name}, ${fans} fans so far. You are early.`,
     `That was ${name}. They are ${goal.target - goal.raised} euros away from their goal: ${goal.title.toLowerCase()}.`,
-    `${name}, ${fans} fans so far. You are early. Support is one tap away.`,
+    `You are listener number ${listeners + 1} of the ${DOUBLE_AT} that double what Deezer pays ${name} this month.`,
     `You liked ${name}. ${supporters} people already back them on Verynext.`,
   ];
   return short[(promosHeard - INTRO_PROMOS) % short.length];

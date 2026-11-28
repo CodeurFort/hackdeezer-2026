@@ -18,17 +18,18 @@ export async function recommend(seeds: Track[]): Promise<Track[]> {
   return standIn(seeds);
 }
 
-type Related = Required<Artist> & { via: string };
+type Related = Required<Artist> & { via: string; viaId: number };
 
-const relatedTo = (seedArtists: Artist[]) =>
-  Promise.all(seedArtists.map((s) => relatedArtists(s.id).then((list) => list.map((a): Related => ({ ...a, via: s.name }))))).then(
-    (lists) => lists.flat(),
-  );
+// Each seed is an artist plus the id of the picked track it came from (0 when there is none).
+const relatedTo = (seeds: { artist: Artist; trackId: number }[]) =>
+  Promise.all(
+    seeds.map((s) => relatedArtists(s.artist.id).then((list) => list.map((a): Related => ({ ...a, via: s.artist.name, viaId: s.trackId })))),
+  ).then((lists) => lists.flat());
 
 // shortcut: "related artists, fewest fans" stands in for the audio engine, with no measured reason; set EXPO_PUBLIC_ENGINE_URL to use the real one.
 async function standIn(seeds: Track[]): Promise<Track[]> {
-  const seedArtists = [...new Map(seeds.map((t) => [t.artist.id, t.artist])).values()];
-  const { popular, emerging } = pickMix(await relatedTo(seedArtists), seedArtists.map((a) => a.id));
+  const bySeedArtist = [...new Map(seeds.map((t) => [t.artist.id, { artist: t.artist, trackId: t.id }])).values()];
+  const { popular, emerging } = pickMix(await relatedTo(bySeedArtist), bySeedArtist.map((s) => s.artist.id));
   const topTrack = (artist: Related, isEmerging: boolean) =>
     artistTop(artist.id, 1).then(
       ([t]): Track | undefined =>
@@ -36,6 +37,7 @@ async function standIn(seeds: Track[]): Promise<Track[]> {
           ...t,
           artist: { ...t.artist, ...artist },
           emerging: isEmerging,
+          viaId: artist.viaId,
           raisons: isEmerging ? [`Listeners of ${artist.via}, one of your picks, also play ${artist.name}.`] : [],
         },
       () => undefined, // one missing artist must not sink the playlist
@@ -45,5 +47,6 @@ async function standIn(seeds: Track[]): Promise<Track[]> {
 }
 
 export async function emergingArtists(seedArtists: Artist[]) {
-  return pickMix(await relatedTo(seedArtists), seedArtists.map((a) => a.id), 0, 12).emerging;
+  const related = await relatedTo(seedArtists.map((artist) => ({ artist, trackId: 0 })));
+  return pickMix(related, seedArtists.map((a) => a.id), 0, 12).emerging;
 }

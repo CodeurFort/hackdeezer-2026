@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { SupportBlock } from '@/components/support-block';
-import { T } from '@/components/ui';
+import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useStore } from '@/lib/store';
@@ -17,7 +17,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 export default function Player() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { current, promo, playing, liked, togglePlay, toggleLike, skip, progress, seek } = useStore();
+  const { current, promo, playing, liked, playlist, hearing, togglePlay, toggleLike, skip, progress, seek, compareBass } = useStore();
   const track = promo?.track ?? current;
   const [{ time, duration }, setProgress] = useState({ time: 0, duration: 0 });
   const [barWidth, setBarWidth] = useState(1);
@@ -29,6 +29,7 @@ export default function Player() {
   }, []);
 
   if (!track) return null;
+  const mine = playlist?.seeds.find((s) => s.id === track.viaId) ?? playlist?.seeds[0];
 
   const control = (icon: IconName, label: string, onPress: () => void, size = 28) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={16} onPress={onPress}>
@@ -94,6 +95,19 @@ export default function Player() {
             WHY THIS TRACK
           </T>
           <T>{track.raisons.join(' ')}</T>
+        </View>
+      )}
+
+      {track.emerging && mine && (
+        <View style={{ gap: Spacing.two }}>
+          <Button secondary label={hearing ? 'Stop' : 'Compare the bass lines'} onPress={() => (hearing ? togglePlay() : compareBass(track))} />
+          <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
+            {hearing === 'yours'
+              ? `Now: the bass of your pick, "${mine.title}"`
+              : hearing === 'theirs'
+                ? `Now: the bass of "${track.title}"`
+                : `8 seconds of "${mine.title}", then 8 of this track, bass only and one octave up.`}
+          </T>
         </View>
       )}
 

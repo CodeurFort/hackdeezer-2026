@@ -10,13 +10,14 @@ import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { buildRecap } from '@/lib/recap';
 import { haptic, useStore } from '@/lib/store';
+import { prepare, say, stopSpeaking } from '@/lib/voice';
 
 const SLIDE_MS = 6000;
 
 /** Story-style recap of the mix: tap right or wait to advance, tap left to go back. */
 export default function Recap() {
   const insets = useSafeAreaInsets();
-  const { playlist, liked, plays, supports } = useStore();
+  const { playlist, liked, plays, supports, playing, togglePlay } = useStore();
   const [slides] = useState(() => buildRecap(playlist?.tracks ?? [], { liked, plays, supports }));
   const [index, setIndex] = useState(0);
   const [progress] = useState(() => new Animated.Value(0));
@@ -34,6 +35,19 @@ export default function Recap() {
     run.start(({ finished }) => finished && index < last && setIndex(index + 1));
     return () => run.stop();
   }, [index, last, progress]);
+
+  // Only the last slide, the ask, is spoken. It is synthesized as soon as the recap opens.
+  const ask = slides.length > 1 ? `${slides[last].title}. ${slides[last].text}` : null;
+  useEffect(() => {
+    if (ask) prepare(ask);
+  }, [ask]);
+  useEffect(() => {
+    if (!ask || index !== last) return;
+    if (playing) togglePlay(); // the voice must not talk over the music
+    say(ask);
+    return stopSpeaking;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the last slide appears
+  }, [index, last, ask]);
 
   const slide = slides[index];
   if (!slide) {

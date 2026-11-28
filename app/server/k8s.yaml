@@ -1,0 +1,42 @@
+# Keymotion on a single-node k3s. The image is built on the node and imported, so nothing is pulled.
+# The secret `keymotion` (GRADIUM_API_KEY, API_TOKEN) is created by deploy.sh, never stored here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keymotion
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+  namespace: keymotion
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: server }
+  template:
+    metadata:
+      labels: { app: server }
+    spec:
+      containers:
+        - name: server
+          image: keymotion-server:latest
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8080 }]
+          envFrom: [{ secretRef: { name: keymotion } }]
+          volumeMounts: [{ name: data, mountPath: /data }]
+          readinessProbe: { httpGet: { path: /health, port: 8080 } }
+          resources: { limits: { memory: 512Mi } }
+      volumes:
+        - name: data
+          hostPath: { path: /opt/keymotion/data, type: DirectoryOrCreate }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: server
+  namespace: keymotion
+spec:
+  type: NodePort
+  selector: { app: server }
+  ports: [{ port: 8080, targetPort: 8080, nodePort: 30080 }]

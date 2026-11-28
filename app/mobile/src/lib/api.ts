@@ -1,9 +1,5 @@
-import Constants from 'expo-constants';
-import { Platform } from 'expo-modules-core';
+// The Keymotion media server (app/server). Locally it runs on port 8080; an installed build sets EXPO_PUBLIC_API_URL.
+const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 
-/**
- * Where the app's own server routes live (/voice, /dz). Set EXPO_PUBLIC_API_URL for an installed build;
- * during development it is the Expo dev server the phone loaded the app from.
- */
-export const API =
-  process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === 'web' ? '' : `http://${Constants.expoConfig?.hostUri ?? 'localhost:8081'}`);
+export const apiUrl = (path: 'voice' | 'bass', param: string, value: string | number) =>
+  `${BASE}/${path}?k=${process.env.EXPO_PUBLIC_API_TOKEN ?? ''}&${param}=${encodeURIComponent(value)}`;

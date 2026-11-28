@@ -23,6 +23,8 @@ export type Track = {
   emerging?: boolean;
   /** Set by the recommendation engine: why this track is in the mix, one sentence each. */
   raisons?: string[];
+  /** Set by the stand-in recommender: the picked track this one was reached from. */
+  viaId?: number;
 };
 
 async function dz<T>(path: string): Promise<T> {
