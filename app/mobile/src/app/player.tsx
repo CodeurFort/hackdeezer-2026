@@ -37,7 +37,7 @@ export default function Player() {
   );
 
   return (
-    <ScrollView contentContainerStyle={[styles.screen, { paddingTop: insets.top + Spacing.two, paddingBottom: insets.bottom + Spacing.four }]}>
+    <ScrollView contentContainerStyle={[styles.screen, { paddingTop: Spacing.four, paddingBottom: insets.bottom + Spacing.four }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close player" hitSlop={16} onPress={() => router.back()}>
         <Icon name="down" size={24} />
       </Pressable>

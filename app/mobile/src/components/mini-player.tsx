@@ -10,8 +10,8 @@ import { useStore } from '@/lib/store';
 import { Icon } from './icon';
 import { T } from './ui';
 
-/** Now-playing bar. `floating` pins it above the home indicator on screens without the tab bar. */
-export function MiniPlayer({ floating }: { floating?: boolean }) {
+/** Now-playing bar. `floating` pins it above the home indicator, and `above` lifts it over a tab bar of that height. */
+export function MiniPlayer({ floating, above = 0 }: { floating?: boolean; above?: number }) {
   const theme = useTheme();
   const { bottom } = useSafeAreaInsets();
   const { playing, togglePlay, promo } = useStore();
@@ -19,7 +19,7 @@ export function MiniPlayer({ floating }: { floating?: boolean }) {
   if (!current) return null;
 
   return (
-    <View style={[styles.bar, floating && [styles.floating, { bottom: bottom + Spacing.two, backgroundColor: theme.backgroundSelected }]]}>
+    <View style={[styles.bar, floating && [styles.floating, { bottom: bottom + Spacing.two + above, backgroundColor: theme.backgroundSelected }]]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open player" onPress={() => router.push('/player')} style={styles.info}>
         <Image source={current.album.cover_medium} style={styles.cover} />
         <View style={{ flex: 1 }}>
