@@ -22,6 +22,8 @@ GET  /voix?texte=…                                         → la phrase dite 
 GET  /artiste/<id>                                           → l'artiste (fans, photo) et ses 5 titres les plus écoutés, pour Verynext
 GET  /compte                                                 → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
 GET  /compte/connexion  puis  GET /callback                  → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
+                   (?retour=keymotion://… ou http://localhost:8081/… : l'appli mobile récupère sa session dans l'adresse,
+                    puis l'envoie dans l'en-tête X-Keymotion-Session au lieu du cookie)
 POST /longue-vue   {"n_emergents": 5, "langue": "en", "veine": 0} → lance la Spyglass sur les favoris ; GET /longue-vue/<id> la suit
                    (veine : facultatif, le numéro de la veine à creuser ; sinon une veine tirée au sort, les grandes plus souvent)
 POST /compte/playlist {"titre": "…", "description": "…", "ids": [ids]} → écrit la playlist dans le compte Deezer connecté
@@ -461,7 +463,7 @@ class Api(BaseHTTPRequestHandler):
     def _entetes(self, code, longueur=0):
         self.send_response(code)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Keymotion-Session")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(longueur))
@@ -485,6 +487,9 @@ class Api(BaseHTTPRequestHandler):
         self._entetes(204)
 
     def _id_session(self):
+        # L'appli mobile n'a pas le cookie du navigateur : elle envoie sa session dans un en-tête.
+        if self.headers.get("X-Keymotion-Session"):
+            return self.headers["X-Keymotion-Session"]
         try:
             c = http.cookies.SimpleCookie(self.headers.get("Cookie", ""))
         except http.cookies.CookieError:
@@ -559,7 +564,7 @@ class Api(BaseHTTPRequestHandler):
             self._repondre(200, {"configure": compte.configure(), "connecte": compte.connecte(self._id_session())})
         elif url.path == "/compte/connexion":
             try:
-                id_session, adresse = compte.url_connexion(self._id_session())
+                id_session, adresse = compte.url_connexion(self._id_session(), q.get("retour"))
                 self._rediriger(adresse, id_session)
             except compte.ErreurCompte as e:
                 self._rediriger("/spyglass?erreur=" + urllib.parse.quote(str(e)))
@@ -570,7 +575,7 @@ class Api(BaseHTTPRequestHandler):
                 compte.rappel(self._id_session(), q.get("code", ""), q.get("state", ""))
                 # Départ anticipé (comme le mix d'Eugene) : les favoris se lisent et s'analysent pendant que la page s'ouvre.
                 threading.Thread(target=prechauffer, args=(self._id_session(),), daemon=True).start()
-                self._rediriger("/spyglass")
+                self._rediriger(compte.retour_apres(self._id_session()) or "/spyglass")
             except compte.ErreurCompte as e:
                 self._rediriger("/spyglass?erreur=" + urllib.parse.quote(str(e)))
         elif url.path.startswith("/longue-vue/"):

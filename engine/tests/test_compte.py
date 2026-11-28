@@ -139,3 +139,37 @@ class Connexion(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RetourAppli(unittest.TestCase):
+    """L'appli mobile revient chez elle après la connexion, avec sa session dans l'adresse."""
+
+    def setUp(self):
+        compte._sessions.clear()
+        env = mock.patch.dict(os.environ, {"DEEZER_CLIENT_ID": "appli-test"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.addCleanup(compte._sessions.clear)
+
+    def test_adresses_permises(self):
+        for a in ("keymotion://explore", "exp://192.168.1.20:8081/--/explore", "http://localhost:8081/explore",
+                  "http://127.0.0.1:19006/explore?x=1"):
+            self.assertTrue(compte.retour_permis(a), a)
+        for a in ("https://ailleurs.example/vol", "http://localhost.example.com/", "javascript:alert(1)", "", None):
+            self.assertFalse(compte.retour_permis(a), a)
+
+    def test_adresse_refusee_avant_toute_session(self):
+        with self.assertRaises(compte.ErreurCompte):
+            compte.url_connexion("", "https://ailleurs.example/vol")
+        self.assertEqual(compte._sessions, {})
+
+    def test_le_retour_porte_la_session_une_seule_fois(self):
+        id_, _ = compte.url_connexion("", "http://localhost:8081/explore")
+        adresse = compte.retour_apres(id_)
+        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(adresse).query)["session"], [id_])
+        self.assertTrue(adresse.startswith("http://localhost:8081/explore?"))
+        self.assertIsNone(compte.retour_apres(id_))  # la fois suivante : la page Spyglass habituelle
+
+    def test_sans_retour_la_page_spyglass(self):
+        id_, _ = compte.url_connexion("")
+        self.assertIsNone(compte.retour_apres(id_))
