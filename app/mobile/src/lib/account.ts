@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { Platform } from 'react-native';
 
 import type { Track } from './deezer';
 import { drawEmerging } from './emerging';
@@ -11,6 +10,7 @@ import { drawEmerging } from './emerging';
 // Deezer's login only accepts http://localhost:3000/callback, so the login goes through the web app's server (Vite,
 // app/web) on this computer. The engine then sends the listener back here with a session id, which the app keeps and
 // sends in the X-Keymotion-Session header instead of the browser's cookie.
+// The login opens in a popup (a sheet in the simulator): the app itself stays where it is, on Expo's port 8081.
 // Works for Expo in the browser and the iOS simulator on the computer running the web app; not on a phone.
 const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? 'http://localhost:3000';
@@ -50,16 +50,14 @@ async function call<T>(path: string, body?: object): Promise<T> {
 export const account = () => call<{ configure: boolean; connecte: boolean }>('/compte');
 
 /**
- * Opens Deezer's login. In the browser the page leaves and comes back on /explore?session=…, which the screen keeps;
- * in the simulator the login opens in a sheet and the session is read here. True once connected.
+ * Opens Deezer's login in a popup (in the browser) or a sheet (in the simulator). Deezer sends the popup back to
+ * /explore?session=… on the app's own address; that page hands the address to this one and closes
+ * (WebBrowser.maybeCompleteAuthSession in explore.tsx). True once connected.
+ * Call it straight from a tap: browsers block popups opened later.
  */
 export async function connectDeezer(): Promise<boolean> {
   const back = Linking.createURL('explore');
   const url = `${WEB}/api/compte/connexion?retour=${encodeURIComponent(back)}`;
-  if (Platform.OS === 'web') {
-    window.location.assign(url);
-    return false;
-  }
   const r = await WebBrowser.openAuthSessionAsync(url, back);
   if (r.type !== 'success') return false;
   const s = Linking.parse(r.url).queryParams?.session;

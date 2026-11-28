@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -13,6 +14,9 @@ import { useAsync } from '@/hooks/use-async';
 import { account, AccountError, connectDeezer, type DigStep, setSession, spyglass } from '@/lib/account';
 import { explore } from '@/lib/recommend';
 import { useStore } from '@/lib/store';
+
+// Opened in the login popup, back from Deezer: hand the address (and its session) to the app's window, then close.
+WebBrowser.maybeCompleteAuthSession();
 
 /** The Spyglass: Mo looks far through everything the listener loved, and digs a tunnel to artists they have never heard. */
 export default function Explore() {
