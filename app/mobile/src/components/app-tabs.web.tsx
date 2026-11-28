@@ -30,6 +30,9 @@ export default function AppTabs() {
         <TabTrigger name="verynext" href="/verynext" style={styles.tab}>
           <T type="small">Verynext</T>
         </TabTrigger>
+        <TabTrigger name="settings" href="/settings" style={styles.tab}>
+          <T type="small">Settings</T>
+        </TabTrigger>
       </TabList>
     </Tabs>
   );

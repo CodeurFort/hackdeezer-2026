@@ -40,6 +40,8 @@ type Store = Saved & {
   toggleKeep: (t: Track) => void;
   /** How much each layer of the skeleton counts for the next mix, learned from what the listener does. {}: all the same. */
   learned: Weights;
+  /** Forgets what Mo learned of the listener's ear: every layer counts the same again. */
+  forgetEar: () => void;
   support: (artistId: number, name: string, s: Support) => void;
   current: Track | null;
   playing: boolean;
@@ -118,7 +120,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     patch((s) => {
       const was = s.listens[t.id] ?? newListen();
       const sims = t.similarites && Object.keys(t.similarites).length > 0 ? t.similarites : was.sims;
-      return { listens: { ...s.listens, [t.id]: { ...was, sims, ...change(was) } } };
+      const info = { title: t.title, artist: t.artist.name, cover: t.album.cover_medium };
+      return { listens: { ...s.listens, [t.id]: { ...was, sims, info, ...change(was) } } };
     });
 
   /** The listener moves on from `t`: how long they stayed, and whether they left it within 10 s (it counts against it). */
@@ -258,6 +261,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       note(t, () => ({ added: !was }));
     },
     learned,
+    forgetEar: () => patch(() => ({ listens: {} })),
     support: (artistId, name, s) => {
       haptic('success');
       patch((p) => ({ supports: { ...p.supports, [artistId]: { ...s, name } } }));

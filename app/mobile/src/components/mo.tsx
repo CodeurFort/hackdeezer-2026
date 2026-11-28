@@ -10,8 +10,8 @@ import { Spacing } from '@/constants/theme';
 import { T } from './ui';
 
 // Mo, the mole: the Keymotion mascot. He shows up when he is doing something for the listener (docs/marque.md):
-// mining when the app opens, sorting gems while a mix is built (coherence), digging a tunnel while he explores
-// (exploration). Each scene is a 5 s loop with its first frame as a still: the still is there at once, and is all
+// mining when the app opens; on the Treasure map he holds his map, and sorts gems while the mix is built; through
+// the Spyglass he looks far, and digs a tunnel, a sack of gems on his back, while he explores. Each scene is a 5 s loop with its first frame as a still: the still is there at once, and is all
 // there is when motion is reduced. A loop plays only while it can be seen.
 
 const SCENES = {
@@ -95,13 +95,17 @@ export function MoScene({ scene, max = 360, label, style }: { scene: Scene; max?
 }
 
 /** A still of Mo, for places where he waits with the listener (an empty list) rather than works. */
-export function MoStill({ scene, size, label, style }: { scene: Scene | 'map'; size: number; label: string; style?: ImageStyle }) {
-  const source = scene === 'map' ? require('../../assets/mo/map.webp') : SCENES[scene].still;
+/** Mo's poses on a clear ground: holding his treasure map, looking through his spyglass. */
+const POSES = { map: require('../../assets/mo/map.webp'), spyglass: require('../../assets/mo/spyglass.webp') } as const;
+export type Pose = keyof typeof POSES;
+
+export function MoStill({ scene, size, label, style }: { scene: Scene | Pose; size: number; label: string; style?: ImageStyle }) {
+  const pose = scene === 'map' || scene === 'spyglass';
   return (
     <Image
-      source={source}
+      source={pose ? POSES[scene] : SCENES[scene].still}
       accessibilityLabel={label}
-      style={[{ width: size, height: size }, scene !== 'map' && { borderRadius: 20, backgroundColor: MINE }, style]}
+      style={[{ width: size, height: size }, !pose && { borderRadius: 20, backgroundColor: MINE }, style]}
       contentFit="contain"
     />
   );

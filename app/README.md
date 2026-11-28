@@ -19,10 +19,14 @@ No keys are needed to run it. Search, charts, artists and 30-second previews com
 
 ## The demo flow
 
-The app opens on **Mo**, the mole, mining (about 2.5 s, a tap skips it). Then the **Music** tab offers his two ways of digging, each with its own scene of Mo (decided on Aurian's whiteboard, 28 November):
+The app opens on **Mo**, the mole, mining (about 2.5 s, a tap skips it). The home, titled **Keymotion**, says what it does with Mo at work, and offers his two ways of digging, as in the web app:
 
-- **Coherence**: pick **1 to 3** songs you love (`+` in Music or Search); one is enough. While the engine builds the mix, Mo **sorts gems**: from a heap of every colour, a small pile of one colour, yours. The mix: your songs, then 2 emerging artists drawn from the 5 closest.
-- **Exploration**: Mo **digs a tunnel**, a sack of gems on his back, in front of him gems of different colours and the same cut: different styles, the same skeleton. He starts from everything you loved in the app (added, liked, heard to the end, then your picks), groups it into veins (Maxence's `POST /grappes`), draws one, and digs wide: 5 emerging artists drawn from the 10 closest, and no song you already know.
+- **Treasure map** (Mo holds his map): pick **1 to 3** songs you love on the parchment map, ported from the web app: search on one side, the covers land on the map's crosses on the other, and the dashed trail runs from the last one to the treasure. One is enough. While the engine builds the mix, Mo **sorts gems**: from a heap of every colour, a small pile of one colour, yours. The mix: your songs, then 2 emerging artists drawn from the 5 closest.
+- **Spyglass** (Mo looks through his spyglass): he looks far through everything you loved in the app (added, liked, heard to the end, then your picks), groups it into veins (Maxence's `POST /grappes`), draws one, and digs wide; meanwhile he **digs a tunnel**, a sack of gems on his back, in front of him gems of different colours and the same cut: different styles, the same skeleton. 5 emerging artists drawn from the 10 closest, and no song you already know.
+
+The two animations come from Aurian's whiteboard, where "cohérence" and "exploration" describe what each path does: they are not names. The text uses the brand's two faces, Bricolage Grotesque and Onest (`@expo-google-fonts`).
+
+**Settings** shows what Mo has learned of your ear, with nothing to fill in (`src/components/ear.tsx`): Mo's attention as 100 gems, one colour per layer of the skeleton (a waffle: for five shares of a whole, a pie's slices blur under 5 %), each layer's share and how far it moved from the even start; what each kind of signal weighs, as a diverging bar with its signed total and an arrow; the songs that taught Mo the most; and Start over. It moves once, on arrival, with transforms only, and not at all when motion is reduced.
 
 There is **no settings step**. Mo learns which layers of the skeleton matter to you from what you do (`mobile/src/lib/learning.ts`): a replay from the start, a long listen, a like and an add to your playlist pull the next mixes toward that track's strongest layers; leaving a track within 10 seconds pushes them away. A quarter of the weight always stays spread evenly, and the weights only shape the *next* mix: the one on screen never changes under the listener. The mix screen says it once there is something to say: "Mo is learning your ear: Bass matters most to you so far."
 

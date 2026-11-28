@@ -12,7 +12,7 @@ import { useAsync } from '@/hooks/use-async';
 import { explore } from '@/lib/recommend';
 import { useStore } from '@/lib/store';
 
-/** Exploration: Mo digs a tunnel from everything the listener loved, toward artists they have never heard. */
+/** The Spyglass: Mo looks far through everything the listener loved, and digs a tunnel to artists they have never heard. */
 export default function Explore() {
   const { kept, liked, plays, picks, learned, toggleLike, play } = useStore();
   const [round, setRound] = useState(0);
@@ -35,7 +35,7 @@ export default function Explore() {
     <View style={{ flex: 1 }}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 120 }}>
         {loved.length === 0 && (
-          <MoEmpty title="Nothing to explore from yet" line="Pick a song in Search, or like a few in a mix: Mo explores from what you love." />
+          <MoEmpty title="Nothing in the spyglass yet" line="Pick a song in Search, or like a few in a mix: Mo looks far from what you love." />
         )}
         {dig.loading && (
           <View style={styles.digging}>

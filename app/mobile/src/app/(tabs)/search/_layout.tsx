@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router';
 
+import { Fonts } from '@/components/ui';
+
 export default function SearchLayout() {
   return (
-    <Stack screenOptions={{ headerShadowVisible: false }}>
+    <Stack screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontFamily: Fonts.heading }, headerLargeTitleStyle: { fontFamily: Fonts.display } }}>
       <Stack.Screen name="index" options={{ title: 'Search' }} />
     </Stack>
   );

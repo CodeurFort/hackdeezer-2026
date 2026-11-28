@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { learnedWeights, newListen, reward, strongest } from './learning.ts';
+import { learnedWeights, newListen, reward, signalTotals, strongest, teachers } from './learning.ts';
 
 // A track that was closer to the picks on the bass than on anything else, and one closer on the tempo.
 const BASS = { gamme: 0.6, harmonie: 0.6, basse: 0.95, rythme: 0.6, tempo: 0.6 };
@@ -18,7 +18,7 @@ test('reward: every signal counts, and leaving within 10 s counts against', () =
   assert.equal(reward(listen(BASS, { heard: 30 }), false), 0.5);
   assert.equal(reward(listen(BASS, { quickExit: true, heard: 4 }), false), -1);
   // Everything at once stays bounded.
-  assert.equal(reward(listen(BASS, { added: true, restarts: 5, heard: 30 }), true), 3);
+  assert.equal(reward(listen(BASS, { added: true, restarts: 5, heard: 30 }), true), 3.5);
 });
 
 test('nothing done yet: no weights, so every layer counts the same', () => {
@@ -55,4 +55,29 @@ test('no layer ever drops to nothing: Mo keeps listening to all of them', () => 
 
 test('a track measured on fewer than two layers is not used', () => {
   assert.deepEqual(learnedWeights({ 1: listen({ basse: 0.9 }, { added: true }) }, {}), {});
+});
+
+test('the dashboard adds up the same numbers as the rewards', () => {
+  const listens = {
+    1: listen(BASS, { heard: 30, restarts: 3, added: true, info: { title: 'a', artist: 'A', cover: '' } }),
+    2: listen(TEMPO, { heard: 4, quickExit: true, info: { title: 'b', artist: 'B', cover: '' } }),
+  };
+  const liked = { 1: true };
+  const totals = Object.fromEntries(signalTotals(listens, liked).map((s) => [s.key, s]));
+  assert.deepEqual([totals.restart.count, totals.restart.total], [3, 1]); // 2 replays count at most
+  assert.deepEqual([totals.listen.count, totals.listen.total], [1, 0.5]);
+  assert.deepEqual([totals.like.total, totals.add.total, totals.quick.total], [1, 1, -1]);
+  const sumOfSignals = Object.values(totals).reduce((s, x) => s + x.total, 0);
+  const sumOfRewards = reward(listens[1], true) + reward(listens[2], false);
+  assert.equal(sumOfSignals, sumOfRewards);
+});
+
+test('the songs that taught Mo the most come first, with the layer they pushed', () => {
+  const listens = {
+    1: listen(BASS, { heard: 30, info: { title: 'a', artist: 'A', cover: '' } }),
+    2: listen(TEMPO, { quickExit: true, info: { title: 'b', artist: 'B', cover: '' } }),
+    3: listen(BASS, { heard: 12, info: { title: 'c', artist: 'C', cover: '' } }),
+  };
+  const t = teachers(listens, { 1: true });
+  assert.deepEqual(t.map((x) => [x.id, x.layer]), [[1, 'basse'], [2, 'tempo'], [3, 'basse']]);
 });

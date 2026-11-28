@@ -2,6 +2,17 @@
 
 Chaque étape a ici une entrée datée, la plus récente en haut. La préparation (24 au 26 novembre) est dans [`docs/preparation/registre.md`](docs/preparation/registre.md).
 
+## 29 novembre 2026
+
+### La fusion des deux interfaces : la carte au trésor revient, Keymotion en avant, le tableau du squelette (0 h – 0 h 30)
+
+- **Demandes d'Aurian** : c'est une fusion, nos interfaces étaient belles aussi ; garder la carte et la longue-vue comme avant (j'avais pris « cohérence » et « exploration », écrits sur son tableau, pour des noms : erreur corrigée) ; mettre Keymotion en valeur, l'ordinateur faisait plat ; choisir ses titres était moins clair chez Eugene (« y'a plus de carte ») ; un onglet de réglages avec un tableau immersif et animé de la pondération, fait avec un skill de visualisation, sans effet « généré par IA ».
+- **Fait** : la carte au trésor de la web app portée dans l'appli (`react-native-svg`, mêmes tracés ; recherche d'un côté, parchemin de l'autre, la carte d'abord sur téléphone) ; les parcours reprennent leurs noms et les poses de Mo (carte, longue-vue), les animations du tableau devenant ce que Mo fait pendant chaque parcours ; les polices de la marque (Bricolage Grotesque, Onest) ; un accueil Keymotion (Mo qui mine, la phrase de la web app, les parcours côte à côte, le mix montré par ses pochettes) centré sur grand écran ; l'onglet **Settings**.
+- **Le tableau** (skill `ui-ux-pro-max`, domaine des graphiques) : pour cinq parts d'un tout, un waffle plutôt qu'un camembert (sous 5 %, les parts se confondent) : l'attention de Mo en 100 gemmes, une couleur par couche, avec chaque part et son écart au départ ; ce que pèse chaque geste en barres de part et d'autre d'un axe, valeur signée et flèche, jamais la couleur seule ; les titres qui ont le plus appris ; « Start over ». Animations Reanimated, une seule fois, transformations seulement.
+- **Bug trouvé par un test** : la note d'un titre était plafonnée à 3 alors qu'elle peut atteindre 3,5 ; le tableau aurait affiché d'autres totaux que ce que Mo apprend. Plafond mis au maximum atteignable ; 26 tests de l'appli.
+- **Corrigé en regardant** : sur téléphone, la carte débordait (en React Native un bloc ne rétrécit pas sous sa base sans `flexShrink`) ; le cadre bleu du navigateur autour du champ de recherche remplacé par la bordure violette.
+- **Vérifié** : typage, lint, 26 tests ; captures dans Chrome à 1280 px et 390 px de l'accueil, de la carte au trésor et du tableau.
+
 ## 28 novembre 2026
 
 ### L'appli d'Eugene devient la base : Mo dedans, deux parcours animés, l'apprentissage invisible (23 h 15 – 23 h 55)

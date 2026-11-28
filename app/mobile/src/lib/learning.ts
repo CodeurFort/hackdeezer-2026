@@ -20,6 +20,8 @@ export type Listen = {
   added: boolean;
   /** Left within QUICK_EXIT_S seconds, and never heard for longer: the opposite of a like. */
   quickExit: boolean;
+  /** What the track was, for the settings dashboard: it may have left every mix since. */
+  info?: { title: string; artist: string; cover: string };
 };
 
 /** Leaving a track sooner than this says "not for me". */
@@ -35,7 +37,9 @@ export function reward(l: Listen, liked: boolean): number {
   r += 0.5 * Math.min(l.restarts, 2);
   r += 0.5 * Math.min(1, Math.max(0, (l.heard - QUICK_EXIT_S) / 20)); // from 10 s up to a whole 30 s preview
   if (l.quickExit) r -= 1;
-  return Math.max(-1, Math.min(3, r));
+  // The bounds are the lowest and highest sums possible: they guard against bad data, never change a real sum, so the
+  // settings dashboard's totals are exactly what Mo learns from.
+  return Math.max(-1, Math.min(3.5, r));
 }
 
 /** How fast the weights move: one liked track, heard to the end, takes its strongest layer from 0.20 to about 0.32;
@@ -77,6 +81,37 @@ export function strongest(w: Weights): Layer[] {
   return LAYER_IDS.filter((k) => (w[k] ?? 0) >= 0.25)
     .sort((a, b) => (w[b] ?? 0) - (w[a] ?? 0))
     .slice(0, 2);
+}
+
+/** One kind of signal, as the settings dashboard shows it: how often it happened and what it added up to. */
+export type SignalTotal = { key: 'restart' | 'listen' | 'like' | 'add' | 'quick'; label: string; per: string; count: number; total: number };
+
+/** The five kinds of signal, each with its count and its share of the rewards (the same numbers `reward` adds). */
+export function signalTotals(listens: Record<number, Listen>, liked: Record<number, true>): SignalTotal[] {
+  const all = Object.entries(listens);
+  const sum = (f: (l: Listen, id: number) => number) => all.reduce((s, [id, l]) => s + f(l, Number(id)), 0);
+  const round = (x: number) => Math.round(x * 100) / 100;
+  return [
+    { key: 'restart', label: 'Replayed from the start', per: '+0.5 each, 2 per song at most', count: sum((l) => l.restarts), total: round(sum((l) => 0.5 * Math.min(l.restarts, 2))) },
+    { key: 'listen', label: 'Heard past 10 seconds', per: 'up to +0.5 for a whole preview', count: sum((l) => (l.heard > QUICK_EXIT_S ? 1 : 0)), total: round(sum((l) => 0.5 * Math.min(1, Math.max(0, (l.heard - QUICK_EXIT_S) / 20)))) },
+    { key: 'like', label: 'Liked', per: '+1', count: sum((_, id) => (liked[id] ? 1 : 0)), total: sum((_, id) => (liked[id] ? 1 : 0)) },
+    { key: 'add', label: 'Added to your playlist', per: '+1', count: sum((l) => (l.added ? 1 : 0)), total: sum((l) => (l.added ? 1 : 0)) },
+    { key: 'quick', label: 'Left within 10 seconds', per: '−1: it counts against', count: sum((l) => (l.quickExit ? 1 : 0)), total: -sum((l) => (l.quickExit ? 1 : 0)) },
+  ];
+}
+
+/** The tracks that taught Mo the most, strongest first, each with its reward and the layer it pushed (or pulled). */
+export function teachers(listens: Record<number, Listen>, liked: Record<number, true>, max = 4) {
+  return Object.entries(listens)
+    .map(([id, l]) => {
+      const r = reward(l, Boolean(liked[Number(id)]));
+      const measured = LAYER_IDS.filter((k) => typeof l.sims[k] === 'number');
+      const top = measured.length ? measured.reduce((a, b) => ((l.sims[a] as number) >= (l.sims[b] as number) ? a : b)) : null;
+      return { id: Number(id), listen: l, reward: r, layer: top };
+    })
+    .filter((x) => x.reward !== 0 && x.layer && x.listen.info)
+    .sort((a, b) => Math.abs(b.reward) - Math.abs(a.reward))
+    .slice(0, max);
 }
 
 /** A stable text key for weights, so a mix asked with them can be found again. */

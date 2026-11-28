@@ -1,21 +1,21 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { MoStill, type Scene } from '@/components/mo';
+import { MINE, MoScene, MoStill, type Pose } from '@/components/mo';
 import { PicksBar } from '@/components/picks-bar';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
 import { T } from '@/components/ui';
-import { Gradients, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAsync } from '@/hooks/use-async';
 import { chartTracks } from '@/lib/deezer';
-import { MAX_PICKS, MIN_PICKS, useStore } from '@/lib/store';
+import { MAX_PICKS, useStore } from '@/lib/store';
 
-/** One of the two ways Mo digs, with the scene that shows it. */
-function Path({ scene, title, line, label, onPress }: { scene: Scene; title: string; line: string; label: string; onPress: () => void }) {
+/** One of the two ways Mo digs, with the pose that shows it. */
+function Path({ pose, title, line, label, onPress }: { pose: Pose; title: string; line: string; label: string; onPress: () => void }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -23,7 +23,9 @@ function Path({ scene, title, line, label, onPress }: { scene: Scene; title: str
       accessibilityLabel={`${title}. ${line}`}
       onPress={onPress}
       style={({ pressed }) => [styles.path, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
-      <MoStill scene={scene} size={104} label={label} />
+      <View style={styles.pose}>
+        <MoStill scene={pose} size={96} label={label} />
+      </View>
       <View style={{ flex: 1, gap: Spacing.one }}>
         <T type="heading">{title}</T>
         <T type="small" color="textSecondary">
@@ -36,45 +38,66 @@ function Path({ scene, title, line, label, onPress }: { scene: Scene; title: str
 }
 
 export default function Home() {
+  const theme = useTheme();
   const { picks, togglePick, playlist } = useStore();
   const chart = useAsync('chart', chartTracks);
+  const emerging = playlist?.tracks.filter((t) => t.emerging).length ?? 0;
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: Spacing.four }}>
-        {playlist && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/playlist')}
-            style={({ pressed }) => [styles.hero, pressed && { opacity: 0.85 }]}>
-            <LinearGradient colors={Gradients.flow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroFill}>
-              <Icon name="sparkles" size={28} color="#FFFFFF" />
-              <T type="title" style={styles.onGradient}>
-                Your mix
-              </T>
-              <T style={[styles.onGradient, { opacity: 0.9 }]}>
-                {`${playlist.tracks.length} tracks, with artists you have not heard yet.`}
-              </T>
-            </LinearGradient>
-          </Pressable>
-        )}
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+        {/* What Keymotion does, said once, with Mo at work: the same line as the web app's opening. */}
+        <View style={styles.hero}>
+          <View style={styles.heroMo}>
+            <MoScene scene="mine" max={280} label="Mo, the mole, mining a vein of violet crystals" />
+          </View>
+          <View style={styles.heroText}>
+            <T type="title" style={styles.heroLine}>
+              Mo digs under the style of the songs you love.
+            </T>
+            <T color="textSecondary" style={{ maxWidth: 420 }}>
+              Down there, your vein leads to artists just starting out. Choose how he digs.
+            </T>
+          </View>
+        </View>
 
         <View style={styles.paths}>
           <Path
-            scene="coherence"
-            title="Coherence"
-            line={`Pick up to ${MAX_PICKS} songs you love. Mo sorts out the songs that hold together with them.`}
-            label="Mo, the mole, sorting gems of every colour into a small violet pile"
-            onPress={() => router.push(picks.length >= MIN_PICKS ? '/playlist' : '/search')}
+            pose="map"
+            title="Treasure map"
+            line={`Pick up to ${MAX_PICKS} songs you love. Mo follows the map and sorts out the gems that match them.`}
+            label="Mo, the mole, holding a treasure map"
+            onPress={() => router.push('/map')}
           />
           <Path
-            scene="exploration"
-            title="Exploration"
-            line="Different styles, the same skeleton. Mo digs a tunnel from everything you loved."
-            label="Mo, the mole, digging a tunnel with a sack of gems on his back"
+            pose="spyglass"
+            title="Spyglass"
+            line="Mo looks far through everything you loved, then digs a tunnel to artists you have never heard."
+            label="Mo, the mole, looking far through a brass spyglass"
             onPress={() => router.push('/explore')}
           />
         </View>
+
+        {playlist && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open your mix"
+            onPress={() => router.push('/playlist')}
+            style={({ pressed }) => [styles.mix, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.85 }]}>
+            <View style={styles.mosaic}>
+              {playlist.tracks.slice(0, 4).map((t) => (
+                <Image key={t.id} source={t.album.cover_medium} style={styles.tile} />
+              ))}
+            </View>
+            <View style={{ flex: 1, gap: Spacing.one }}>
+              <T type="heading">Your mix</T>
+              <T type="small" color="textSecondary">
+                {playlist.tracks.length} tracks, {emerging} by artists just starting out
+              </T>
+            </View>
+            <Icon name="chevron" size={20} color={theme.textSecondary} />
+          </Pressable>
+        )}
 
         <T type="heading" style={styles.section}>
           Top tracks right now
@@ -103,10 +126,28 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  hero: { margin: Spacing.three, marginBottom: 0, borderRadius: 20, overflow: 'hidden' },
-  paths: { gap: Spacing.two, padding: Spacing.three },
-  path: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.two, paddingRight: Spacing.three, borderRadius: 20 },
-  heroFill: { padding: Spacing.four, gap: Spacing.two, minHeight: 170, justifyContent: 'flex-end' },
-  onGradient: { color: '#FFFFFF' },
-  section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },
+  // Wide screens get room around the content instead of lines that run edge to edge.
+  // The bottom room is for the picks bar, which floats over the end of the list.
+  page: { paddingBottom: 140, width: '100%', maxWidth: 1080, alignSelf: 'center' },
+  hero: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four, padding: Spacing.three, paddingTop: Spacing.two },
+  heroMo: { flexGrow: 1, flexShrink: 1, flexBasis: 220, maxWidth: 280, minWidth: 160 },
+  heroText: { flexGrow: 2, flexShrink: 1, flexBasis: 300, gap: Spacing.two },
+  heroLine: { fontSize: 34, lineHeight: 38, letterSpacing: -0.9 },
+  paths: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  path: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 340,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.two,
+    paddingRight: Spacing.three,
+    borderRadius: 20,
+  },
+  pose: { width: 104, height: 104, borderRadius: 18, backgroundColor: MINE, alignItems: 'center', justifyContent: 'center' },
+  mix: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginHorizontal: Spacing.three, marginTop: Spacing.two, padding: Spacing.two, paddingRight: Spacing.three, borderRadius: 20 },
+  mosaic: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' },
+  tile: { width: 36, height: 36 },
+  section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },
 });

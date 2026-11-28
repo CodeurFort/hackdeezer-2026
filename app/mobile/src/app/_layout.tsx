@@ -1,12 +1,18 @@
+import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
+import { Onest_500Medium, Onest_700Bold } from "@expo-google-fonts/onest";
+import { useFonts } from "expo-font";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
 import { MoIntro } from "@/components/mo";
+import { Fonts } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { StoreProvider } from "@/lib/store";
 
 export default function RootLayout() {
   const theme = useTheme();
+  // The text shows at once in the system face and takes the brand's once loaded: nothing waits on a font.
+  useFonts({ BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, Onest_500Medium, Onest_700Bold });
   const navTheme = {
     ...DarkTheme,
     colors: {
@@ -26,11 +32,13 @@ export default function RootLayout() {
           screenOptions={{
             headerBackButtonDisplayMode: "minimal",
             headerShadowVisible: false,
+            headerTitleStyle: { fontFamily: Fonts.heading },
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="playlist" options={{ title: "Your mix" }} />
-          <Stack.Screen name="explore" options={{ title: "Exploration" }} />
+          <Stack.Screen name="explore" options={{ title: "Spyglass" }} />
+          <Stack.Screen name="map" options={{ title: "Treasure map" }} />
           <Stack.Screen
             name="artist/[id]"
             options={{ title: "", headerTransparent: true }}

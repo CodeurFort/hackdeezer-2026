@@ -3,11 +3,20 @@ import { Pressable, StyleSheet, Text, type PressableProps, type TextProps, type 
 import { Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+// Keymotion's two faces, as in the web app: Bricolage Grotesque for the name and the headings, Onest for the text.
+// Each weight is its own family (a custom font ignores fontWeight on Android); loaded in app/_layout.tsx.
+export const Fonts = {
+  display: 'BricolageGrotesque_800ExtraBold',
+  heading: 'BricolageGrotesque_700Bold',
+  text: 'Onest_500Medium',
+  strong: 'Onest_700Bold',
+} as const;
+
 const text = StyleSheet.create({
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.4 },
-  heading: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
-  body: { fontSize: 16, lineHeight: 22, fontWeight: '500' },
-  small: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
+  title: { fontSize: 30, lineHeight: 34, fontFamily: Fonts.display, letterSpacing: -0.6 },
+  heading: { fontSize: 21, lineHeight: 26, fontFamily: Fonts.heading, letterSpacing: -0.2 },
+  body: { fontSize: 16, lineHeight: 23, fontFamily: Fonts.text },
+  small: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.text },
 });
 
 export function T({
@@ -37,7 +46,7 @@ export function Button({
         style,
       ]}
       {...rest}>
-      <Text style={[text.body, { fontWeight: '700', color: secondary ? theme.text : '#FFFFFF' }]}>{label}</Text>
+      <Text style={[text.body, { fontFamily: Fonts.strong, color: secondary ? theme.text : '#FFFFFF' }]}>{label}</Text>
     </Pressable>
   );
 }
