@@ -4,7 +4,7 @@ Ta veine = les traits du squelette que tes morceaux ont plus souvent que la base
 au point que le hasard l'expliquerait mal. On ne garde que ce qui est mesuré.
 """
 import math
-from statistics import median
+from statistics import median, pstdev
 
 from .deezer import nom_simple
 from .squelette import TRAITS, phrase
@@ -57,16 +57,101 @@ def profil(seeds):
     }
 
 
-def proximite(s, prof):
-    """De 0 (loin) à 1 (pareil) sur le tempo ressenti, l'air et les contretemps."""
-    ecarts = []
-    if prof["tempo"] and s["tempo"]:
-        ecarts.append(abs(math.log2(s["tempo"]["ressenti"] / prof["tempo"])) / 0.5)
-    if prof["air"] is not None and s["rythme"]:
-        ecarts.append(abs(s["rythme"]["air"] - prof["air"]) / 0.3)
-    if prof["contretemps"] is not None and s["rythme"] and s["rythme"]["contretemps"] is not None:
-        ecarts.append(abs(s["rythme"]["contretemps"] - prof["contretemps"]) / 0.3)
-    return max(0.0, 1 - sum(ecarts) / len(ecarts)) if ecarts else 0.0
+# --- La ressemblance, couche par couche ---------------------------------------
+# Au point zéro, chaque couche compte autant : on ne sait pas encore ce qui touche chaque personne.
+# La pondération de l'équipe apprend ensuite les poids, à partir des ressemblances renvoyées avec chaque
+# titre et des réponses du test d'écoute.
+
+COUCHES = ("harmonie", "basse", "rythme", "tempo", "gamme")  # la mélodie n'est pas encore mesurée
+SUITES_CONNUES = ("IV-V-I", "ii-V-I", "cadence_rompue", "bVII-IV-I", "boucle_pop", "annees_50", "andalouse", "emprunt_iv")
+BINAIRES = {"descendent", "mineur", *(f"suite_{n}" for n in SUITES_CONNUES)}
+
+
+def mesures(s):
+    """Les mesures comparables d'un squelette, couche par couche. None : couche non mesurée."""
+    h, b, r, t, g = (s.get(k) for k in COUCHES)
+    return {
+        "harmonie": None if not h else {
+            "rythme_harmonique": math.log2(h["rythme_harmonique"]) if h.get("rythme_harmonique") else None,
+            "enrichis": h.get("enrichis"),
+            "descendent": float(bool(h.get("accords_descendent"))),
+            **{f"suite_{n}": float(n in h.get("suites", [])) for n in SUITES_CONNUES}},
+        "basse": None if not b else {k: (min(b[k], 3) if k in ("descentes", "montees") else b[k])
+                                      for k in ("descentes", "montees", "conjoints", "sauts", "chromatisme")
+                                      if b.get(k) is not None},
+        "rythme": None if not r else {k: r[k] for k in ("kick", "caisse", "charleston", "contretemps", "air")
+                                      if r.get(k) is not None},
+        "tempo": None if not t else {"ressenti": math.log2(t["ressenti"])},
+        "gamme": None if not g else {"mineur": float(g["mode"] == "mineur")},
+    }
+
+
+def echelles(base):
+    """L'écart habituel de chaque mesure dans la base. Il met toutes les mesures sur la même échelle :
+    sans lui, « chaque couche compte autant » ne voudrait rien dire (des battements par minute face à des parts de 0 à 1)."""
+    valeurs = {}
+    for s in base:
+        for couche, m in mesures(s).items():
+            for k, v in (m or {}).items():
+                if v is not None and k not in BINAIRES:
+                    valeurs.setdefault((couche, k), []).append(v)
+    return {cle: max(pstdev(v), 0.02) for cle, v in valeurs.items() if len(v) >= 5}
+
+
+def profil_complet(seeds):
+    """Pour chaque mesure : la médiane de tes titres ; pour un trait (0 ou 1), la part de tes titres qui l'ont."""
+    prof = {}
+    for couche in COUCHES:
+        vals = {}
+        for s in seeds:
+            for k, v in (mesures(s)[couche] or {}).items():
+                if v is not None:
+                    vals.setdefault(k, []).append(v)
+        if vals:
+            prof[couche] = {k: (sum(v) / len(v) if k in BINAIRES else median(v)) for k, v in vals.items()}
+    return prof
+
+
+def similarites(s, prof, ech):
+    """La ressemblance d'un titre avec tes titres, couche par couche, de 0 (rien à voir) à 1 (pareil)."""
+    sims = {}
+    for couche in COUCHES:
+        m, p = mesures(s)[couche], prof.get(couche)
+        if not m or not p:
+            sims[couche] = None
+            continue
+        notes = []
+        for k, v in m.items():
+            if v is None or p.get(k) is None:
+                continue
+            if k in BINAIRES:
+                if k.startswith("suite_") and v == 0 and p[k] == 0:
+                    continue  # une suite absente des deux côtés ne dit rien
+                notes.append(1 - abs(v - p[k]))
+            elif (couche, k) in ech:
+                notes.append(math.exp(-0.5 * ((v - p[k]) / ech[(couche, k)]) ** 2))
+        sims[couche] = round(sum(notes) / len(notes), 3) if notes else None
+    return sims
+
+
+def normaliser_poids(poids=None):
+    """Au point zéro, chaque couche compte autant (poids 1). Des poids envoyés remplacent ceux-là, couche par couche."""
+    p = {c: 1.0 for c in COUCHES}
+    for c, w in (poids or {}).items():
+        if c not in p:
+            raise ValueError(f"couche inconnue : {c} (couches : {', '.join(COUCHES)})")
+        if isinstance(w, bool) or not isinstance(w, (int, float)) or w < 0:
+            raise ValueError(f"poids de {c} : un nombre positif ou nul")
+        p[c] = float(w)
+    if not sum(p.values()):
+        raise ValueError("au moins un poids doit être positif")
+    return p
+
+
+def note(sims, poids):
+    """La moyenne pondérée des ressemblances. Une couche non mesurée ne compte ni pour ni contre."""
+    total = sum(poids[c] for c, v in sims.items() if v is not None)
+    return round(sum(poids[c] * v for c, v in sims.items() if v is not None) / total, 3) if total else 0.0
 
 
 # --- Les réglages : « garde cette basse, essaie plus lent » -----------------
@@ -134,68 +219,130 @@ def appliquer(candidats, ve, prof, reglages, langue="fr"):
 
 # --- La playlist de 5 titres ------------------------------------------------
 
-def raisons(c, communs, seeds, prof, aimes=(), langue="fr"):
-    """Ce que le titre partage avec tes morceaux, en mots simples ; uniquement ce qui est mesuré.
-    L'exemple cité est de préférence un titre de la playlist, pour que l'auditeur puisse comparer."""
+PHRASES_COUCHE = {
+    "fr": {"harmonie": "des accords qui ressemblent aux tiens", "basse": "une basse qui bouge comme la tienne",
+           "rythme": "une batterie qui frappe comme dans tes titres", "tempo": "le même tempo ressenti que tes titres",
+           "gamme": "la même couleur, majeure ou mineure, que tes titres"},
+    "en": {"harmonie": "chords like yours", "basse": "a bass line that moves like yours",
+           "rythme": "drums that hit like in your songs", "tempo": "the same felt tempo as your songs",
+           "gamme": "the same colour, major or minor, as your songs"},
+}
+NOMS_COUCHE = {"fr": {"harmonie": "l'harmonie", "basse": "la basse", "rythme": "le rythme", "tempo": "le tempo",
+                      "gamme": "la couleur (majeure ou mineure)"},
+               "en": {"harmonie": "the harmony", "basse": "the bass", "rythme": "the rhythm", "tempo": "the tempo",
+                      "gamme": "the colour (major or minor)"}}
+
+
+def raisons(c, communs, seeds, sims, aimes=(), langue="fr"):
+    """Ce que le titre partage avec tes morceaux, en mots simples, uniquement à partir de ce qui est mesuré :
+    d'abord les traits de ta veine qu'il a (exemple pris de préférence dans la playlist), puis les couches
+    où il te ressemble le plus (70 % ou plus)."""
     titres = {s["id"]: s.get("titre", "") for s in seeds}
-    phrases = []
-    for v in sorted(communs, key=lambda v: -v["poids"])[:3]:
+    phrases, couvertes = [], set()
+    for v in communs[:2]:
         p = v["phrase"]
         exemple = next((i for i in v["chez"] if i in aimes), v["chez"][0])
         phrases.append(f"{p[0].upper()}{p[1:]}, like in “{titres[exemple]}”" if langue == "en"
                        else f"{p[0].upper()}{p[1:]}, comme dans « {titres[exemple]} »")
-    if not phrases and prof["tempo"] and c["tempo"]:
-        t, moi = c["tempo"]["ressenti"], prof["tempo"]
-        phrases.append(f"A felt tempo close to yours ({t:.0f} vs {moi:.0f})" if langue == "en"
-                       else f"Un tempo ressenti proche du tien ({t:.0f} contre {moi:.0f})")
+        couvertes.add(v["couche"])
+    proches = sorted(((k, x) for k, x in sims.items() if x is not None and k not in couvertes), key=lambda kx: -kx[1])
+    for couche, x in proches:
+        if len(phrases) >= 3 or (x < 0.7 and phrases):
+            break
+        p = PHRASES_COUCHE[langue][couche]
+        phrases.append(f"{p[0].upper()}{p[1:]} ({round(100 * x)}{'%' if langue == 'en' else ' %'})")
     return phrases
 
 
-def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, langue="fr"):
+def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, langue="fr", poids=None):
+    """Les 3 titres de l'auditeur qui représentent le mieux son squelette, puis les 2 candidats qui lui
+    ressemblent le plus, toutes couches pondérées (au point zéro, à égalité). Chaque titre porte ses ressemblances."""
     ve = veine(seeds, frequences(base), langue=langue)
     prof = profil(seeds)
-    porte = {s["id"]: sum(v["poids"] for v in ve if s["id"] in v["chez"]) for s in seeds}
-    aimes = sorted(seeds, key=lambda s: -porte[s["id"]])[:n_aimes]
+    pc, ech, pw = profil_complet(seeds), echelles(base), normaliser_poids(poids)
+
+    def evaluer(s):
+        sims = similarites(s, pc, ech)
+        return note(sims, pw), sims
+
+    notes_seeds = {s["id"]: evaluer(s) for s in seeds}
+    aimes = [s["id"] for s in sorted(seeds, key=lambda s: -notes_seeds[s["id"]][0])[:n_aimes]]
     retenus, notes = appliquer(candidats, ve, prof, reglages or {}, langue)
-    classes = []
-    for c in retenus:
-        communs = [v for v in ve if v["trait"] in c["traits"]]
-        classes.append((sum(v["poids"] for v in communs) + proximite(c, prof), communs, c))
-    classes.sort(key=lambda x: -x[0])
+    classes = sorted(((evaluer(c), c) for c in retenus), key=lambda x: -x[0][0])
     emergents, artistes = [], set()
-    ids_aimes = [s["id"] for s in aimes]
-    for score, communs, c in classes:
+    for (score, sims), c in classes:
         if nom_simple(c["artiste"]["nom"]) in artistes:
             continue
         artistes.add(nom_simple(c["artiste"]["nom"]))
-        emergents.append({"id": c["id"], "score": round(score, 2),
-                          "raisons": raisons(c, communs, seeds, prof, ids_aimes, langue)})
+        communs = [v for v in ve if v["trait"] in c["traits"]]
+        emergents.append({"id": c["id"], "score": score, "similarites": sims,
+                          "raisons": raisons(c, communs, seeds, sims, aimes, langue)})
         if len(emergents) == n_emergents:
             break
-    return {"veine": ve, "profil": prof, "aimes": ids_aimes, "emergents": emergents, "reglages": notes}
+    return {"veine": ve, "profil": prof, "poids": pw, "reglages": notes, "emergents": emergents,
+            "aimes": [{"id": i, "score": notes_seeds[i][0], "similarites": notes_seeds[i][1]} for i in aimes]}
 
 
-def paires_test(seeds, candidats, base, n=3, langue="fr", origines=None):
-    """Pour le test d'écoute : deux titres proches, dont un seul a le trait de ta veine.
+def paires_test(seeds, candidats, base, n=3, langue="fr", origines=None, poids=None):
+    """Les paires du test d'écoute, sur tout le squelette, chacune de deux titres d'artistes émergents.
 
-    Le titre « sans » vient de préférence du même voisinage d'artistes que le titre « avec » (même `origine`),
-    donc d'un genre proche, puis il est le plus proche en tempo ressenti, en air et en contretemps.
+    1. La paire « squelette » : le titre le plus proche de tout ton squelette face au plus éloigné.
+    2. Les paires « couche » : deux titres qui se ressemblent partout sauf sur une couche. Elles disent
+       quelle couche te touche le plus : c'est la matière de la pondération.
+    Les deux titres viennent de préférence du même voisinage d'artistes (genre proche), aucun ne sert deux fois,
+    et chaque paire emporte les ressemblances des deux titres, couche par couche.
     """
     origines = origines or {}
-    ve = veine(seeds, frequences(base), langue=langue)
-    prof = profil(seeds)
-    paires, entendus = [], set()  # chaque paire apporte deux titres neufs : réentendre un titre fausserait la réponse
-    for v in ve[:n]:
-        mesures = sorted((c for c in candidats if mesurable(c, v["trait"]) and c["id"] not in entendus),
-                         key=lambda c: -proximite(c, prof))
-        avec = next((c for c in mesures if v["trait"] in c["traits"]), None)
-        sans_possibles = [c for c in mesures if v["trait"] not in c["traits"]
-                          and avec and nom_simple(c["artiste"]["nom"]) != nom_simple(avec["artiste"]["nom"])]
-        meme_voisinage = [c for c in sans_possibles if avec and origines.get(c["id"]) == origines.get(avec["id"]) is not None]
-        sans = next(iter(meme_voisinage or sans_possibles), None)
-        if avec and sans:
-            entendus |= {avec["id"], sans["id"]}
-            paires.append({"trait": v["trait"], "phrase": v["phrase"], "avec": avec["id"], "sans": sans["id"],
-                           "meme_voisinage": bool(meme_voisinage),
-                           "proximite": [round(proximite(avec, prof), 2), round(proximite(sans, prof), 2)]})
-    return {"veine": ve, "paires": paires}
+    pc, ech, pw = profil_complet(seeds), echelles(base), normaliser_poids(poids)
+    sims = {c["id"]: similarites(c, pc, ech) for c in candidats}
+    notes_c = {i: note(x, pw) for i, x in sims.items()}
+    artiste = {c["id"]: nom_simple(c["artiste"]["nom"]) for c in candidats}
+    voisins = lambda a, b: origines.get(a) is not None and origines.get(a) == origines.get(b)
+    couples = [(a, b) for a in sims for b in sims if a < b and artiste[a] != artiste[b]]
+    paires, entendus = [], set()
+
+    def poser(a, b, type_, couche, ecart):
+        proche, loin = (a, b) if (sims[a][couche] if couche else notes_c[a]) >= (sims[b][couche] if couche else notes_c[b]) else (b, a)
+        entendus.update((a, b))
+        if couche:
+            nom = NOMS_COUCHE[langue][couche]
+            sien, celui = ("le sien", "celui") if couche in ("tempo", "rythme") else ("la sienne", "celle")
+            explication = (f"the two are alike except for {nom}: this one matches your songs at {round(100 * sims[proche][couche])}%, "
+                           f"the other at {round(100 * sims[loin][couche])}%." if langue == "en" else
+                           f"les deux se ressemblent, sauf sur {nom} : {sien} ressemble à {celui} de tes favoris à "
+                           f"{round(100 * sims[proche][couche])} %, l'autre à {round(100 * sims[loin][couche])} %.")
+        else:
+            explication = (f"it matches your whole skeleton at {round(100 * notes_c[proche])}%, the other at "
+                           f"{round(100 * notes_c[loin])}%, every layer counting the same." if langue == "en" else
+                           f"il ressemble à tout ton squelette à {round(100 * notes_c[proche])} %, l'autre à "
+                           f"{round(100 * notes_c[loin])} %, chaque couche comptant autant.")
+        paires.append({"trait": type_, "couche": couche, "avec": proche, "sans": loin, "meme_voisinage": voisins(a, b),
+                       "explication": explication, "ecart": round(ecart, 3),
+                       "similarites": {"avec": sims[proche], "sans": sims[loin]},
+                       "scores": {"avec": notes_c[proche], "sans": notes_c[loin]}})
+
+    # 1. Tout le squelette : le plus grand écart de ressemblance, de préférence dans un même voisinage.
+    if couples:
+        a, b = max(couples, key=lambda ab: (voisins(*ab), abs(notes_c[ab[0]] - notes_c[ab[1]])))
+        if abs(notes_c[a] - notes_c[b]) >= 0.05:
+            poser(a, b, "squelette", None, abs(notes_c[a] - notes_c[b]))
+    # 2. Une couche à la fois : un grand écart sur cette couche, un petit sur les autres.
+    def contraste(a, b, couche):
+        if sims[a][couche] is None or sims[b][couche] is None:
+            return None
+        autres = [abs(sims[a][k] - sims[b][k]) for k in COUCHES if k != couche and sims[a][k] is not None and sims[b][k] is not None]
+        return abs(sims[a][couche] - sims[b][couche]) - (sum(autres) / len(autres) if autres else 0)
+    choix = []
+    for couche in COUCHES:
+        notes_couche = [((voisins(a, b), c), a, b) for a, b in couples if a not in entendus and b not in entendus
+                        and (c := contraste(a, b, couche)) is not None and c >= 0.2]
+        if notes_couche:
+            (vois, c), a, b = max(notes_couche)
+            choix.append((c, couche, a, b))
+    for c, couche, a, b in sorted(choix, reverse=True):
+        if len(paires) >= n:
+            break
+        if a in entendus or b in entendus:
+            continue
+        poser(a, b, f"couche:{couche}", couche, c)
+    return {"paires": paires, "poids": pw}

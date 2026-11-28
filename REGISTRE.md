@@ -4,6 +4,31 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Chaque couche compte autant au départ, et le test porte sur tout le squelette (16 h 30 – 16 h 49)
+
+- **Demande d'Aurian** :
+  - « chaque critère doit compter au même niveau au point zéro, car les users sont touchés de manière différente » ;
+  - un coéquipier code une pondération selon ce qui touche le plus chaque auditeur ;
+  - « sinon les tests seront faux […] la musique c'est pas seulement la basse ».
+- **Constat** : avec l'ancien choix, pour ses 5 titres, la basse pesait 3,0, contre 0,92 pour la densité et 1 au plus pour la ressemblance de tempo. Le choix et le test ne regardaient presque que la basse.
+- **Fait** :
+  - une ressemblance de 0 à 1 par couche (harmonie, basse, rythme, tempo, gamme), sur toutes les mesures, avec des écarts mis à l'échelle de la base ;
+  - des poids égaux au point zéro ; `"poids"` est accepté par `/playlist`, `/test-ecoute` et `/similarites` ;
+  - chaque titre renvoie `score` et `similarites`, et la nouvelle route `/similarites` note n'importe quels titres ;
+  - chaque réponse du test garde les favoris de la personne et les ressemblances des deux titres ;
+  - le test d'écoute propose une paire « squelette » (le plus proche face au plus éloigné), puis des paires « couche » (pareils partout sauf sur une couche) ;
+  - la veine ne sert plus qu'aux explications.
+- **Vérifié** :
+  - 45 tests ;
+  - sur ses 5 titres, à poids égaux : 1D1R « Balade » (0,761) et JEY BROWNIE « GTB » (0,722) ;
+  - avec la basse à 5 : « GTB » et Jason Isbell passent devant ;
+  - un poids inconnu est refusé (400) ;
+  - les paires : squelette (72 % face à 51 %), tempo (99 % face à 16 %), rythme (89 % face à 38 %), toutes du même voisinage, sans titre réutilisé ;
+  - une réponse garde bien les favoris et les ressemblances.
+- **Le correctif pour Eugene ne s'appliquait plus**, parce que `playlist.tsx` avait changé. Il est refait et revérifié sur `17d52de` : typage, lint, 8 tests, application propre.
+- **Clé Gradium** : elle va dans `app/mobile/.env.local` (ignoré par Git), puis `app/server/deploy.sh` l'envoie au serveur d'Eugene.
+- **Pour la pondération** : le contrat est dans `engine/README.md`, section « La ressemblance et les poids ».
+
 ### La page du test d'écoute, et cinq défauts trouvés en la jouant (16 h 00 – 16 h 16)
 
 - **Demande d'Aurian** : « après on passe au test ».

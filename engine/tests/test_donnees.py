@@ -74,6 +74,13 @@ class JeuDeDonnees(unittest.TestCase):
             donnees.ajouter_retour("personne 3", "basse_descend", 13, 23, 99)
         self.assertEqual(donnees.bilan_retours()["essais"], 3)
 
+    def test_un_retour_garde_les_favoris_et_les_ressemblances(self):
+        sims = {"avec": {"basse": 0.9, "tempo": 0.8}, "sans": {"basse": 0.3, "tempo": 0.8}}
+        donnees.ajouter_retour("P1", "couche:basse", 10, 20, 10, seeds=[1, 2, 3], similarites=sims)
+        with donnees.connexion() as c:
+            ligne = c.execute("SELECT seeds, similarites FROM retours").fetchone()
+        self.assertEqual((json.loads(ligne["seeds"]), json.loads(ligne["similarites"])), ([1, 2, 3], sims))
+
     def test_import_des_fichiers_json_de_la_premiere_version(self):
         ancien = sq.deriver(brut(5))
         ancien["harmonie"] = {"accords": ancien.pop("accords")}  # la v1 rangeait les accords dans harmonie

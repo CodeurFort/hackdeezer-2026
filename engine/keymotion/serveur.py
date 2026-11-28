@@ -8,7 +8,8 @@ POST /squelette    {"ids": [3135556]}                       → le squelette de 
 POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent"}
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
-POST /retour       {"personne", "trait", "avec", "sans", "garde"} → note un essai du test d'écoute
+POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
+POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
 GET  /retours                                                → le bilan du test d'écoute
 GET  /donnees                                                → le résumé du jeu de données
 GET  /donnees/trait?nom=basse_descend&emergents=1            → les morceaux qui ont ce trait
@@ -154,11 +155,13 @@ def route_playlist(corps):
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
     cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
-    res = veine.playlist(seeds, cands, base(), reglages, langue=langue)
+    res = veine.playlist(seeds, cands, base(), reglages, langue=langue, poids=corps.get("poids"))
     par_id = {t["id"]: t for t in titres + candidats}
-    tracks = [{**par_id[i], "emerging": False, "raisons": []} for i in res["aimes"]]
-    tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"]} for e in res["emergents"]]
-    return {"veine": res["veine"], "profil": res["profil"], "reglages": res["reglages"], "tracks": tracks,
+    tracks = [{**par_id[a["id"]], "emerging": False, "raisons": [], "score": a["score"], "similarites": a["similarites"]}
+              for a in res["aimes"]]
+    tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"], "score": e["score"],
+                "similarites": e["similarites"]} for e in res["emergents"]]
+    return {"veine": res["veine"], "profil": res["profil"], "poids": res["poids"], "reglages": res["reglages"], "tracks": tracks,
             "candidats_analyses": len(cands), "base": len(base()), "duree_s": round(time.monotonic() - debut, 1)}
 
 
@@ -169,7 +172,7 @@ def route_test(corps):
     sq = cache.squelettes(titres + candidats)
     res = veine.paires_test([sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]],
                             [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]], base(), langue=langue,
-                            origines=origines)
+                            origines=origines, poids=corps.get("poids"))
     par_id = {t["id"]: t for t in candidats}
     for p in res["paires"]:
         p["avec"], p["sans"] = par_id[p["avec"]], par_id[p["sans"]]
@@ -178,12 +181,31 @@ def route_test(corps):
 
 def route_retour(corps):
     donnees.ajouter_retour(corps.get("personne"), corps.get("trait"), corps["avec"], corps["sans"], corps.get("garde"),
-                           corps.get("note"))
+                           corps.get("note"), corps.get("seeds"), corps.get("similarites"))
     return donnees.bilan_retours()
 
 
+def route_similarites(corps):
+    """Pour la pondération : la ressemblance de n'importe quels titres avec des favoris, couche par couche."""
+    titres = _seeds(corps.get("seeds"))
+    autres = [deezer.titre(int(i)) for i in corps.get("ids", [])]
+    sq = cache.squelettes(titres + autres)
+    seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
+    pc, ech, pw = veine.profil_complet(seeds), veine.echelles(base()), veine.normaliser_poids(corps.get("poids"))
+    morceaux = {}
+    for t in autres:
+        if "erreur" in sq[t["id"]]:
+            morceaux[t["id"]] = {"erreur": sq[t["id"]]["erreur"]}
+            continue
+        sims = veine.similarites(sq[t["id"]], pc, ech)
+        morceaux[t["id"]] = {"titre": t["title"], "artiste": t["artist"]["name"], "score": veine.note(sims, pw),
+                             "similarites": sims}
+    return {"poids": pw, "morceaux": morceaux}
+
+
 PAGE_TEST = Path(__file__).with_name("test.html")
-ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour}
+ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour,
+          "/similarites": route_similarites}
 
 
 class Api(BaseHTTPRequestHandler):

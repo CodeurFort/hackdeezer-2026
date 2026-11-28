@@ -11,13 +11,15 @@ def boucle(*labs, duree=2.0):
     return [[lab, i * duree, (i + 1) * duree] for i, lab in enumerate(labs)]
 
 
-def faux(id_, traits, tempo=100.0, air=0.4, couches=("basse", "harmonie", "rythme", "tempo", "gamme")):
+def faux(id_, traits, tempo=100.0, air=0.4, couches=("basse", "harmonie", "rythme", "tempo", "gamme"), basse=None):
     """Un squelette minimal : seules les couches citées sont mesurées."""
     s = {"id": id_, "titre": f"titre {id_}", "artiste": {"id": id_, "nom": f"artiste {id_}"}, "traits": traits}
     for c in ("basse", "harmonie", "rythme", "tempo", "gamme", "melodie"):
         s[c] = None
     for c in couches:
         s[c] = {"ressenti": tempo} if c == "tempo" else {"air": air, "contretemps": 0.3} if c == "rythme" else {}
+    if basse is not None:
+        s["basse"] = basse  # sinon {} : couche non mesurée
     return s
 
 
@@ -147,36 +149,58 @@ class Veine(unittest.TestCase):
         self.assertEqual([e["id"] for e in ve.playlist(seeds, cands, base)["emergents"]], [10, 12])
 
     def test_la_raison_cite_un_titre_de_la_playlist(self):
-        base = [faux(100 + i, []) for i in range(20)]
-        traits = [["basse_descend"], ["aere", "dense"], ["basse_descend", "aere", "dense"],
-                  ["basse_descend", "aere", "dense"], ["aere", "dense"]]
-        seeds = [faux(i, t) for i, t in enumerate(traits)]
+        base = [faux(100 + i, [], tempo=70 + 4 * i) for i in range(20)]
+        traits = [["basse_descend"], [], ["basse_descend"], ["basse_descend"], []]
+        seeds = [faux(i, t, tempo=200 if i == 0 else 100) for i, t in enumerate(traits)]  # le titre 0 te ressemble le moins
         r = ve.playlist(seeds, [faux(10, ["basse_descend"])], base)
-        self.assertNotIn(0, r["aimes"])  # le titre 0 a la basse qui descend, mais il porte moins la veine
+        self.assertNotIn(0, [a["id"] for a in r["aimes"]])
         cite = r["emergents"][0]["raisons"][0]
         self.assertIn("La basse descend", cite)
-        self.assertIn("« titre 2 »", cite)  # avant le correctif : « titre 0 », absent de la playlist
+        self.assertIn("« titre 2 »", cite)  # le titre 0 a aussi la basse qui descend, mais il n'est pas dans la playlist
 
-    def test_paire_de_test_du_meme_voisinage(self):
-        base = [faux(100 + i, []) for i in range(20)]
-        seeds = [faux(i, ["basse_descend"]) for i in range(3)]
-        avec = faux(10, ["basse_descend"])
-        loin = faux(11, [])            # le plus proche en tempo, mais d'un autre voisinage
-        voisin = faux(12, [], tempo=90)  # un peu moins proche, du même voisinage
-        r = ve.paires_test(seeds, [avec, loin, voisin], base, origines={10: 1, 11: 2, 12: 1})
-        self.assertEqual((r["paires"][0]["sans"], r["paires"][0]["meme_voisinage"]), (12, True))
-        r = ve.paires_test(seeds, [avec, loin], base, origines={10: 1, 11: 2})  # personne du même voisinage
-        self.assertEqual((r["paires"][0]["sans"], r["paires"][0]["meme_voisinage"]), (11, False))
+    def test_paire_squelette_le_plus_proche_face_au_plus_eloigne(self):
+        base = [faux(100 + i, [], tempo=70 + 4 * i, air=0.2 + 0.02 * i) for i in range(20)]
+        seeds = [faux(i, []) for i in range(3)]  # tempo 100, air 0,4
+        c = [faux(10, [], tempo=100), faux(11, [], tempo=180, air=0.8), faux(12, [], tempo=104), faux(13, [], tempo=170, air=0.7)]
+        r = ve.paires_test(seeds, c, base, origines={10: 1, 11: 1, 12: 2, 13: 2})
+        p = r["paires"][0]
+        self.assertEqual(p["trait"], "squelette")
+        self.assertTrue(p["meme_voisinage"])
+        self.assertGreater(p["scores"]["avec"], p["scores"]["sans"])  # « avec » : le plus proche de tout ton squelette
+        self.assertEqual(set(p["similarites"]), {"avec", "sans"})
+        self.assertEqual(r["poids"], {k: 1.0 for k in ve.COUCHES})  # au point zéro, chaque couche compte autant
 
-    def test_les_paires_ne_reutilisent_pas_un_titre(self):
-        base = [faux(100 + i, []) for i in range(20)]
-        seeds = [faux(i, ["basse_descend", "aere"]) for i in range(3)]
-        c = [faux(10, ["basse_descend", "aere"]), faux(11, []), faux(12, ["aere"]), faux(13, [])]
+    def test_paire_couche_et_aucun_titre_reutilise(self):
+        base = [faux(100 + i, [], tempo=70 + 4 * i, air=0.2 + 0.02 * i) for i in range(20)]
+        seeds = [faux(i, []) for i in range(3)]
+        c = [faux(10, [], tempo=100), faux(11, [], tempo=180, air=0.8),     # écart sur tout : la paire squelette
+             faux(12, [], tempo=100, air=0.4), faux(13, [], tempo=150, air=0.4)]  # même rythme, tempo différent
         paires = ve.paires_test(seeds, c, base)["paires"]
-        self.assertEqual(len(paires), 2)
         ids = [i for p in paires for i in (p["avec"], p["sans"])]
-        self.assertEqual(len(ids), len(set(ids)))  # avant le correctif : 10 et 11 dans les deux paires
-        self.assertEqual(len(ve.paires_test(seeds, c[:2], base)["paires"]), 1)  # pas assez de titres neufs : une seule paire
+        self.assertEqual(len(ids), len(set(ids)))
+        couche = next(p for p in paires if p["trait"] == "couche:tempo")
+        self.assertEqual((couche["avec"], couche["sans"]), (12, 13))  # même rythme : seule la couche tempo les sépare
+
+    def test_poids_egaux_au_point_zero_et_poids_refuses(self):
+        self.assertEqual(ve.normaliser_poids(), {k: 1.0 for k in ve.COUCHES})
+        self.assertEqual(ve.normaliser_poids({"basse": 3})["basse"], 3.0)
+        for mauvais in ({"melodie": 1}, {"basse": -1}, {"basse": "beaucoup"}, {k: 0 for k in ve.COUCHES}):
+            with self.assertRaises(ValueError):
+                ve.normaliser_poids(mauvais)
+
+    def test_une_couche_non_mesuree_ne_compte_ni_pour_ni_contre(self):
+        self.assertEqual(ve.note({"basse": 0.8, "tempo": None, "rythme": None, "harmonie": None, "gamme": None},
+                                 ve.normaliser_poids()), 0.8)
+
+    def test_les_poids_changent_le_classement_dans_les_deux_sens(self):
+        b = lambda d: {"descentes": d, "montees": 0, "conjoints": 0.5, "sauts": 0.1, "chromatisme": 0.1, "nb_intervalles": 20}
+        base = [faux(100 + i, [], tempo=70 + 4 * i, basse=b(i % 4)) for i in range(20)]
+        seeds = [faux(i, [], tempo=100, basse=b(3)) for i in range(3)]
+        bonne_basse = faux(10, [], tempo=150, basse=b(3))   # la basse de tes titres, pas leur tempo
+        bon_tempo = faux(11, [], tempo=100, basse=b(0))     # leur tempo, pas leur basse
+        premier = lambda poids: ve.playlist(seeds, [bonne_basse, bon_tempo], base, poids=poids)["emergents"][0]["id"]
+        self.assertEqual(premier({"basse": 5}), 10)
+        self.assertEqual(premier({"tempo": 5}), 11)
 
     def test_commande_en_anglais(self):
         r = ve.lire_commande("Keep this bass, try something slower")

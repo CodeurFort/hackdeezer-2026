@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS artistes (id INTEGER PRIMARY KEY, nom TEXT, nb_fan IN
 CREATE TABLE IF NOT EXISTS listes (nom TEXT, morceau_id INTEGER, PRIMARY KEY (nom, morceau_id));
 CREATE TABLE IF NOT EXISTS retours (       -- le test d'écoute : quel titre la personne a gardé
     id INTEGER PRIMARY KEY AUTOINCREMENT, quand TEXT, personne TEXT, trait TEXT,
-    avec INTEGER, sans INTEGER, garde INTEGER, note TEXT   -- garde : avec, sans, ou NULL si aucun des deux
+    avec INTEGER, sans INTEGER, garde INTEGER, note TEXT,  -- garde : avec, sans, ou NULL si aucun des deux
+    seeds TEXT, similarites TEXT  -- les favoris de la personne, et les ressemblances des deux titres (JSON)
 );
 """
 
@@ -60,6 +61,10 @@ def connexion():
         c.execute("PRAGMA journal_mode=WAL")
         c.execute("PRAGMA foreign_keys=ON")
         c.executescript(SCHEMA)
+        colonnes = {r[1] for r in c.execute("PRAGMA table_info(retours)")}
+        for col in ("seeds", "similarites"):  # une base créée avant ces colonnes les reçoit
+            if col not in colonnes:
+                c.execute(f"ALTER TABLE retours ADD COLUMN {col} TEXT")
         with c:
             yield c
     finally:
@@ -160,12 +165,17 @@ def liste(nom):
     return [_squelette(l) for l in lignes]
 
 
-def ajouter_retour(personne, trait, avec, sans, garde, note=None):
+def ajouter_retour(personne, trait, avec, sans, garde, note=None, seeds=None, similarites=None):
+    """Une réponse du test : `avec` est le titre le plus proche, `sans` l'autre. Les favoris et les ressemblances
+    sont gardés pour que la pondération puisse apprendre ce qui touche chaque personne."""
     if garde not in (avec, sans, None):
         raise ValueError("garde doit être le titre avec le trait, le titre sans, ou null")
     with _ecriture, connexion() as c:
-        c.execute("INSERT INTO retours (quand, personne, trait, avec, sans, garde, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                  (_maintenant(), personne, trait, int(avec), int(sans), garde if garde is None else int(garde), note))
+        c.execute("INSERT INTO retours (quand, personne, trait, avec, sans, garde, note, seeds, similarites) "
+                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  (_maintenant(), personne, trait, int(avec), int(sans), garde if garde is None else int(garde), note,
+                   None if seeds is None else json.dumps([int(i) for i in seeds]),
+                   None if similarites is None else json.dumps(similarites, ensure_ascii=False)))
 
 
 def bilan_retours():

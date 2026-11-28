@@ -1,6 +1,6 @@
 # Brancher l'appli sur le moteur
 
-Pour Eugene. Vérifié le 28 novembre sur le code de `3de9ef9` : le typage passe, le lint passe, les 8 tests passent, et l'appel exact de l'appli a été joué contre le vrai moteur.
+Pour Eugene. Refait et vérifié le 28 novembre à 16 h 50 sur le code de `17d52de` (la version précédente ne s'appliquait plus après le changement de `playlist.tsx`) : le typage passe, le lint passe, les 8 tests passent, et l'appel exact de l'appli a été joué contre le vrai moteur.
 
 ## Ce qui est déjà fait
 
@@ -27,27 +27,28 @@ Ou à la main, c'est le même contenu :
 
 ```diff
 diff --git a/app/mobile/src/app/playlist.tsx b/app/mobile/src/app/playlist.tsx
-index b072688..1c5b422 100644
+index 3c3b01e..17c84e6 100644
 --- a/app/mobile/src/app/playlist.tsx
 +++ b/app/mobile/src/app/playlist.tsx
-@@ -1,6 +1,7 @@
+@@ -1,7 +1,7 @@
  import { Image } from 'expo-image';
  import { router } from 'expo-router';
+-import { useEffect } from 'react';
 -import { ScrollView, StyleSheet, View } from 'react-native';
-+import { useState } from 'react';
++import { useEffect, useState } from 'react';
 +import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
  
  import { MiniPlayer } from '@/components/mini-player';
  import { Status } from '@/components/status';
-@@ -9,6 +10,7 @@ import { TrackRow } from '@/components/track-row';
+@@ -10,6 +10,7 @@ import { TrackRow } from '@/components/track-row';
  import { Button, T } from '@/components/ui';
  import { Spacing } from '@/constants/theme';
  import { useAsync } from '@/hooks/use-async';
 +import { useTheme } from '@/hooks/use-theme';
  import type { Track } from '@/lib/deezer';
+ import { agentRecap, buildRecap } from '@/lib/recap';
  import { recommend } from '@/lib/recommend';
- import { MIN_PICKS, useStore } from '@/lib/store';
-@@ -27,6 +29,21 @@ export default function Playlist() {
+@@ -29,6 +30,21 @@ export default function Playlist() {
      setPlaylist({ seeds: picks, tracks });
    });
  
@@ -67,9 +68,9 @@ index b072688..1c5b422 100644
 +  };
 +
    const tracks = stale ? [] : (playlist?.tracks ?? []);
-   const popular = tracks.filter((t) => !t.emerging);
-   const emerging = tracks.filter((t) => t.emerging);
-@@ -90,6 +107,22 @@ export default function Playlist() {
+   // The recap agent takes about 20 s, so it is started here, ahead of the recap being opened: once the listener has
+   // played or liked an emerging track, and once that has stopped changing for a few seconds (each change is a new job).
+@@ -102,6 +118,22 @@ export default function Playlist() {
              </T>
              {emerging.map(row)}
  
@@ -92,7 +93,7 @@ index b072688..1c5b422 100644
              <View style={styles.footer}>
                <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
                  {emerging.length} emerging artists in this mix. See who they are.
-@@ -112,4 +145,6 @@ const styles = StyleSheet.create({
+@@ -124,4 +156,6 @@ const styles = StyleSheet.create({
    badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
    promo: { marginHorizontal: Spacing.three, marginBottom: Spacing.two },
    footer: { padding: Spacing.four, gap: Spacing.three },
@@ -100,24 +101,20 @@ index b072688..1c5b422 100644
 +  input: { minHeight: 50, borderRadius: 25, paddingHorizontal: Spacing.four, fontSize: 16 },
  });
 diff --git a/app/mobile/src/lib/recommend.ts b/app/mobile/src/lib/recommend.ts
-index 483eb82..224992d 100644
+index 2f0d527..f0686a0 100644
 --- a/app/mobile/src/lib/recommend.ts
 +++ b/app/mobile/src/lib/recommend.ts
-@@ -4,11 +4,16 @@ import { pickMix } from './mix';
- // Address of the Keymotion engine (engine/README.md), e.g. http://192.168.1.20:8787. Unset: the stand-in below is used.
+@@ -5,10 +5,13 @@ import { pickMix } from './mix';
  const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
  
--/** Seeds in, ordered playlist out: known artists first, then emerging ones flagged `emerging`, each with its `raisons`. */
+ /** Seeds in, ordered playlist out: known artists first, then emerging ones flagged `emerging`, each with its `raisons`. */
 -export async function recommend(seeds: Track[]): Promise<Track[]> {
-+/**
-+ * Seeds in, ordered playlist out: known artists first, then emerging ones flagged `emerging`, each with its `raisons`.
-+ * `command` is a sentence such as "Keep this bass, try something slower": the engine reshapes the mix around it.
-+ */
 +export async function recommend(seeds: Track[], command?: string): Promise<Track[]> {
    if (ENGINE) {
      try {
 -      const res = await fetch(`${ENGINE}/playlist`, { method: 'POST', body: JSON.stringify({ seeds: seeds.map((t) => t.id) }) });
-+      // English reasons for the English app. No Content-Type header: a plain POST skips the CORS preflight.
++      // English reasons for the English app; `command` ("Keep this bass, try something slower") reshapes the mix.
++      // No Content-Type header: a plain POST skips the CORS preflight.
 +      const body = JSON.stringify({ seeds: seeds.map((t) => t.id), langue: 'en', ...(command ? { commande: command } : {}) });
 +      const res = await fetch(`${ENGINE}/playlist`, { method: 'POST', body });
        const { tracks } = await res.json();
@@ -145,4 +142,5 @@ Requête identique à celle de l'appli (POST sans `Content-Type`, en-tête `Orig
 
 - **Le premier mix d'une sélection prend environ une minute** : le moteur analyse une vingtaine d'extraits. Les suivants prennent quelques secondes. Avant le pitch, faire tourner une fois les choix de la démo.
 - **Le moteur suit la règle 3 + 2.** Les 3 titres connus sont des choix de l'auditeur, les 2 émergents ont moins de 50 000 fans sur Deezer.
+- **Chaque titre renvoyé porte `score` et `similarites`** (une note de 0 à 1 par couche). Quand la pondération de l'équipe sera prête, l'appli pourra envoyer `"poids": {"basse": 2.5}` dans la même requête : voir [`README.md`](README.md#la-ressemblance-et-les-poids).
 - **Si le moteur ne répond pas**, l'appli retombe sur le bouche-trou d'Eugene : la démo continue, mais sans vraies raisons musicales.

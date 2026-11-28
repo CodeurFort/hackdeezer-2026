@@ -80,7 +80,7 @@
   <header>
     <div class="marque">Keymotion</div>
     <h1>Test d'écoute</h1>
-    <p class="second">Tu choisis des morceaux que tu aimes vraiment. Tu écoutes ensuite deux titres d'artistes émergents, sans savoir qui ils sont, et tu gardes celui que tu ajouterais à ta playlist, ou aucun. Après ton choix, on te dit ce que l'un des deux partage avec tes favoris.</p>
+    <p class="second">Tu choisis des morceaux que tu aimes vraiment. Tu écoutes ensuite deux titres d'artistes émergents, sans savoir qui ils sont, et tu gardes celui que tu ajouterais à ta playlist, ou aucun. Après ton choix, on te dit lequel ressemble le plus à tes favoris, et en quoi.</p>
   </header>
 
   <section id="debut">
@@ -145,7 +145,7 @@
     <div class="carte">
       <h2>Toutes les personnes</h2>
       <div class="chiffres">
-        <div><b id="nAvec">0</b><span class="second petit">ont gardé le titre de leur veine</span></div>
+        <div><b id="nAvec">0</b><span class="second petit">ont gardé le titre le plus proche d'eux</span></div>
         <div><b id="nSans">0</b><span class="second petit">ont gardé l'autre</span></div>
         <div><b id="nAucun">0</b><span class="second petit">n'ont gardé aucun des deux</span></div>
       </div>
@@ -298,7 +298,7 @@ $('#preparer').onclick = async () => {
     const { paires } = await appel('/test-ecoute', { seeds: etat.favoris.map((t) => t.id), langue: 'fr' });
     if (!paires.length) {
       montrer('debut');
-      return erreur("Aucun trait assez marqué dans ces favoris : ajoute un ou deux morceaux que tu aimes pour la même raison, puis réessaie.");
+      return erreur("Pas assez de titres différents pour former une paire : ajoute un ou deux favoris, puis réessaie.");
     }
     // A ou B : tiré au hasard pour chaque paire, pour que la place ne trahisse rien.
     etat.paires = paires.map((p) => ({ ...p, aEstAvec: Math.random() < 0.5 }));
@@ -333,7 +333,8 @@ document.querySelectorAll('#boutons button').forEach((b) => {
     arreter();
     try {
       await appel('/retour', { personne: etat.personne, trait: p.trait, avec: p.avec.id, sans: p.sans.id, garde,
-                               note: `A = ${p.aEstAvec ? 'avec' : 'sans'} le trait${p.meme_voisinage ? ', même voisinage' : ''}` });
+                               seeds: etat.favoris.map((t) => t.id), similarites: p.similarites,
+                               note: `A = ${p.aEstAvec ? 'le plus proche' : "l'autre"}${p.meme_voisinage ? ', même voisinage' : ''}` });
     } catch (err) {
       document.querySelectorAll('#boutons button').forEach((x) => { x.disabled = false; });
       return erreur(`Réponse non enregistrée : ${err.message}`);
@@ -344,8 +345,8 @@ document.querySelectorAll('#boutons button').forEach((b) => {
     const r = $('#revelation');
     r.innerHTML = '';
     const ligne1 = document.createElement('p');
-    ligne1.innerHTML = `Le titre qui partage ta veine était <strong>${lettreAvec}</strong> : `;
-    ligne1.append(`${p.avec.title} — ${p.avec.artist.name}. Ce qu'il a en commun avec tes favoris : ${p.phrase}.`);
+    ligne1.innerHTML = `Le titre le plus proche de tes favoris était <strong>${lettreAvec}</strong> : `;
+    ligne1.append(`${p.avec.title} — ${p.avec.artist.name}. Pourquoi : ${p.explication}`);
     const ligne2 = document.createElement('p');
     ligne2.className = 'second petit';
     ligne2.textContent = `L'autre (${lettreAvec === 'A' ? 'B' : 'A'}) : ${p.sans.title} — ${p.sans.artist.name}.`;
@@ -361,7 +362,7 @@ $('#suivante').onclick = async () => {
   if (etat.i < etat.paires.length) return afficherPaire();
   montrer('fin');
   $('#merci').textContent = `Merci, ${etat.personne}.`;
-  $('#perso').textContent = `Tu as gardé le titre de ta veine ${etat.gardes} fois sur ${etat.reponses}.`;
+  $('#perso').textContent = `Tu as gardé le titre le plus proche de tes favoris ${etat.gardes} fois sur ${etat.reponses}.`;
   try {
     const b = await appel('/retours');
     $('#nAvec').textContent = b.avec;

@@ -20,20 +20,21 @@ flowchart TB
 1. **Tes titres** : le serveur lit chaque titre sur Deezer, et ne compte qu'une fois deux versions du même morceau.
 2. **Les candidats** : les artistes proches des tiens selon Deezer, plus les proches des 6 moins suivis d'entre eux. On garde ceux qui ont moins de 50 000 fans, et jamais tes propres artistes, même sous une autre fiche du même nom. Pour chacun, on prend son titre le plus écouté, 16 au plus.
 3. **Les squelettes** : chaque extrait est téléchargé, mesuré, puis effacé. Les mesures entrent dans le jeu de données : la deuxième fois, c'est instantané.
-4. **Ta veine** : les traits que tes titres ont plus souvent que la base de comparaison, au point que le hasard l'expliquerait mal.
-5. **Le choix** : chaque candidat marque des points pour chaque trait de ta veine qu'il partage, plus un bonus de proximité (tempo ressenti, air, contretemps). On prend les 2 meilleurs, de 2 artistes différents. Les 3 titres aimés sont ceux qui portent le plus ta veine.
+4. **La ressemblance, couche par couche** : pour chaque candidat, une note de 0 à 1 par couche (harmonie, basse, rythme, tempo, gamme), comparée à l'ensemble de tes titres.
+5. **Le choix** : le score est la moyenne pondérée de ces cinq notes. **Au point zéro, chaque couche compte autant**, puisqu'on ne sait pas encore ce qui touche chaque personne. La pondération de l'équipe peut envoyer d'autres poids. On prend les 2 meilleurs, de 2 artistes différents. Les 3 titres aimés sont ceux qui représentent le mieux ton squelette.
+6. **Ta veine** (les traits rares chez toi) ne sert plus au classement, seulement à dire pourquoi.
 
 ## Les fichiers
 
 | Fichier | Son rôle | Ses fonctions principales |
 | --- | --- | --- |
 | [`keymotion/squelette.py`](keymotion/squelette.py) | mesurer un extrait | `analyser(chemin)` donne tout le squelette ; `mesurer_accords` (lv-chordia), `mesurer_temps` (Beat This!), `decrire_harmonie`, `decrire_basse`, `decrire_rythme`, `decrire_tempo` ; `traits(squelette)` ; `deriver(squelette)` recalcule ce qui dépend de nos règles |
-| [`keymotion/veine.py`](keymotion/veine.py) | comprendre et choisir | `veine(seeds, freq)`, `frequences(base)`, `hasard(k, n, p)`, `profil`, `proximite`, `lire_commande(texte)`, `appliquer(candidats, …, reglages)`, `playlist(…)`, `paires_test(…)`, `raisons(…)` |
+| [`keymotion/veine.py`](keymotion/veine.py) | comprendre et choisir | `mesures(squelette)`, `echelles(base)`, `profil_complet(seeds)`, `similarites(titre, profil, echelles)`, `normaliser_poids(poids)`, `note(similarites, poids)`, `playlist(…, poids)`, `paires_test(…, poids)`, `raisons(…)` ; et pour les explications : `veine(seeds, freq)`, `frequences(base)`, `hasard(k, n, p)`, `lire_commande(texte)`, `appliquer(…)` |
 | [`keymotion/donnees.py`](keymotion/donnees.py) | le jeu de données SQLite | `enregistrer`, `lire`, `recalculer` (réapplique les règles à tous les morceaux), `liste`, `definir_liste`, `noter_artistes`, `morceaux_avec(trait, fans_max)`, `ajouter_retour`, `bilan_retours`, `resume`, `importer_json` |
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 32 tests, sans audio : la logique (26) et le jeu de données (6) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 45 tests, sans audio : la logique (38) et le jeu de données (7) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -68,9 +69,30 @@ JOIN morceaux m ON m.id = t.morceau_id JOIN artistes a ON a.id = m.artiste_id
 WHERE t.trait = 'basse_descend' AND a.nb_fan < 50000 ORDER BY m.tempo_ressenti;
 ```
 
+## La ressemblance et les poids
+
+C'est le contrat avec le code de pondération de l'équipe.
+
+- **Une note par couche**, de 0 (rien à voir) à 1 (pareil). On compare les mesures du candidat à la médiane de tes titres :
+  - harmonie : durée des accords, part d'accords enrichis, suites, accords qui descendent ;
+  - basse : descentes, montées, pas conjoints, sauts, chromatisme ;
+  - rythme : kick, caisse claire, charleston, contretemps, air ;
+  - tempo : le tempo ressenti ;
+  - gamme : majeur ou mineur.
+
+  Une couche non mesurée vaut `null` : elle ne compte ni pour ni contre.
+- **Toutes les mesures sur la même échelle.** Chaque écart est rapporté à l'écart habituel de cette mesure dans la base de comparaison (`echelles`). C'est ce qui donne un sens à « chaque couche compte autant » : sinon, une différence de tempo en battements par minute écraserait une différence de proportion.
+- **Les poids** : `{"harmonie": 1, "basse": 1, "rythme": 1, "tempo": 1, "gamme": 1}` par défaut. On envoie `"poids": {"basse": 2.5}` à `POST /playlist`, `POST /test-ecoute` ou `POST /similarites` pour changer une couche. Les autres restent à 1. Une couche inconnue ou un poids négatif sont refusés (400).
+- **Ce que le moteur renvoie** :
+  - chaque titre de `/playlist` porte son `score` et ses `similarites`, couche par couche ;
+  - `POST /similarites {"seeds": [...], "ids": [...]}` note n'importe quels titres, par exemple ceux qu'un auditeur a aimés ou passés ;
+  - chaque réponse du test d'écoute garde, dans la table `retours`, les favoris de la personne (`seeds`) et les ressemblances des deux titres (`similarites`).
+
+  C'est de quoi apprendre, personne par personne, quelle couche la touche le plus.
+
 ## Ta veine, le calcul
 
-Un trait entre dans ta veine s'il est présent dans au moins 2 de tes titres et au moins la moitié, et si le hasard l'expliquerait au plus une fois sur cinq. Le hasard se calcule avec la loi binomiale, à partir de la part du trait dans la base de comparaison (les 100 premiers titres du classement Deezer). Le poids d'un trait vaut `−log10(hasard)`, plafonné à 3 : plus un trait est rare, plus il compte.
+Un trait entre dans ta veine s'il est présent dans au moins 2 de tes titres et au moins la moitié, et si le hasard l'expliquerait au plus une fois sur cinq. Le hasard se calcule avec la loi binomiale, à partir de la part du trait dans la base de comparaison (les 100 premiers titres du classement Deezer). Le poids d'un trait vaut `−log10(hasard)`, plafonné à 3 : plus un trait est rare, plus il est cité en premier dans les raisons. Depuis le 28 novembre à 16 h 45, la veine ne sert plus au classement, à la demande d'Aurian : elle supposait que le trait rare est celui qui touche la personne, et un seul trait pouvait écraser tout le reste. La basse pesait trois fois plus que le reste pour ses 5 titres.
 
 ## Les réglages
 
@@ -86,10 +108,11 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | Route | Entrée | Sortie |
 | --- | --- | --- |
 | `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 50000}` |
-| `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…"}` ou `"reglages": {…}` | `veine`, `profil`, `reglages`, `tracks` (5 objets `Track` Deezer, avec `emerging` et `raisons`), `candidats_analyses`, `duree_s` |
+| `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…", "poids": {…}}` ou `"reglages": {…}` | `veine`, `profil`, `poids`, `reglages`, `tracks` (5 objets `Track` Deezer, avec `emerging`, `raisons`, `score` et `similarites`), `candidats_analyses`, `duree_s` |
+| `POST /similarites` | `{"seeds": [ids], "ids": [ids], "poids": {…}}` | pour chaque titre de `ids` : `score` et `similarites`, couche par couche |
 | `POST /squelette` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
-| `POST /test-ecoute` | `{"seeds": [ids Deezer]}` | pour chaque trait de ta veine, deux titres proches dont un seul a le trait |
-| `POST /retour` | `{"personne": "P1", "trait": "basse_descend", "avec": id, "sans": id, "garde": id ou null}` | le bilan du test d'écoute ; 400 si `garde` n'est pas un titre de la paire |
+| `POST /test-ecoute` | `{"seeds": [ids Deezer], "poids": {…}}` | une paire « squelette » et des paires « couche », voir le test d'écoute |
+| `POST /retour` | `{"personne": "P1", "trait": "squelette", "avec": id, "sans": id, "garde": id ou null, "seeds": [ids], "similarites": {…}}` | le bilan du test d'écoute ; 400 si `garde` n'est pas un titre de la paire |
 | `GET /retours` | | `{"essais", "avec", "sans", "aucun", "personnes"}` |
 | `GET /donnees` | | le résumé du jeu de données : morceaux, artistes, fréquence de chaque trait, bilan du test |
 | `GET /donnees/trait?nom=basse_descend&emergents=1` | | les morceaux qui ont ce trait, d'artistes émergents si `emergents=1` |
@@ -107,14 +130,13 @@ Les objets `tracks` ont la forme du type `Track` de l'appli (`app/mobile/src/lib
 La page `http://localhost:8787/test` fait passer le test proposé par Codex : est-ce que les gens gardent le titre qui partage leur veine ?
 
 1. La personne se donne un repère (P1, P2… jamais son vrai nom) et choisit 3 à 5 morceaux qu'elle aime vraiment.
-2. Le moteur prépare des paires (`POST /test-ecoute`). Chaque paire réunit deux titres d'artistes émergents :
-   - **du même voisinage** : tous deux proches du même artiste de ses favoris, donc de genre proche ;
-   - **proches en tempo, en air et en contretemps** ;
-   - **dont un seul a le trait** de sa veine.
+2. Le moteur prépare des paires sur **tout le squelette** (`POST /test-ecoute`), chacune de deux titres d'artistes émergents du même voisinage (genre proche) :
+   - **la paire « squelette »** : le titre le plus proche de tout son squelette, chaque couche comptant autant, face au plus éloigné. Elle teste l'idée entière ;
+   - **les paires « couche »** : deux titres qui se ressemblent partout sauf sur une couche (la basse, le tempo…). Elles disent quelle couche touche cette personne : c'est la matière de la pondération.
 
    Aucun titre ne sert dans deux paires.
 3. Elle écoute « Titre A » et « Titre B » **à l'aveugle**, dans un ordre tiré au hasard, et garde l'un des deux, ou aucun.
-4. **Après son choix seulement**, la page révèle lequel partageait sa veine, et pourquoi.
+4. **Après son choix seulement**, la page révèle lequel était le plus proche de ses favoris, et sur quoi.
 5. Chaque réponse entre dans la table `retours`, et l'écran final montre le bilan de toutes les personnes (`GET /retours`).
 
 Si les gens reconnaissent la ressemblance mais gardent souvent l'autre titre, Codex propose de changer le point de départ du produit : laisser l'auditeur montrer le passage qu'il aime, puis chercher autre chose avec ça.
@@ -128,7 +150,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 26 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 45 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```
@@ -143,7 +165,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 
 ## Ce qui a été vérifié, le 28 novembre
 
-- **Les 26 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte pas, un même artiste sous deux fiches n'est retenu qu'une fois.
+- **Les 45 tests passent.** Ils couvrent aussi les cas interdits : un réglage impossible est relâché, une couche non mesurée ne compte ni pour ni contre, un même artiste sous deux fiches n'est retenu qu'une fois, un poids inconnu ou négatif est refusé, et les poids changent le classement dans les deux sens.
 - **8 extraits de référence** :
   - Stand by Me sort la suite des années 50, en la majeur ;
   - Despacito et Let It Be sortent la boucle pop ;
@@ -152,7 +174,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
   - les tempos sont justes : 73, 88, 115, 120.
 - **Les 5 titres validés à l'oreille** :
   - la veine sort « la basse descend » à 5 sur 5 ;
-  - les émergents proposés sont 1D1R « Balade » (10 742 fans) et Lori McKenna « People Get Old » (1 651 fans) ;
+  - à poids égaux, les émergents proposés sont 1D1R « Balade » (score 0,761) et JEY BROWNIE « GTB » (0,722) ; avec un poids de 5 sur la basse, « GTB » et Jason Isbell « If We Were Vampires » passent devant ;
   - « garde cette basse, plus lent » propose Lori McKenna et Dylan Gossett « Coal » ;
   - 58 s la première fois, 6 s ensuite.
 

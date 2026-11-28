@@ -32,7 +32,9 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [ ] Appliquer le correctif vérifié [`engine/brancher-l-appli.md`](engine/brancher-l-appli.md) : raisons en anglais, et la commande « Remix ».
 - [x] **Le jeu de données du squelette**, une base SQLite : chaque morceau analysé y entre avec ses informations clés. 120 morceaux et 172 artistes le 28 novembre à 15 h 30 ; le test d'écoute y range ses résultats.
 - [x] « Émergent » = moins de 50 000 fans sur Deezer (choix d'Aurian). On vérifie quand même à la main les 2 artistes proposés.
-- [x] La page du test d'écoute : `http://localhost:8787/test` ([comment elle marche](engine/README.md#le-test-découte)).
+- [x] Le choix se fait sur tout le squelette : chaque couche compte autant au départ, et le moteur accepte les poids de la pondération de l'équipe ([le contrat](engine/README.md#la-ressemblance-et-les-poids)).
+- [x] La page du test d'écoute : `http://localhost:8787/test`, sur tout le squelette ([comment elle marche](engine/README.md#le-test-découte)).
+- [ ] La pondération personne par personne (un coéquipier) : apprendre quelle couche touche le plus chaque auditeur.
 - [ ] Faire passer le test d'écoute à Aurian et 3 personnes extérieures à l'équipe.
 - [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
 - [ ] Connecter l'appli au compte Deezer de l'auditeur. La connexion n'accepte que `localhost:3000/callback` : il faut le relais d'un kit, ou une exception du staff.
