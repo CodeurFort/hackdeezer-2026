@@ -174,6 +174,56 @@ class Veine(unittest.TestCase):
 
 
 
+def mesure(id_, kick=0.2, caisse=0.1, charleston=0.5, conjoints=0.6, tempo=100.0, mode="majeur"):
+    """Un squelette avec des mesures chiffrées, pour les priorités."""
+    s = faux(id_, [], tempo=tempo)
+    s["rythme"] = {"kick": kick, "caisse": caisse, "charleston": charleston, "contretemps": 0.3, "air": 0.4}
+    s["basse"] = {"conjoints": conjoints, "sauts": 0.1, "chromatisme": 0.1}
+    s["gamme"] = {"mode": mode}
+    return s
+
+
+class Priorites(unittest.TestCase):
+    def test_lire_poids_normalise_et_refuse(self):
+        self.assertEqual(ve.lire_poids({"rythme": 3, "basse": 1}), {"rythme": 0.75, "basse": 0.25})
+        self.assertIsNone(ve.lire_poids({}))
+        self.assertIsNone(ve.lire_poids({"rythme": 0}))
+        self.assertEqual(ve.lire_poids({"rythme": 1, "basse": 0}), {"rythme": 1.0})  # c_i = 0 : la couche ne compte pas
+        with self.assertRaises(ValueError):
+            ve.lire_poids({"timbre": 1})
+        with self.assertRaises(ValueError):
+            ve.lire_poids({"rythme": -1})
+
+    def test_l_ordre_des_priorites_change_le_choix(self):
+        base = [faux(100 + i, []) for i in range(20)]
+        seeds = [mesure(i, kick=0.6, conjoints=0.9) for i in range(3)]
+        meme_batterie = mesure(10, kick=0.6, conjoints=0.2)   # même batterie, autre basse
+        meme_basse = mesure(11, kick=0.05, conjoints=0.9)     # même basse, autre batterie
+        loin = mesure(12, kick=0.05, conjoints=0.2)
+        cands = [meme_batterie, meme_basse, loin]
+        rythme_d_abord = ve.playlist(seeds, cands, base, poids={"rythme": 0.75, "basse": 0.25}, n_emergents=1)
+        basse_d_abord = ve.playlist(seeds, cands, base, poids={"rythme": 0.25, "basse": 0.75}, n_emergents=1)
+        self.assertEqual(rythme_d_abord["emergents"][0]["id"], 10)
+        self.assertEqual(basse_d_abord["emergents"][0]["id"], 11)
+        self.assertIn("Une batterie qui frappe aux mêmes endroits", rythme_d_abord["emergents"][0]["raisons"][0])
+
+    def test_couche_non_mesuree_reste_neutre(self):
+        seeds = [mesure(i) for i in range(3)]
+        sans_rythme = mesure(10)
+        sans_rythme["rythme"] = None
+        sim = ve.similarites(sans_rythme, seeds, [], ve.profil(seeds))
+        self.assertIsNone(sim["rythme"])
+        self.assertEqual(ve.score_pondere(sim, {"rythme": 1.0}), ve.NEUTRE)  # ni pénalisé, ni favorisé
+
+    def test_sans_poids_rien_ne_change(self):
+        base = [faux(100 + i, ["basse_descend"] if i < 2 else []) for i in range(20)]
+        seeds = [faux(i, ["basse_descend"]) for i in range(3)]
+        cands = [faux(10, []), faux(11, ["basse_descend"])]
+        r = ve.playlist(seeds, cands, base)
+        self.assertEqual(r["emergents"][0]["id"], 11)
+        self.assertIsNone(r["poids"])
+
+
 class Candidats(unittest.TestCase):
     def test_deux_versions_du_meme_morceau_comptent_une_fois(self):
         t = lambda i, titre, nom: {"id": i, "title": titre, "artist": {"id": 1, "name": nom}}

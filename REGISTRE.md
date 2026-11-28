@@ -4,6 +4,15 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Les priorités de l'auditeur : classer les couches (16 h – 16 h 45)
+
+- **Demande de Vadim** : une interface où l'auditeur hiérarchise ce qu'il veut retrouver dans les nouveaux titres, avec des blocs à déplacer. Deux blocs dans la même rangée comptent autant (0,5 et 0,5), un bloc au-dessus d'un autre compte plus (0,75 et 0,25), un bloc hors du classement vaut 0. La somme des poids vaut 1.
+- **Fait** :
+  - appli : l'écran `preferences.tsx` (« What should the new songs share with yours? »), ouvert depuis « Your mix » ; les blocs se déplacent au doigt ou par deux touchers ; une barre montre la part de chaque couche ; `lib/priorities.ts` calcule les poids ; `recommend()` les envoie au moteur ;
+  - moteur : `POST /playlist` accepte `poids` ; `veine.similarites` donne une ressemblance de 0 à 1 par couche ; les raisons suivent l'ordre choisi.
+- **Vérifié** : 4 tests de l'appli (`priorities.test.mjs`) et 4 du moteur (classe `Priorites`), dont : rythme d'abord choisit le titre à la même batterie, basse d'abord choisit le titre à la même basse.
+- **Pas encore vérifié** : `npm run typecheck` et l'écran sur un téléphone.
+
 ### Le jeu de données du squelette, en SQLite (15 h 24 – 15 h 30)
 
 - **Demande d'Aurian** : « pourquoi on a pas une base de données qui recueille les informations clés sur le squelette ».

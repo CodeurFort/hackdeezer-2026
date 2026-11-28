@@ -23,6 +23,8 @@ export type Track = {
   emerging?: boolean;
   /** Set by the recommendation engine: why this track is in the mix, one sentence each. */
   raisons?: string[];
+  /** Set by the recommendation engine: how close this track is to your picks, 0 to 1 per layer (null: not measured). */
+  similarites?: Partial<Record<'gamme' | 'harmonie' | 'basse' | 'rythme' | 'tempo', number | null>>;
 };
 
 async function dz<T>(path: string): Promise<T> {

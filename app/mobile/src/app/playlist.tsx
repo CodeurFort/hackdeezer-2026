@@ -9,7 +9,9 @@ import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
+import { usePriorities } from '@/hooks/use-priorities';
 import type { Track } from '@/lib/deezer';
+import { layer } from '@/lib/priorities';
 import { recommend } from '@/lib/recommend';
 import { MIN_PICKS, useStore } from '@/lib/store';
 
@@ -17,15 +19,22 @@ const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
 
 export default function Playlist() {
   const { picks, playlist, setPlaylist, liked, toggleLike, play } = useStore();
+  const priorities = usePriorities();
 
-  // Build a mix only from enough picks, and only when they differ from the ones the stored mix came from.
-  // Otherwise the stored mix stays on screen.
-  const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
-  const gen = useAsync(stale ? `mix:${keyOf(picks)}` : null, async () => {
-    const tracks = await recommend(picks);
+  // Build a mix only from enough picks, and only when they, or the listener's priorities, differ from the ones
+  // the stored mix came from. Otherwise the stored mix stays on screen.
+  const stale =
+    picks.length >= MIN_PICKS && (keyOf(picks) !== keyOf(playlist?.seeds) || priorities.key !== priorities.builtWith);
+  const gen = useAsync(stale ? `mix:${keyOf(picks)}:${priorities.key}` : null, async () => {
+    const tracks = await recommend(picks, priorities.weights);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
     setPlaylist({ seeds: picks, tracks });
+    priorities.markBuilt(priorities.key);
   });
+  const matching = priorities.ranking
+    .flat()
+    .map((id) => `${layer(id).label} ${Math.round((priorities.weights[id] ?? 0) * 100)}%`)
+    .join(' · ');
 
   const tracks = stale ? [] : (playlist?.tracks ?? []);
   const popular = tracks.filter((t) => !t.emerging);
@@ -78,6 +87,17 @@ export default function Playlist() {
                 Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
               </T>
               <Button label="Play" onPress={() => play(tracks[0], tracks)} style={{ alignSelf: 'stretch' }} />
+              <Button
+                secondary
+                label={matching ? 'Change what we match' : 'Choose what we match'}
+                onPress={() => router.push('/preferences')}
+                style={{ alignSelf: 'stretch' }}
+              />
+              {matching !== '' && (
+                <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
+                  Matching on {matching}
+                </T>
+              )}
             </View>
 
             <T type="heading" style={styles.section}>

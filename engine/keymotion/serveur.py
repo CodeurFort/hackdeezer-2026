@@ -5,8 +5,9 @@
 
 GET  /sante
 POST /squelette    {"ids": [3135556]}                       → le squelette de chaque titre
-POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent"}
+POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent", "poids": {"rythme": 0.75, "basse": 0.25}}
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
+                   (poids : facultatif, les priorités de l'auditeur par couche, ramenées à une somme de 1)
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
 POST /retour       {"personne", "trait", "avec", "sans", "garde"} → note un essai du test d'écoute
 GET  /retours                                                → le bilan du test d'écoute
@@ -97,17 +98,20 @@ def route_squelette(corps):
 
 def route_playlist(corps):
     debut = time.monotonic()
+    poids = veine.lire_poids(corps.get("poids"))  # vérifiés avant d'appeler Deezer : une erreur répond 400 tout de suite
     titres = _seeds(corps.get("seeds"))
     candidats = candidats_emergents(titres)
     sq = cache.squelettes(titres + candidats)
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
     cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
-    res = veine.playlist(seeds, cands, base(), reglages)
+    res = veine.playlist(seeds, cands, base(), reglages, poids=poids)
     par_id = {t["id"]: t for t in titres + candidats}
     tracks = [{**par_id[i], "emerging": False, "raisons": []} for i in res["aimes"]]
-    tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"]} for e in res["emergents"]]
-    return {"veine": res["veine"], "profil": res["profil"], "reglages": res["reglages"], "tracks": tracks,
+    tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"], "similarites": e["similarites"]}
+               for e in res["emergents"]]
+    return {"veine": res["veine"], "profil": res["profil"], "reglages": res["reglages"], "poids": res["poids"],
+            "tracks": tracks,
             "candidats_analyses": len(cands), "base": len(base()), "duree_s": round(time.monotonic() - debut, 1)}
 
 

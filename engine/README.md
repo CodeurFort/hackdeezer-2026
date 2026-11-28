@@ -81,12 +81,33 @@ Un trait entre dans ta veine s'il est présent dans au moins 2 de tes titres et 
 
 Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit (`"tenu": false`). Cette version comprend la phrase par des règles. Une IA peut remplir le même format à partir de n'importe quelle phrase.
 
+## Les priorités de l'auditeur
+
+Dans l'appli, l'écran « What should the new songs share with yours? » laisse l'auditeur classer les couches en rangées. Plus une rangée est haute, plus elle compte ; deux couches de la même rangée comptent autant ; une couche hors du classement vaut 0. L'appli en tire des poids dont la somme vaut 1, avec les poids du centroïde de rang (Barron et Barrett, 1996) :
+
+| Classement | Poids |
+| --- | --- |
+| rythme et basse dans la même rangée | 0,5 et 0,5 |
+| rythme, puis basse | 0,75 et 0,25 |
+| rythme, puis basse et harmonie, puis tempo | 0,52, 0,21, 0,21, 0,06 |
+
+Les couches qu'on peut classer sont celles qui sont mesurées : la gamme, l'harmonie, la basse, le rythme et le tempo. La mélodie et le timbre (les instruments) ne le sont pas encore.
+
+Avec des poids, `veine.playlist` ne score plus par la veine seule : chaque candidat reçoit une ressemblance de 0 à 1 par couche (`veine.similarites`), et son score est la somme pondérée (`veine.score_pondere`).
+- **Gamme** : la part de tes titres qui ont la même couleur, majeure ou mineure.
+- **Harmonie** : la part des suites de ta veine qu'il partage, la part d'accords enrichis, la vitesse des changements d'accords.
+- **Basse** : la part des traits de basse de ta veine qu'il partage ; les pas conjoints, les sauts, le chromatisme.
+- **Rythme** : la densité de kick, de caisse claire et de charleston, les contretemps, l'air.
+- **Tempo** : le tempo ressenti, comparé en rapport.
+
+Une couche non mesurée vaut 0,5 : ni ressemblante, ni différente. Les raisons commencent par les couches mises en haut. Sans poids, rien ne change.
+
 ## L'API
 
 | Route | Entrée | Sortie |
 | --- | --- | --- |
 | `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 100000}` |
-| `POST /playlist` | `{"seeds": [ids Deezer], "commande": "…"}` ou `"reglages": {…}` | `veine`, `profil`, `reglages`, `tracks` (5 objets `Track` Deezer, avec `emerging` et `raisons`), `candidats_analyses`, `duree_s` |
+| `POST /playlist` | `{"seeds": [ids Deezer], "commande": "…"}` ou `"reglages": {…}` ; en option `"poids": {"rythme": 0.75, "basse": 0.25}` | `veine`, `profil`, `reglages`, `poids`, `tracks` (5 objets `Track` Deezer, avec `emerging`, `raisons` et, pour les émergents, `similarites`), `candidats_analyses`, `duree_s` |
 | `POST /squelette` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
 | `POST /test-ecoute` | `{"seeds": [ids Deezer]}` | pour chaque trait de ta veine, deux titres proches dont un seul a le trait |
 | `POST /retour` | `{"personne": "P1", "trait": "basse_descend", "avec": id, "sans": id, "garde": id ou null}` | le bilan du test d'écoute ; 400 si `garde` n'est pas un titre de la paire |
