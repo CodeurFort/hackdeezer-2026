@@ -1,0 +1,32 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Données Deezer (règle 4) et fichiers audio : jamais dans le dépôt
+data/
+donnees/
+corpus/
+*.parquet
+*.csv
+*.npy
+*.npz
+*.mp3
+*.wav
+*.flac
+extraits/
+pistes/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv*/
+
+# Node
+node_modules/
+.next/
+dist/
+
+# Système
+.DS_Store
