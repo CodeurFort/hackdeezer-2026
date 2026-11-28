@@ -51,7 +51,7 @@ def _mediane(valeurs):
 
 def profil(seeds):
     return {
-        "tempo": _mediane([s["tempo"]["ressenti"] if s["tempo"] else None for s in seeds]),
+        "tempo": _mediane([s["tempo"]["bpm"] if s["tempo"] else None for s in seeds]),
         "air": _mediane([s["rythme"]["air"] if s["rythme"] else None for s in seeds]),
         "contretemps": _mediane([s["rythme"]["contretemps"] if s["rythme"] else None for s in seeds]),
     }
@@ -81,9 +81,19 @@ def mesures(s):
                                       if b.get(k) is not None},
         "rythme": None if not r else {k: r[k] for k in ("kick", "caisse", "charleston", "contretemps", "air")
                                       if r.get(k) is not None},
-        "tempo": None if not t else {"ressenti": math.log2(t["ressenti"])},
+        "tempo": None if not t else {"bpm": math.log2(t["bpm"])},
         "gamme": None if not g else {"mineur": float(g["mode"] == "mineur")},
     }
+
+
+# Les deux lectures d'un tempo : 140 compté se vit souvent à 70. On compare donc dans la lecture la plus proche,
+# avec une petite pénalité (en octaves) quand il faut changer de lecture.
+PENALITE_LECTURE = 0.15
+
+
+def lecture_proche(d):
+    """Un écart de tempo en octaves (log2), ramené à la lecture la plus proche : le tempo, sa moitié ou son double."""
+    return min((d, d - 1, d + 1), key=abs)
 
 
 def echelles(base):
@@ -129,7 +139,11 @@ def similarites(s, prof, ech):
                     continue  # une suite absente des deux côtés ne dit rien
                 notes.append(1 - abs(v - p[k]))
             elif (couche, k) in ech:
-                notes.append(math.exp(-0.5 * ((v - p[k]) / ech[(couche, k)]) ** 2))
+                ecart = v - p[k]
+                if couche == "tempo":
+                    proche = lecture_proche(ecart)
+                    ecart = abs(proche) + (PENALITE_LECTURE if proche != ecart else 0)
+                notes.append(math.exp(-0.5 * (ecart / ech[(couche, k)]) ** 2))
         sims[couche] = round(sum(notes) / len(notes), 3) if notes else None
     return sims
 
@@ -195,11 +209,13 @@ def appliquer(candidats, ve, prof, reglages, langue="fr"):
             filtres.append((f"keep the {COUCHES_EN.get(couche, couche)}: nothing distinctive to keep in your vein" if en
                             else f"garder la {couche} : rien de distinctif à garder dans ta veine", None))
     if reglages.get("tempo") and prof["tempo"]:
-        sens = 0.9 if reglages["tempo"] == "plus_lent" else 1.1
-        cible = prof["tempo"] * sens
-        nom = ('slower' if sens < 1 else 'faster') if en else ('plus lent' if sens < 1 else 'plus rapide')
-        filtres.append((f"{nom} ({'felt tempo' if en else 'tempo ressenti'} {'≤' if sens < 1 else '≥'} {cible:.0f})",
-                        lambda c, cible=cible, sens=sens: c["tempo"] is not None and (c["tempo"]["ressenti"] - cible) * (1 if sens > 1 else -1) >= 0))
+        lent = reglages["tempo"] == "plus_lent"
+        nom = ("slower: counted tempo at least 10% below yours" if lent else "faster: counted tempo at least 10% above yours") if en else \
+              ("plus lent : tempo compté au moins 10 % sous le tien" if lent else "plus rapide : tempo compté au moins 10 % au-dessus du tien")
+        # Ici on compare les tempos comptés tels quels. Ramener à la lecture la plus proche, juste pour une ressemblance,
+        # inverserait le sens : 81 face à 125 se relirait 162, donc « plus rapide ».
+        filtres.append((nom, lambda c, lent=lent, ref=prof["tempo"]: c["tempo"] is not None and (
+            c["tempo"]["bpm"] <= 0.9 * ref if lent else c["tempo"]["bpm"] >= 1.1 * ref)))
     if reglages.get("air") and prof["air"] is not None:
         sens = 1 if reglages["air"] == "plus_aere" else -1
         filtres.append((('airier' if sens > 0 else 'denser') if en else ('plus aéré' if sens > 0 else 'plus dense'),
@@ -221,10 +237,10 @@ def appliquer(candidats, ve, prof, reglages, langue="fr"):
 
 PHRASES_COUCHE = {
     "fr": {"harmonie": "des accords qui ressemblent aux tiens", "basse": "une basse qui bouge comme la tienne",
-           "rythme": "une batterie qui frappe comme dans tes titres", "tempo": "le même tempo ressenti que tes titres",
+           "rythme": "une batterie qui frappe comme dans tes titres", "tempo": "le même tempo que tes titres",
            "gamme": "la même couleur, majeure ou mineure, que tes titres"},
     "en": {"harmonie": "chords like yours", "basse": "a bass line that moves like yours",
-           "rythme": "drums that hit like in your songs", "tempo": "the same felt tempo as your songs",
+           "rythme": "drums that hit like in your songs", "tempo": "the same tempo as your songs",
            "gamme": "the same colour, major or minor, as your songs"},
 }
 NOMS_COUCHE = {"fr": {"harmonie": "l'harmonie", "basse": "la basse", "rythme": "le rythme", "tempo": "le tempo",

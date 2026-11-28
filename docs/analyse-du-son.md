@@ -92,26 +92,30 @@ flowchart LR
 
 ### 5. Tempo
 
-- **Ce qu'on écoute** : la vitesse. Celle qu'on compte, et celle qu'on ressent.
+- **Ce qu'on écoute** : la vitesse, en battements par minute.
 - **Comment** :
   1. **Beat This!** trouve chaque temps de l'extrait, et le premier temps de chaque mesure. C'est un réseau de neurones de l'université de Linz.
-  2. **Le tempo compté** = 60 divisé par l'écart habituel entre deux temps, en battements par minute.
-  3. **Le tempo ressenti** : au-delà de 130 battements par minute, on ressent souvent la moitié. Someone Like You, compté 136, se vit à 68.
+  2. **Le tempo compté** = 60 divisé par l'écart moyen entre deux temps. On ne garde que les écarts proches de l'écart habituel : un temps manqué ne fausse pas le calcul.
+  3. **Deux lectures, sans choisir.** Un même morceau se compte souvent de deux façons : Zombie, c'est 165 ou 83 selon les sites. Pour comparer deux tempos, Keymotion prend la lecture la plus proche (le tempo, sa moitié ou son double), avec une petite pénalité quand il faut changer de lecture.
 - **Outil** : [Beat This!](https://github.com/CPJKU/beat_this).
 - **Ce qui sort, par exemple** : Let It Be, 73 ; Despacito, 88 ; Get Lucky, 115 ; Stand by Me, 120.
-- **Fiabilité** : juste sur 11 morceaux sur 11 pendant la préparation (en acceptant la vitesse comptée ou ressentie), et sur les 4 références d'aujourd'hui.
-- **Limites** : le tempo ressenti reste une estimation. C'est pourquoi il n'existe pas de trait « rapide » : au-delà de 130, on ne sait pas trancher.
+- **Fiabilité** : juste sur 11 morceaux sur 11 pendant la préparation (en acceptant les deux lectures), et sur les 4 références d'aujourd'hui.
+- **Limites** :
+  - Beat This! compte parfois un morceau à moitié ou au double. La ressemblance n'en souffre pas, puisqu'elle accepte les deux lectures. La commande « plus lent », elle, compare les tempos comptés : un titre compté à moitié peut y passer pour lent.
+  - Le tempo ne donne aucun trait, ni « lent » ni « rapide » : avec deux lectures possibles, on ne peut pas l'affirmer.
+  - Les titres analysés avant le 28 novembre à 17 h gardent un tempo arrondi, à 2 ou 3 % près.
+- **Le tempo divisé par 2, corrigé le 28 novembre.** Le moteur divisait par 2 tout tempo compté au-delà de 130, parce qu'on ressent la moitié dans Someone Like You (136, vécu à 68). C'était une règle tirée d'un seul exemple. Elle touchait 31 titres sur les 100 de la base, et faisait dire « lent » à Beat It (136) et à Timber (130). Un coéquipier l'a repéré, et la règle est retirée.
 
 ## Des mesures aux traits, puis à ta veine
 
-1. **Les mesures deviennent des traits**, des phrases simples. Exemples : « la basse descend marche par marche » dès qu'il y a une descente ; « une production dense » quand l'air est sous 25 % ; « un tempo lent » quand le ressenti est sous 80.
+1. **Les mesures deviennent des traits**, des phrases simples. Exemples : « la basse descend marche par marche » dès qu'il y a une descente ; « une production dense » quand l'air est sous 25 %. Le tempo ne donne pas de trait : il compte seulement dans la ressemblance.
 2. **On compare avec tout le monde.** La base de comparaison, ce sont les 100 premiers titres du classement Deezer : on sait quelle part d'entre eux a chaque trait.
 3. **Ta veine, ce sont les traits que tes morceaux ont beaucoup plus souvent que tout le monde.** Il faut le trait dans au moins la moitié de tes titres, et que le hasard ne l'explique qu'au plus une fois sur cinq. Exemple : la basse qui descend dans 5 de tes 5 titres, contre 17 % dans la base. Le hasard ne ferait ça qu'environ une fois sur 7 000.
 4. **Un trait jamais mesuré n'est pas compté comme absent.** Si un morceau n'a pas de basse audible, il ne compte ni pour ni contre « la basse descend ».
 
 ## Comment on choisit les titres à te proposer
 
-1. **Pour chaque couche, une note de ressemblance de 0 à 1** entre le titre et l'ensemble de tes favoris. Par exemple : sa basse bouge-t-elle comme les tiennes, son tempo ressenti est-il le même ?
+1. **Pour chaque couche, une note de ressemblance de 0 à 1** entre le titre et l'ensemble de tes favoris. Par exemple : sa basse bouge-t-elle comme les tiennes, son tempo est-il le même, dans l'une ou l'autre lecture ?
 2. **Toutes les mesures sont mises sur la même échelle.** Chaque écart est comparé à l'écart habituel dans le classement Deezer. Sans ça, une différence de tempo, en battements par minute, écraserait une différence de proportion, entre 0 et 1.
 3. **Au départ, chaque couche compte autant.** On ne sait pas encore ce qui touche chaque personne : certains réagissent à la basse, d'autres au rythme ou aux accords. Le score d'un titre est la moyenne de ses cinq notes.
 4. **Ensuite, les poids s'adaptent à chaque personne.** C'est le travail d'un coéquipier : à partir de ce que la personne garde, aime ou passe, son code apprend quelle couche compte le plus pour elle. Le moteur lui fournit les cinq notes de chaque titre, et les réponses du test d'écoute.

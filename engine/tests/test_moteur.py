@@ -17,7 +17,7 @@ def faux(id_, traits, tempo=100.0, air=0.4, couches=("basse", "harmonie", "rythm
     for c in ("basse", "harmonie", "rythme", "tempo", "gamme", "melodie"):
         s[c] = None
     for c in couches:
-        s[c] = {"ressenti": tempo} if c == "tempo" else {"air": air, "contretemps": 0.3} if c == "rythme" else {}
+        s[c] = {"bpm": tempo} if c == "tempo" else {"air": air, "contretemps": 0.3} if c == "rythme" else {}
     if basse is not None:
         s["basse"] = basse  # sinon {} : couche non mesurée
     return s
@@ -66,9 +66,21 @@ class Harmonie(unittest.TestCase):
         self.assertIn("boucle_pop", h["suites"])
         self.assertNotIn("annees_50", h["suites"])
 
-    def test_tempo_ressenti(self):
-        self.assertEqual(sq.decrire_tempo([i * 60 / 136 for i in range(20)])["ressenti"], 68.0)
-        self.assertEqual(sq.decrire_tempo([i * 60 / 120 for i in range(20)])["ressenti"], 120.0)
+    def test_tempo_compte_precis_malgre_l_arrondi_et_un_temps_manque(self):
+        temps = [round(i * 60 / 127 / 0.02) * 0.02 for i in range(40)]  # Beat This! arrondit au 1/50 s
+        self.assertAlmostEqual(sq.decrire_tempo(temps)["bpm"], 127, delta=0.5)  # l'écart médian donnait 130,4
+        del temps[20]  # un temps manqué
+        self.assertAlmostEqual(sq.decrire_tempo(temps)["bpm"], 127, delta=0.5)
+        self.assertNotIn("ressenti", sq.decrire_tempo(temps))  # on ne choisit pas entre les deux lectures
+
+    def test_les_deux_lectures_d_un_tempo(self):
+        base = [faux(100 + i, [], tempo=60 + 5 * i) for i in range(20)]
+        ech, prof = ve.echelles(base), ve.profil_complet([faux(1, [], tempo=70)])
+        moitie = ve.similarites(faux(2, [], tempo=140), prof, ech)["tempo"]
+        autre = ve.similarites(faux(3, [], tempo=100), prof, ech)["tempo"]
+        meme = ve.similarites(faux(4, [], tempo=70), prof, ech)["tempo"]
+        self.assertGreater(moitie, autre)  # 140 compté se vit comme 70 : plus proche de 70 que ne l'est 100
+        self.assertLess(moitie, meme)      # mais un peu moins proche que 70 lui-même
 
     def test_boucle_pop_ecrite_en_mineur(self):
         # la m, fa, do, sol, la m : la tonalité sort en la mineur (i bVI bIII bVII i), c'est pourtant la boucle pop
@@ -77,8 +89,11 @@ class Harmonie(unittest.TestCase):
         self.assertIn("boucle_pop", h["suites"])
 
     def test_pas_de_trait_rapide(self):
-        f = {"basse": None, "harmonie": None, "gamme": None, "rythme": None, "tempo": {"bpm": 200.0, "ressenti": 100.0}}
+        f = {"basse": None, "harmonie": None, "gamme": None, "rythme": None, "tempo": {"bpm": 200.0}}
         self.assertNotIn("rapide", sq.traits(f))
+        for bpm in (136.0, 61.2, 73.0):  # Beat It ; un rap compté à moitié ; Let It Be : aucun trait de tempo affirmé
+            self.assertEqual(sq.traits({**f, "tempo": {"bpm": bpm}}), [])
+        self.assertNotIn("lent", sq.TRAITS)
         self.assertNotIn("rapide", sq.TRAITS)
 
     def test_trop_peu_d_accords(self):

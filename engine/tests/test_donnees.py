@@ -12,7 +12,7 @@ def brut(id_, descentes=1, bpm=120.0):
     """Des mesures brutes comme celles que l'analyse range : de quoi tout recalculer."""
     return {"version": sq.VERSION, "duree": 30.0, "melodie": None,
             "accords": [["C:maj", 0, 2], ["G:maj", 2, 4], ["A:min", 4, 6], ["F:maj", 6, 8]],
-            "tempo": {"bpm": bpm, "ressenti": bpm, "nb_temps": 60},
+            "tempo": {"bpm": bpm, "nb_temps": 60},
             "basse": {"notes": ["do"], "descentes": descentes, "montees": 0, "conjoints": 0.5, "sauts": 0.1,
                       "chromatisme": 0.1, "nb_intervalles": 20},
             "rythme": {"kick": 0.3, "caisse": 0.2, "charleston": 0.4, "contretemps": 0.3, "air": 0.5},
@@ -43,11 +43,11 @@ class JeuDeDonnees(unittest.TestCase):
     def test_recalculer_remet_les_colonnes_aux_regles_du_moment(self):
         donnees.enregistrer(sq.deriver(brut(1, bpm=136.0)))
         with donnees.connexion() as c:
-            c.execute("UPDATE morceaux SET tempo_ressenti = 1 WHERE id = 1")
+            c.execute("UPDATE morceaux SET bpm = 1 WHERE id = 1")
             c.execute("DELETE FROM traits WHERE morceau_id = 1")
         self.assertEqual(donnees.recalculer(), 1)
         with donnees.connexion() as c:
-            self.assertEqual(c.execute("SELECT tempo_ressenti FROM morceaux WHERE id = 1").fetchone()[0], 68.0)
+            self.assertEqual(c.execute("SELECT bpm FROM morceaux WHERE id = 1").fetchone()[0], 136.0)
             self.assertGreater(c.execute("SELECT COUNT(*) FROM traits WHERE morceau_id = 1").fetchone()[0], 0)
 
     def test_morceaux_avec_un_trait_et_filtre_des_emergents(self):

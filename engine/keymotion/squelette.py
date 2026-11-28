@@ -44,13 +44,15 @@ def mesurer_temps(chemin):
 def decrire_tempo(temps):
     if temps is None:
         return None
-    bpm = 60.0 / float(np.median(np.diff(temps)))
-    return {"bpm": round(bpm, 1), "ressenti": ressenti(bpm), "nb_temps": int(len(temps))}
-
-
-def ressenti(bpm):
-    # Au-delà de 130, on ressent souvent la moitié : Someone Like You, compté 136, se vit à 68.
-    return round(bpm / 2 if bpm >= 130 else bpm, 1)
+    ecarts = np.diff(temps)
+    habituel = float(np.median(ecarts))
+    # La moyenne des écarts proches de l'écart habituel : l'écart médian seul est arrondi au 1/50 s par Beat This!
+    # (les tempos tombaient en escalier : 130,4 ; 136,4 ; 142,9…), et un temps manqué ne doit pas compter.
+    proches = ecarts[np.abs(ecarts - habituel) <= 0.25 * habituel]
+    bpm = 60.0 / float(proches.mean() if len(proches) else habituel)
+    # On ne choisit pas entre le tempo compté et sa moitié : les deux lectures existent (Zombie 165 ou 83),
+    # et la comparaison des tempos les accepte toutes les deux (veine.similarites).
+    return {"bpm": round(bpm, 1), "nb_temps": int(len(temps))}
 
 
 # --- Harmonie ------------------------------------------------------------
@@ -290,8 +292,8 @@ TRAITS = {  # id : (couche, ce que ça veut dire, en mots simples)
     "syncope": ("rythme", "beaucoup de coups entre les temps"),
     "aere": ("rythme", "une production aérée, avec de l'espace"),
     "dense": ("rythme", "une production dense, pleine"),
-    "lent": ("tempo", "un tempo lent"),
-    # Pas de trait « rapide » : au-delà de 130, on ne sait pas trancher entre le tempo compté et sa moitié.
+    # Pas de trait de tempo (« lent », « rapide ») : un tempo se lit compté ou à moitié (Zombie 165 ou 83), et le
+    # détecteur compte parfois un rap à 122 à moitié. Le tempo ne parle que par la ressemblance, qui accepte les deux lectures.
 }
 
 # Les mêmes phrases pour l'appli, qui est en anglais. Un test vérifie qu'aucun trait n'en manque.
@@ -316,7 +318,6 @@ TRAITS_EN = {
     "syncope": "lots of hits between the beats",
     "aere": "an airy production, with space",
     "dense": "a dense, full production",
-    "lent": "a slow tempo",
 }
 LANGUES = ("fr", "en")
 
@@ -357,9 +358,6 @@ def traits(f):
             t.add("aere")
         elif r["air"] <= 0.25:
             t.add("dense")
-    if tp := f["tempo"]:
-        if tp["ressenti"] < 80:
-            t.add("lent")
     return sorted(t)
 
 
@@ -381,13 +379,13 @@ def analyser(chemin):
 
 
 def deriver(f):
-    """Recalcule ce qui dépend de nos règles (suites, tempo ressenti, traits) à partir des mesures gardées.
+    """Recalcule ce qui dépend de nos règles (suites, traits) à partir des mesures gardées.
 
     Seules les mesures coûteuses (accords, tempo compté, basse, rythme) sont en cache :
     changer une règle ne demande pas de réanalyser l'audio.
     """
     accords = f.get("accords") or (f.get("harmonie") or {}).get("accords") or []
-    tempo = dict(f["tempo"], ressenti=ressenti(f["tempo"]["bpm"])) if f.get("tempo") else None
+    tempo = {k: v for k, v in f["tempo"].items() if k != "ressenti"} if f.get("tempo") else None  # « ressenti » : abandonné
     harmonie = decrire_harmonie(accords, 60 / tempo["bpm"] if tempo else None)
     g = {**f, "accords": accords, "tempo": tempo, "harmonie": harmonie,
          "gamme": None if harmonie is None else {"mode": harmonie["tonalite"]["mode"],

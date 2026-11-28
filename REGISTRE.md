@@ -4,6 +4,28 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Le tempo n'est plus divisé par 2 (16 h 51 – 17 h 09)
+
+- **Signalé** : un coéquipier a vu des tempos divisés par 2. Aurian : « on avait déjà réglé le souci, donc à voir ».
+- **Cause** : ma règle du « tempo ressenti », écrite cet après-midi sur un seul exemple (Someone Like You, compté 136, vécu à 68). Elle divisait par 2 tout tempo compté au-delà de 130, soit 31 titres sur les 100 de la base : Beat It (136) et Timber (130) devenaient « lents ». La préparation avait réglé la question (« comparer aux deux » lectures, `docs/preparation/faisabilite.md`) ; ma règle l'a fait revenir.
+- **Trouvé en cherchant les bugs de la même famille** :
+  - le tempo compté tombait en escalier : Beat This! pose ses temps sur une grille de 1/50 s, et on prenait l'écart médian (173 titres, 43 tempos différents) ;
+  - comparer dans la lecture la plus proche inversait la commande « plus lent » : 81 face à 125 se relit 162, donc « plus rapide » ;
+  - un trait « lent » ou « rapide » reste faux même sans la règle, car Beat This! compte parfois à moitié ou au double (17 titres sous 70, 8 au-dessus de 165).
+- **Fait** :
+  - le tempo compté est la moyenne des écarts proches de l'écart habituel : précis, et un temps manqué ne compte pas ;
+  - plus de tempo ressenti : la ressemblance de tempo compare dans la lecture la plus proche (le tempo, sa moitié ou son double), avec 0,15 octave de pénalité quand il faut changer de lecture ;
+  - plus aucun trait de tempo ;
+  - « plus lent » et « plus rapide » comparent les tempos comptés, à 10 % de la médiane des favoris.
+- **Vérifié** :
+  - 46 tests, dont 2 nouveaux : tempo précis malgré l'arrondi et un temps manqué ; deux lectures d'un même tempo reconnues proches ;
+  - plus aucun titre étiqueté « lent » dans le jeu de données ;
+  - « garde cette basse, plus lent » tient ses deux réglages : Lori McKenna (81) et Dylan Gossett (103), contre 125 pour les favoris ;
+  - la playlist à poids égaux ne bouge pas : « Balade » (0,761) et « GTB » (0,703) ; avec la basse à 5, « GTB » (0,742) et Jason Isbell (0,732) passent devant.
+- **Pas refait** : les 173 titres déjà mesurés gardent un tempo arrondi, à 2 ou 3 % près, car l'audio n'est pas gardé.
+- **Doc** : `docs/analyse-du-son.md`, `docs/projet.md`, `engine/README.md` (limites et pièges), et le README (« Où on en est », clé Gradium, chiffres du jeu de données).
+- **Accès IA signalés par Aurian** (Hugging Face, ElevenLabs) : rangés dans une fiche privée hors du dépôt, sans aucune valeur.
+
 ### Chaque couche compte autant au départ, et le test porte sur tout le squelette (16 h 30 – 16 h 49)
 
 - **Demande d'Aurian** :
