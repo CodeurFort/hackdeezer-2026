@@ -1,5 +1,6 @@
 """Tests de la logique du moteur, sans audio : python -m unittest discover -s tests"""
 import unittest
+from unittest import mock
 
 from keymotion import squelette as sq
 from keymotion import serveur as sv
@@ -156,6 +157,27 @@ class Veine(unittest.TestCase):
         self.assertIn("La basse descend", cite)
         self.assertIn("« titre 2 »", cite)  # avant le correctif : « titre 0 », absent de la playlist
 
+    def test_paire_de_test_du_meme_voisinage(self):
+        base = [faux(100 + i, []) for i in range(20)]
+        seeds = [faux(i, ["basse_descend"]) for i in range(3)]
+        avec = faux(10, ["basse_descend"])
+        loin = faux(11, [])            # le plus proche en tempo, mais d'un autre voisinage
+        voisin = faux(12, [], tempo=90)  # un peu moins proche, du même voisinage
+        r = ve.paires_test(seeds, [avec, loin, voisin], base, origines={10: 1, 11: 2, 12: 1})
+        self.assertEqual((r["paires"][0]["sans"], r["paires"][0]["meme_voisinage"]), (12, True))
+        r = ve.paires_test(seeds, [avec, loin], base, origines={10: 1, 11: 2})  # personne du même voisinage
+        self.assertEqual((r["paires"][0]["sans"], r["paires"][0]["meme_voisinage"]), (11, False))
+
+    def test_les_paires_ne_reutilisent_pas_un_titre(self):
+        base = [faux(100 + i, []) for i in range(20)]
+        seeds = [faux(i, ["basse_descend", "aere"]) for i in range(3)]
+        c = [faux(10, ["basse_descend", "aere"]), faux(11, []), faux(12, ["aere"]), faux(13, [])]
+        paires = ve.paires_test(seeds, c, base)["paires"]
+        self.assertEqual(len(paires), 2)
+        ids = [i for p in paires for i in (p["avec"], p["sans"])]
+        self.assertEqual(len(ids), len(set(ids)))  # avant le correctif : 10 et 11 dans les deux paires
+        self.assertEqual(len(ve.paires_test(seeds, c[:2], base)["paires"]), 1)  # pas assez de titres neufs : une seule paire
+
     def test_commande_en_anglais(self):
         r = ve.lire_commande("Keep this bass, try something slower")
         self.assertEqual((r["garder"], r["tempo"], r["air"]), (["basse"], "plus_lent", None))
@@ -202,6 +224,31 @@ class Candidats(unittest.TestCase):
         garde = sv.dedoublonner([t(1, "LES DIAMANTS DE BOKASSA", "Ninho"), t(2, "Les diamants de Bokassa", "NINHO"),
                                  t(3, "Dedans", "L2B")])
         self.assertEqual([x["id"] for x in garde], [1, 3])
+
+    def test_petite_fiche_d_un_artiste_connu_exclue(self):
+        seeds = [{"artist": {"id": 1, "name": "Ninho"}}]
+        listes = [[{"id": 2, "name": "Guy2Bezbar", "nb_fan": 566907}], [{"id": 3, "name": "Guy2bezbar", "nb_fan": 5000},
+                                                                       {"id": 4, "name": "Fallon", "nb_fan": 5108}]]
+        self.assertEqual([a["id"] for a in sv.choisir_artistes(listes, seeds)], [4])
+        self.assertEqual([a["id"] for a in sv.choisir_artistes([[{"id": 3, "name": "Guy2bezbar", "nb_fan": 5000}]], seeds,
+                                                               celebres={"guy2bezbar"})], [])  # connu par la base
+
+    def test_le_titre_d_un_emergent_est_le_sien_pas_un_featuring(self):
+        top = [{"id": 1, "title": "HELLO (feat. JEY BROWNIE & Josman)", "preview": "u", "artist": {"id": 11026886, "name": "Guy2Bezbar"}},
+               {"id": 2, "title": "Mon titre", "preview": "", "artist": {"id": 77, "name": "Jey Brownie"}},
+               {"id": 3, "title": "Mon autre titre", "preview": "u", "artist": {"id": 77, "name": "Jey Brownie"}}]
+        with mock.patch.object(sv.deezer, "top", lambda id_artiste, limite: top):
+            self.assertEqual(sv.titre_de({"id": 77, "name": "Jey Brownie"})["id"], 3)  # ni le featuring, ni le titre sans extrait
+            self.assertIsNone(sv.titre_de({"id": 5, "name": "Personne"}))
+
+    def test_homonyme_celebre_cherche_sur_deezer(self):
+        recherche = {"Guy2bezbar": [{"id": 2, "name": "Guy2Bezbar", "nb_fan": 566907}],
+                     "Fallon": [{"id": 4, "name": "Fallon", "nb_fan": 5108}, {"id": 9, "name": "Jimmy Fallon", "nb_fan": 900000}]}
+        with mock.patch.object(sv.deezer, "appel", lambda chemin, q, limit: {"data": recherche[q]}), \
+             mock.patch.object(sv.donnees, "noter_artistes", lambda artistes: None):
+            gardes = sv.sans_homonyme_celebre([{"id": 3, "name": "Guy2bezbar", "nb_fan": 18461},
+                                               {"id": 4, "name": "Fallon", "nb_fan": 5108}])
+        self.assertEqual([a["id"] for a in gardes], [4])  # « Jimmy Fallon » n'est pas un homonyme de « Fallon »
 
     def test_meme_nom_autre_fiche_exclu(self):
         seeds = [{"artist": {"id": 8673550, "name": "Vacra"}}]

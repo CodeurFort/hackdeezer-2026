@@ -12,11 +12,14 @@ POST /retour       {"personne", "trait", "avec", "sans", "garde"} → note un es
 GET  /retours                                                → le bilan du test d'écoute
 GET  /donnees                                                → le résumé du jeu de données
 GET  /donnees/trait?nom=basse_descend&emergents=1            → les morceaux qui ont ce trait
+GET  /recherche?q=…                                          → la recherche Deezer (pour la page du test)
+GET  /test                                                   → la page du test d'écoute
 """
 import argparse
 import json
 import os
 import time
+from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -39,10 +42,15 @@ def construire_base(n):
     return len(base())
 
 
-def choisir_artistes(listes, titres_seeds):
-    """Chacun son tour dans chaque liste de proches : les artistes sous EMERGENT_MAX fans, ni déjà vus ni ceux de l'auditeur."""
+def choisir_artistes(listes, titres_seeds, celebres=()):
+    """Chacun son tour dans chaque liste de proches : les artistes sous EMERGENT_MAX fans, ni déjà vus ni ceux de l'auditeur.
+
+    Une petite fiche d'un artiste connu (« Guy2bezbar », quand « Guy2Bezbar » a 566 907 fans) n'est pas émergente :
+    on écarte tout nom porté par une fiche à EMERGENT_MAX fans ou plus, vue dans ces listes ou dans `celebres`.
+    """
     vus_ids = {t["artist"]["id"] for t in titres_seeds}
     vus_noms = {deezer.nom_simple(t["artist"]["name"]) for t in titres_seeds}
+    vus_noms |= set(celebres) | {deezer.nom_simple(a["name"]) for l in listes for a in l if a.get("nb_fan", 0) >= EMERGENT_MAX}
     retenus = []
     for rang in range(max(map(len, listes), default=0)):
         for l in listes:
@@ -57,23 +65,56 @@ def choisir_artistes(listes, titres_seeds):
     return retenus
 
 
+def sans_homonyme_celebre(artistes):
+    """Écarte les petites fiches d'artistes connus, même jamais vus : on cherche chaque nom sur Deezer, et une fiche
+    du même nom à EMERGENT_MAX fans ou plus le disqualifie (« Guy2bezbar », 18 461 fans, face à « Guy2Bezbar », 566 907).
+    Les fiches trouvées entrent dans le jeu de données : la fois suivante, `noms_celebres` les connaît."""
+    gardes = []
+    for a in artistes:
+        trouves = deezer.appel("/search/artist", q=a["name"], limit=5).get("data", [])
+        donnees.noter_artistes(trouves)
+        if not any(deezer.nom_simple(x["name"]) == deezer.nom_simple(a["name"]) and x.get("nb_fan", 0) >= EMERGENT_MAX
+                   for x in trouves):
+            gardes.append(a)
+    return gardes
+
+
+def titre_de(artiste):
+    """Le titre le plus écouté dont l'artiste est l'artiste principal.
+
+    Le « top » d'un artiste peut commencer par un featuring sur le morceau d'un autre, souvent plus connu :
+    « HELLO (feat. JEY BROWNIE & Josman) » est un titre de Guy2Bezbar (566 981 fans). Le prendre ferait passer
+    une star pour émergente, avec le nombre de fans de l'artiste invité.
+    """
+    return next((t for t in deezer.top(artiste["id"], 5) if t["artist"]["id"] == artiste["id"] and t.get("preview")), None)
+
+
 def candidats_emergents(titres_seeds):
-    """Les artistes proches de ceux de l'auditeur qui ont moins de EMERGENT_MAX fans, et leur titre le plus écouté."""
+    """Les artistes proches de ceux de l'auditeur qui ont moins de EMERGENT_MAX fans, et leur titre le plus écouté.
+
+    Renvoie aussi, pour chaque titre candidat, l'artiste de l'auditeur dont il est le voisin (son « origine ») :
+    le test d'écoute s'en sert pour comparer deux titres du même voisinage, donc de genre proche.
+    """
     exclus = {t["artist"]["id"] for t in titres_seeds}
-    cercle1 = [deezer.proches(a) for a in dict.fromkeys(t["artist"]["id"] for t in titres_seeds)]
+    sources = list(dict.fromkeys(t["artist"]["id"] for t in titres_seeds))
+    cercle1 = [deezer.proches(a) for a in sources]
     # Les proches d'artistes connus sont souvent connus : on ajoute les proches des moins suivis du premier cercle.
-    moins_suivis = sorted((a for l in cercle1 for a in l if a["id"] not in exclus), key=lambda a: a.get("nb_fan", 0))[:6]
-    listes = cercle1 + [deezer.proches(a["id"]) for a in moins_suivis]
+    moins_suivis = sorted(((a, s) for s, l in zip(sources, cercle1) for a in l if a["id"] not in exclus),
+                          key=lambda x: x[0].get("nb_fan", 0))[:6]
+    listes = cercle1 + [deezer.proches(a["id"]) for a, _ in moins_suivis]
+    origines_listes = sources + [s for _, s in moins_suivis]
     donnees.noter_artistes([a for l in listes for a in l])  # leur nombre de fans, pour le jeu de données
-    retenus = choisir_artistes(listes, titres_seeds)
-    titres, vus = [], set()
+    retenus = choisir_artistes(listes, titres_seeds, donnees.noms_celebres(EMERGENT_MAX))
+    retenus = sans_homonyme_celebre(retenus[:N_CANDIDATS + 4])
+    titres, vus, origines = [], set(), {}
     for a in retenus[:N_CANDIDATS]:
-        t = next(iter(deezer.top(a["id"], 1)), None)
-        if t and t.get("preview") and deezer.nom_simple(t["title"]) not in vus:  # un featuring peut être le top de deux artistes
+        t = titre_de(a)
+        if t and deezer.nom_simple(t["title"]) not in vus:
             vus.add(deezer.nom_simple(t["title"]))
             t["artist"] = {**t["artist"], **{k: a[k] for k in ("picture_medium", "picture_xl", "nb_fan") if k in a}}
             titres.append(t)
-    return titres
+            origines[t["id"]] = next(o for l, o in zip(listes, origines_listes) if any(x["id"] == a["id"] for x in l))
+    return titres, origines
 
 
 def dedoublonner(titres):
@@ -108,7 +149,7 @@ def route_playlist(corps):
     debut = time.monotonic()
     langue = _langue(corps)
     titres = _seeds(corps.get("seeds"))
-    candidats = candidats_emergents(titres)
+    candidats, _ = candidats_emergents(titres)
     sq = cache.squelettes(titres + candidats)
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
     cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
@@ -124,10 +165,11 @@ def route_playlist(corps):
 def route_test(corps):
     langue = _langue(corps)
     titres = _seeds(corps.get("seeds"))
-    candidats = candidats_emergents(titres)
+    candidats, origines = candidats_emergents(titres)
     sq = cache.squelettes(titres + candidats)
     res = veine.paires_test([sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]],
-                            [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]], base(), langue=langue)
+                            [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]], base(), langue=langue,
+                            origines=origines)
     par_id = {t["id"]: t for t in candidats}
     for p in res["paires"]:
         p["avec"], p["sans"] = par_id[p["avec"]], par_id[p["sans"]]
@@ -140,6 +182,7 @@ def route_retour(corps):
     return donnees.bilan_retours()
 
 
+PAGE_TEST = Path(__file__).with_name("test.html")
 ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour}
 
 
@@ -161,10 +204,25 @@ class Api(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self._entetes(204)
 
+    def _page(self, chemin):
+        corps = chemin.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(corps)))
+        self.end_headers()
+        self.wfile.write(corps)
+
     def do_GET(self):
         url = urllib.parse.urlsplit(self.path)
         q = dict(urllib.parse.parse_qsl(url.query))
-        if url.path == "/sante":
+        if url.path == "/test":
+            self._page(PAGE_TEST)
+        elif url.path == "/recherche" and q.get("q"):
+            try:
+                self._repondre(200, {"titres": deezer.appel("/search", q=q["q"][:100], limit=12).get("data", [])})
+            except deezer.ErreurDeezer as e:
+                self._repondre(502, {"erreur": str(e)})
+        elif url.path == "/sante":
             self._repondre(200, {"ok": True, "base": len(base()), "emergent_max": EMERGENT_MAX})
         elif url.path == "/donnees":
             self._repondre(200, donnees.resume())

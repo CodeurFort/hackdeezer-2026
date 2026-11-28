@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Test d'écoute · Keymotion</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%228%22 fill=%22%23A238FF%22/%3E%3C/svg%3E">
+<style>
+  :root {
+    --fond: #0F0D13; --element: #1B191F; --choisi: #29282D; --texte: #FDFCFE; --second: #A9A6AA;
+    --accent: #A238FF; --accent-doux: rgba(162, 56, 255, .16); --rayon: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--fond); color: var(--texte);
+    font: 500 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 28px 16px 64px; }
+  header { margin-bottom: 24px; }
+  .marque { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: 28px; line-height: 1.15; margin: 6px 0 8px; letter-spacing: -.02em; }
+  h2 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 0 0 14px; }
+  .second { color: var(--second); }
+  .petit { font-size: 13px; }
+  .carte { background: var(--element); border-radius: var(--rayon); padding: 18px; margin-bottom: 14px; }
+  label { display: block; font-size: 13px; color: var(--second); margin-bottom: 6px; }
+  input[type=text], input[type=search] {
+    width: 100%; min-height: 50px; border: 1px solid transparent; border-radius: 25px; padding: 0 20px;
+    background: var(--choisi); color: var(--texte); font: inherit; outline: none;
+  }
+  input:focus-visible { border-color: var(--accent); }
+  button {
+    font: inherit; font-weight: 700; color: #fff; background: var(--accent); border: 0; border-radius: 25px;
+    min-height: 50px; padding: 0 22px; cursor: pointer;
+  }
+  button.secondaire { background: var(--choisi); color: var(--texte); }
+  button.mince { min-height: 36px; padding: 0 14px; font-size: 14px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--texte); outline-offset: 2px; }
+  .large { width: 100%; }
+  .ligne { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .ligne + .ligne { border-top: 1px solid var(--choisi); }
+  .ligne img { width: 48px; height: 48px; border-radius: 8px; flex: none; background: var(--choisi); }
+  .ligne .texte { flex: 1; min-width: 0; }
+  .ligne .titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ligne .artiste { font-size: 13px; color: var(--second); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rond {
+    width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; flex: none;
+    background: var(--choisi); color: var(--texte); display: grid; place-items: center;
+  }
+  .rond svg { width: 16px; height: 16px; fill: currentColor; }
+  .choix { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+  .puce { background: var(--accent-doux); color: var(--texte); border-radius: 999px; padding: 6px 8px 6px 14px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .puce button { min-height: 26px; width: 26px; padding: 0; border-radius: 50%; background: transparent; color: var(--second); font-size: 18px; line-height: 1; }
+  .paire { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .titre-cache { background: var(--element); border-radius: var(--rayon); padding: 18px 14px; text-align: center; }
+  .titre-cache .lettre { font-size: 40px; font-weight: 800; line-height: 1; margin: 6px 0 14px; }
+  .titre-cache .rond { margin: 0 auto 12px; width: 56px; height: 56px; background: var(--accent); color: #fff; }
+  .titre-cache .rond svg { width: 20px; height: 20px; }
+  .barre { height: 4px; background: var(--choisi); border-radius: 2px; overflow: hidden; }
+  .barre i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .boutons .large { grid-column: 1 / -1; }
+  .revelation { border: 1px solid var(--accent); }
+  .revelation strong { color: var(--accent); }
+  .chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; margin: 12px 0; }
+  .chiffres b { display: block; font-size: 28px; }
+  .erreur { color: #FF8A8A; }
+  .attente { display: flex; align-items: center; gap: 14px; }
+  .roue { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--choisi); border-top-color: var(--accent); animation: tour .9s linear infinite; flex: none; }
+  @keyframes tour { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { .roue { animation-duration: 3s; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="marque">Keymotion</div>
+    <h1>Test d'écoute</h1>
+    <p class="second">Tu choisis des morceaux que tu aimes vraiment. Tu écoutes ensuite deux titres d'artistes émergents, sans savoir qui ils sont, et tu gardes celui que tu ajouterais à ta playlist, ou aucun. Après ton choix, on te dit ce que l'un des deux partage avec tes favoris.</p>
+  </header>
+
+  <section id="debut">
+    <div class="carte">
+      <label for="personne">Qui écoute ? Un repère, pas ton vrai nom</label>
+      <input id="personne" type="text" placeholder="P1" maxlength="20" autocomplete="off">
+    </div>
+
+    <div class="carte">
+      <h2>Tes favoris</h2>
+      <p class="second petit">3 à 5 morceaux que tu écoutes en boucle.</p>
+      <div class="choix" id="choisis" aria-live="polite"></div>
+      <label for="recherche">Chercher sur Deezer</label>
+      <input id="recherche" type="search" placeholder="Un titre, un artiste" autocomplete="off">
+      <div id="resultats" aria-live="polite"></div>
+    </div>
+
+    <button id="preparer" class="large" disabled>Préparer mes paires</button>
+    <p class="second petit" style="margin-top:10px">La première fois, le moteur écoute une vingtaine d'extraits : compte une minute environ.</p>
+  </section>
+
+  <section id="attente" hidden>
+    <div class="carte attente" role="status">
+      <div class="roue" aria-hidden="true"></div>
+      <div>
+        <div>J'écoute tes favoris et leurs voisins…</div>
+        <div class="second petit">Accords, basse, rythme et tempo de chaque extrait.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ecoute" hidden>
+    <p class="second" id="compteur"></p>
+    <div class="paire">
+      <div class="titre-cache">
+        <div class="second petit">Titre</div>
+        <div class="lettre">A</div>
+        <button class="rond" data-lettre="A" aria-label="Écouter le titre A"></button>
+        <div class="barre"><i id="barreA"></i></div>
+      </div>
+      <div class="titre-cache">
+        <div class="second petit">Titre</div>
+        <div class="lettre">B</div>
+        <button class="rond" data-lettre="B" aria-label="Écouter le titre B"></button>
+        <div class="barre"><i id="barreB"></i></div>
+      </div>
+    </div>
+    <div class="boutons" id="boutons">
+      <button data-garde="A">Je garde A</button>
+      <button data-garde="B">Je garde B</button>
+      <button class="secondaire large" data-garde="aucun">Aucun des deux</button>
+    </div>
+    <div class="carte revelation" id="revelation" hidden></div>
+    <button id="suivante" class="large" hidden>Paire suivante</button>
+  </section>
+
+  <section id="fin" hidden>
+    <div class="carte">
+      <h2 id="merci"></h2>
+      <p id="perso"></p>
+    </div>
+    <div class="carte">
+      <h2>Toutes les personnes</h2>
+      <div class="chiffres">
+        <div><b id="nAvec">0</b><span class="second petit">ont gardé le titre de leur veine</span></div>
+        <div><b id="nSans">0</b><span class="second petit">ont gardé l'autre</span></div>
+        <div><b id="nAucun">0</b><span class="second petit">n'ont gardé aucun des deux</span></div>
+      </div>
+      <p class="second petit" id="global"></p>
+    </div>
+    <button id="recommencer" class="large">Personne suivante</button>
+  </section>
+
+  <p class="erreur" id="erreur" role="alert" hidden></p>
+</main>
+
+<script>
+const LECTURE = '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 16 16"><path d="M4 2h3v12H4zM9 2h3v12H9z"/></svg>';
+const etat = { personne: '', favoris: [], paires: [], i: 0, gardes: 0, reponses: 0 };
+const $ = (s) => document.querySelector(s);
+// Deux versions d'un même morceau ont des identifiants différents : on compare titre et artiste, comme le moteur.
+const cle = (t) => `${t.title}|${t.artist.name}`.normalize('NFKD').toLowerCase().replace(/[^a-z0-9|]/g, '');
+const audio = new Audio();
+let bouton = null, barre = null;
+
+function montrer(id) {
+  document.querySelectorAll('main > section').forEach((s) => { s.hidden = s.id !== id; });
+  document.querySelector('header p').hidden = id !== 'debut'; // pendant l'écoute, rien ne distrait
+  window.scrollTo(0, 0);
+}
+function erreur(message) {
+  const e = $('#erreur');
+  e.textContent = message || '';
+  e.hidden = !message;
+}
+async function appel(chemin, corps) {
+  const res = await fetch(chemin, corps ? { method: 'POST', body: JSON.stringify(corps) } : undefined);
+  const donnees = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(donnees.erreur || `Le moteur a répondu ${res.status}`);
+  return donnees;
+}
+
+// --- Lecture : un seul extrait à la fois -------------------------------------
+function arreter() {
+  audio.pause();
+  if (bouton) bouton.innerHTML = LECTURE;
+  if (barre) barre.style.width = '0';
+  bouton = barre = null;
+}
+let erreurAudio = false;
+function erreurDeLecture(message) { arreter(); erreurAudio = true; erreur(message); }
+function jouer(url, b, nouvelleBarre) {
+  if (bouton === b) return arreter();
+  arreter();
+  audio.src = url;
+  bouton = b; barre = nouvelleBarre || null;
+  b.innerHTML = PAUSE;
+  // Si la lecture est refusée, l'icône revient à « lecture » : la page ne fait jamais croire qu'un silence se joue.
+  // AbortError = on a lancé l'autre titre entre-temps : ce n'est pas une erreur.
+  audio.play().catch((e) => {
+    if (bouton === b && e.name !== 'AbortError') erreurDeLecture(`L'extrait ne se lance pas (${e.name}). Appuie de nouveau sur lecture.`);
+  });
+}
+audio.addEventListener('playing', () => { if (erreurAudio) { erreurAudio = false; erreur(''); } });
+audio.addEventListener('error', () => { if (bouton) erreurDeLecture("Cet extrait ne se charge pas. Réessaie, ou écoute l'autre titre."); });
+audio.addEventListener('timeupdate', () => {
+  if (barre && audio.duration) barre.style.width = `${(100 * audio.currentTime) / audio.duration}%`;
+});
+audio.addEventListener('ended', arreter);
+
+// --- Les favoris -----------------------------------------------------------
+function afficherChoisis() {
+  const zone = $('#choisis');
+  zone.innerHTML = '';
+  for (const t of etat.favoris) {
+    const puce = document.createElement('span');
+    puce.className = 'puce';
+    puce.textContent = `${t.title} — ${t.artist.name}`;
+    const x = document.createElement('button');
+    x.setAttribute('aria-label', `Retirer ${t.title}`);
+    x.textContent = '×';
+    x.onclick = () => { etat.favoris = etat.favoris.filter((f) => f.id !== t.id); afficherChoisis(); };
+    puce.append(x);
+    zone.append(puce);
+  }
+  const n = etat.favoris.length;
+  $('#preparer').disabled = n < 3;
+  $('#preparer').textContent = n < 3 ? `Choisis encore ${3 - n} morceau${3 - n > 1 ? 'x' : ''}` : 'Préparer mes paires';
+}
+function ligne(t) {
+  const div = document.createElement('div');
+  div.className = 'ligne';
+  const image = document.createElement('img');
+  image.alt = '';
+  image.src = t.album.cover_small || t.album.cover_medium;
+  const texte = document.createElement('div');
+  texte.className = 'texte';
+  const titre = document.createElement('div');
+  titre.className = 'titre';
+  titre.textContent = t.title;
+  const artiste = document.createElement('div');
+  artiste.className = 'artiste';
+  artiste.textContent = t.artist.name;
+  texte.append(titre, artiste);
+  div.append(image, texte);
+  const ecouter = document.createElement('button');
+  ecouter.className = 'rond';
+  ecouter.setAttribute('aria-label', `Écouter ${t.title}`);
+  ecouter.innerHTML = LECTURE;
+  ecouter.onclick = () => jouer(t.preview, ecouter);
+  const ajouter = document.createElement('button');
+  ajouter.className = 'mince';
+  const deja = etat.favoris.some((f) => cle(f) === cle(t));
+  ajouter.textContent = deja ? 'Déjà choisi' : 'Ajouter';
+  ajouter.disabled = deja || etat.favoris.length >= 5;
+  ajouter.onclick = () => {
+    if (etat.favoris.some((f) => cle(f) === cle(t)) || etat.favoris.length >= 5) return;
+    etat.favoris.push(t);
+    afficherChoisis();
+    ajouter.textContent = 'Choisi';
+    ajouter.disabled = true;
+  };
+  div.append(ecouter, ajouter);
+  return div;
+}
+let minuterie = null, derniere = 0;
+$('#recherche').addEventListener('input', (e) => {
+  clearTimeout(minuterie);
+  const q = e.target.value.trim();
+  const zone = $('#resultats');
+  // On ne laisse jamais cliquables les résultats d'une recherche précédente.
+  zone.innerHTML = q.length < 2 ? '' : '<p class="second petit" style="margin-top:12px">Recherche…</p>';
+  delete zone.dataset.q;
+  if (q.length < 2) return;
+  const numero = ++derniere;
+  minuterie = setTimeout(async () => {
+    try {
+      erreur('');
+      const { titres } = await appel(`/recherche?q=${encodeURIComponent(q)}`);
+      if (numero !== derniere) return; // une recherche plus récente est partie : sa réponse seule compte
+      zone.innerHTML = '';
+      zone.dataset.q = q;
+      if (!titres.length) zone.innerHTML = '<p class="second petit" style="margin-top:12px">Rien trouvé.</p>';
+      for (const t of titres) if (t.preview) zone.append(ligne(t));
+    } catch (err) { erreur(`Recherche impossible : ${err.message}`); }
+  }, 300);
+});
+
+// --- Les paires --------------------------------------------------------------
+$('#preparer').onclick = async () => {
+  etat.personne = $('#personne').value.trim() || 'sans repère';
+  arreter(); erreur(''); montrer('attente');
+  try {
+    const { paires } = await appel('/test-ecoute', { seeds: etat.favoris.map((t) => t.id), langue: 'fr' });
+    if (!paires.length) {
+      montrer('debut');
+      return erreur("Aucun trait assez marqué dans ces favoris : ajoute un ou deux morceaux que tu aimes pour la même raison, puis réessaie.");
+    }
+    // A ou B : tiré au hasard pour chaque paire, pour que la place ne trahisse rien.
+    etat.paires = paires.map((p) => ({ ...p, aEstAvec: Math.random() < 0.5 }));
+    etat.i = 0; etat.gardes = 0; etat.reponses = 0;
+    afficherPaire();
+  } catch (err) {
+    montrer('debut');
+    erreur(`Le moteur n'a pas pu préparer les paires : ${err.message}`);
+  }
+};
+function titreDe(p, lettre) { return (lettre === 'A') === p.aEstAvec ? p.avec : p.sans; }
+function afficherPaire() {
+  const p = etat.paires[etat.i];
+  montrer('ecoute');
+  $('#compteur').textContent = `Paire ${etat.i + 1} sur ${etat.paires.length}. Écoute les deux, dans l'ordre que tu veux.`;
+  for (const b of document.querySelectorAll('.titre-cache .rond')) {
+    b.innerHTML = LECTURE;
+    b.onclick = () => jouer(titreDe(p, b.dataset.lettre).preview, b, $(`#barre${b.dataset.lettre}`));
+  }
+  $('#barreA').style.width = $('#barreB').style.width = '0';
+  $('#boutons').hidden = false;
+  document.querySelectorAll('#boutons button').forEach((b) => { b.disabled = false; });
+  $('#revelation').hidden = true;
+  $('#suivante').hidden = true;
+}
+document.querySelectorAll('#boutons button').forEach((b) => {
+  b.onclick = async () => {
+    const p = etat.paires[etat.i];
+    const lettre = b.dataset.garde === 'aucun' ? null : b.dataset.garde;
+    const garde = lettre ? titreDe(p, lettre).id : null;
+    document.querySelectorAll('#boutons button').forEach((x) => { x.disabled = true; });
+    arreter();
+    try {
+      await appel('/retour', { personne: etat.personne, trait: p.trait, avec: p.avec.id, sans: p.sans.id, garde,
+                               note: `A = ${p.aEstAvec ? 'avec' : 'sans'} le trait${p.meme_voisinage ? ', même voisinage' : ''}` });
+    } catch (err) {
+      document.querySelectorAll('#boutons button').forEach((x) => { x.disabled = false; });
+      return erreur(`Réponse non enregistrée : ${err.message}`);
+    }
+    etat.reponses += 1;
+    if (garde === p.avec.id) etat.gardes += 1;
+    const lettreAvec = p.aEstAvec ? 'A' : 'B';
+    const r = $('#revelation');
+    r.innerHTML = '';
+    const ligne1 = document.createElement('p');
+    ligne1.innerHTML = `Le titre qui partage ta veine était <strong>${lettreAvec}</strong> : `;
+    ligne1.append(`${p.avec.title} — ${p.avec.artist.name}. Ce qu'il a en commun avec tes favoris : ${p.phrase}.`);
+    const ligne2 = document.createElement('p');
+    ligne2.className = 'second petit';
+    ligne2.textContent = `L'autre (${lettreAvec === 'A' ? 'B' : 'A'}) : ${p.sans.title} — ${p.sans.artist.name}.`;
+    r.append(ligne1, ligne2);
+    r.hidden = false;
+    $('#boutons').hidden = true;
+    $('#suivante').hidden = false;
+    $('#suivante').textContent = etat.i + 1 < etat.paires.length ? 'Paire suivante' : 'Voir le résultat';
+  };
+});
+$('#suivante').onclick = async () => {
+  etat.i += 1;
+  if (etat.i < etat.paires.length) return afficherPaire();
+  montrer('fin');
+  $('#merci').textContent = `Merci, ${etat.personne}.`;
+  $('#perso').textContent = `Tu as gardé le titre de ta veine ${etat.gardes} fois sur ${etat.reponses}.`;
+  try {
+    const b = await appel('/retours');
+    $('#nAvec').textContent = b.avec;
+    $('#nSans').textContent = b.sans;
+    $('#nAucun').textContent = b.aucun;
+    $('#global').textContent = `${b.essais} essai${b.essais > 1 ? 's' : ''}, ${b.personnes} personne${b.personnes > 1 ? 's' : ''}.`;
+  } catch (err) { erreur(`Bilan indisponible : ${err.message}`); }
+};
+$('#recommencer').onclick = () => {
+  etat.favoris = []; etat.paires = []; $('#personne').value = ''; $('#recherche').value = '';
+  $('#resultats').innerHTML = ''; afficherChoisis(); erreur(''); montrer('debut');
+};
+afficherChoisis();
+</script>
+</body>
+</html>

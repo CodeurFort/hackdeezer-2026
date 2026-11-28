@@ -175,17 +175,27 @@ def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, la
     return {"veine": ve, "profil": prof, "aimes": ids_aimes, "emergents": emergents, "reglages": notes}
 
 
-def paires_test(seeds, candidats, base, n=3, langue="fr"):
-    """Pour le test d'écoute : deux titres proches en tempo et en densité, dont un seul a le trait de ta veine."""
+def paires_test(seeds, candidats, base, n=3, langue="fr", origines=None):
+    """Pour le test d'écoute : deux titres proches, dont un seul a le trait de ta veine.
+
+    Le titre « sans » vient de préférence du même voisinage d'artistes que le titre « avec » (même `origine`),
+    donc d'un genre proche, puis il est le plus proche en tempo ressenti, en air et en contretemps.
+    """
+    origines = origines or {}
     ve = veine(seeds, frequences(base), langue=langue)
     prof = profil(seeds)
-    paires = []
+    paires, entendus = [], set()  # chaque paire apporte deux titres neufs : réentendre un titre fausserait la réponse
     for v in ve[:n]:
-        mesures = sorted((c for c in candidats if mesurable(c, v["trait"])), key=lambda c: -proximite(c, prof))
+        mesures = sorted((c for c in candidats if mesurable(c, v["trait"]) and c["id"] not in entendus),
+                         key=lambda c: -proximite(c, prof))
         avec = next((c for c in mesures if v["trait"] in c["traits"]), None)
-        sans = next((c for c in mesures if v["trait"] not in c["traits"]
-                     and avec and nom_simple(c["artiste"]["nom"]) != nom_simple(avec["artiste"]["nom"])), None)
+        sans_possibles = [c for c in mesures if v["trait"] not in c["traits"]
+                          and avec and nom_simple(c["artiste"]["nom"]) != nom_simple(avec["artiste"]["nom"])]
+        meme_voisinage = [c for c in sans_possibles if avec and origines.get(c["id"]) == origines.get(avec["id"]) is not None]
+        sans = next(iter(meme_voisinage or sans_possibles), None)
         if avec and sans:
+            entendus |= {avec["id"], sans["id"]}
             paires.append({"trait": v["trait"], "phrase": v["phrase"], "avec": avec["id"], "sans": sans["id"],
+                           "meme_voisinage": bool(meme_voisinage),
                            "proximite": [round(proximite(avec, prof), 2), round(proximite(sans, prof), 2)]})
     return {"veine": ve, "paires": paires}

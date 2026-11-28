@@ -4,6 +4,32 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### La page du test d'écoute, et cinq défauts trouvés en la jouant (16 h 00 – 16 h 16)
+
+- **Demande d'Aurian** : « après on passe au test ».
+- **Fait** : la page `http://localhost:8787/test`, servie par le moteur (`engine/keymotion/test.html`). Elle déroule le test :
+  - un repère pour la personne (jamais son vrai nom) ;
+  - 3 à 5 favoris, cherchés sur Deezer ;
+  - des paires écoutées à l'aveugle (« Titre A », « Titre B », dans un ordre tiré au hasard), avec le choix A, B ou aucun ;
+  - la révélation du trait, seulement après le choix ;
+  - le bilan de toutes les personnes.
+
+  Les réponses vont dans la table `retours`. Côté moteur :
+  - la paire prend le titre « sans » dans le même voisinage d'artistes que le titre « avec », donc d'un genre proche ;
+  - aucun titre ne sert deux fois.
+- **Joué de bout en bout dans un vrai navigateur**, captures regardées à 390 px et à 1280 × 800 : recherche, favoris, paires, lecture, choix, révélation, bilan.
+- **Trouvé et corrigé en le jouant** :
+  - les résultats d'une ancienne recherche restaient cliquables, et une réponse lente pouvait écraser une recherche plus récente ;
+  - le même morceau s'ajoutait plusieurs fois, sous ses différents identifiants ;
+  - la deuxième paire réutilisait les deux mêmes titres ;
+  - le titre le plus écouté d'un émergent peut être un featuring sur le titre d'une star : « HELLO (feat. JEY BROWNIE & Josman) » est un titre de Guy2Bezbar, 566 981 fans. On ne garde plus qu'un titre dont le candidat est l'artiste principal ;
+  - une petite fiche d'un artiste connu est écartée en cherchant son nom sur Deezer.
+- **Erreur de diagnostic corrigée en route** : j'ai d'abord cru faux les nombres de fans des listes Deezer. Ils sont justes ; le défaut était dans mon code. Après correction, les fans annoncés des 4 artistes des paires correspondent exactement à leurs fiches Deezer.
+- **Non reproduit** : un extrait a refusé une fois de se lancer. La page remet maintenant l'icône sur « lecture » et dit pourquoi.
+- **Mon erreur** : en écrivant cette entrée, mon script a vidé `REGISTRE.md`. Il l'ouvrait en écriture avant de le lire. Le fichier est restauré à partir de la version commitée et de ma copie de 15 h 52 des deux entrées non commitées de l'autre session (mascotte, outils d'avatar). Ce que cette session aurait écrit dans le registre après 15 h 52 est perdu : à vérifier de son côté.
+- **Tests** : 41.
+- **Données** : mes réponses d'essai sont effacées. Quelqu'un a commencé un test à 16 h 12 avec l'ancien code : ses paires peuvent contenir un featuring de star.
+
 ### Seuil à 50 000, code de branchement pour Eugene, compte rendu de l'analyse (15 h 50 – 16 h 00)
 
 - **Demande d'Aurian** :

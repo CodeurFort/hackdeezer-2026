@@ -93,12 +93,31 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `GET /retours` | | `{"essais", "avec", "sans", "aucun", "personnes"}` |
 | `GET /donnees` | | le résumé du jeu de données : morceaux, artistes, fréquence de chaque trait, bilan du test |
 | `GET /donnees/trait?nom=basse_descend&emergents=1` | | les morceaux qui ont ce trait, d'artistes émergents si `emergents=1` |
+| `GET /test` | | la page du test d'écoute |
+| `GET /recherche?q=…` | | la recherche Deezer, pour la page du test (destination fixe, lecture seule) |
 
 ```bash
 curl -X POST localhost:8787/playlist -d '{"seeds": [4273247042, 3757199932, 4358409682, 4382329891, 4049283551], "commande": "garde cette basse, plus lent"}'
 ```
 
 Les objets `tracks` ont la forme du type `Track` de l'appli (`app/mobile/src/lib/deezer.ts`), avec en plus `raisons`, une liste de phrases. Le CORS est ouvert pour l'appli web. Pour un téléphone, il faut l'adresse de l'ordinateur sur le même Wi-Fi, port 8787.
+
+## Le test d'écoute
+
+La page `http://localhost:8787/test` fait passer le test proposé par Codex : est-ce que les gens gardent le titre qui partage leur veine ?
+
+1. La personne se donne un repère (P1, P2… jamais son vrai nom) et choisit 3 à 5 morceaux qu'elle aime vraiment.
+2. Le moteur prépare des paires (`POST /test-ecoute`). Chaque paire réunit deux titres d'artistes émergents :
+   - **du même voisinage** : tous deux proches du même artiste de ses favoris, donc de genre proche ;
+   - **proches en tempo, en air et en contretemps** ;
+   - **dont un seul a le trait** de sa veine.
+
+   Aucun titre ne sert dans deux paires.
+3. Elle écoute « Titre A » et « Titre B » **à l'aveugle**, dans un ordre tiré au hasard, et garde l'un des deux, ou aucun.
+4. **Après son choix seulement**, la page révèle lequel partageait sa veine, et pourquoi.
+5. Chaque réponse entre dans la table `retours`, et l'écran final montre le bilan de toutes les personnes (`GET /retours`).
+
+Si les gens reconnaissent la ressemblance mais gardent souvent l'autre titre, Codex propose de changer le point de départ du produit : laisser l'auditeur montrer le passage qu'il aime, puis chercher autre chose avec ça.
 
 ## Brancher l'appli
 
@@ -145,7 +164,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 - Le tempo ressenti est une estimation. Il n'y a pas de trait « rapide », car au-delà de 130 on ne sait pas trancher entre le tempo compté et sa moitié.
 - Les candidats viennent des artistes proches selon Deezer, pas encore du jeu de données d'Unaite.
 - **« Émergent » veut dire « peu suivi sur Deezer », pas « qui débute ».** Kacey Musgraves (81 981 fans) et Lainey Wilson (58 498), stars de la country américaine, passaient sous l'ancien seuil de 100 000. Le rang de popularité de Deezer ne les distingue pas non plus : 644 504 pour Kacey Musgraves, contre 708 113 pour Fallon et 943 762 pour miki (Deezer Next). Aurian a fixé le seuil à 50 000 le 28 novembre ; on vérifie quand même à la main les 2 artistes proposés. Plus tard : un signal extérieur à Deezer, par exemple le nombre de langues de Wikipédia qui ont une page sur l'artiste.
-- Dans le test d'écoute, le genre n'est pas contrôlé : une paire peut mélanger rap et country.
+- Dans le test d'écoute, le genre est approché par le voisinage d'artistes, pas mesuré. Si aucun titre du même voisinage ne convient, la paire prend le plus proche ailleurs, et le signale (`meme_voisinage: false`).
 
 ## Les pièges qui ont déjà mordu
 
@@ -160,5 +179,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
   - un même morceau peut avoir plusieurs identifiants (trois « LES DIAMANTS DE BOKASSA »).
 
   Comparer par `nom_simple`, jamais seulement par identifiant.
+- **Le titre le plus écouté d'un artiste peut être un featuring sur le morceau d'une star.** « HELLO (feat. JEY BROWNIE & Josman) » est un titre de Guy2Bezbar (566 981 fans). Le moteur le prenait pour celui d'un émergent, et lui collait les 18 461 fans de l'invité. On ne garde qu'un titre dont le candidat est l'artiste principal (`titre_de`).
+- **Un extrait a refusé une fois de se lancer dans le navigateur de test, sans que ce soit reproduit.** La page remet alors l'icône sur « lecture » et dit pourquoi, au lieu de faire croire qu'un silence se joue.
 - **Une règle changée sur un seul exemple casse les cas validés.** Exiger deux descentes de basse, pour écarter un Despacito supposé faux positif, écartait 4 des 5 titres validés à l'oreille. Après chaque changement de règle, on relance les titres validés.
 - **Python** : une `lambda` créée dans une boucle lit ses variables au moment de l'appel. Il faut les figer en argument par défaut (`lambda c, sens=sens: …`).

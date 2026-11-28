@@ -139,6 +139,13 @@ def noter_artistes(artistes):
                       [(a["id"], a["name"], a.get("nb_fan"), _maintenant()) for a in artistes])
 
 
+def noms_celebres(fans_min):
+    """Les noms (simplifiés) des artistes vus avec au moins fans_min fans : une autre fiche du même nom n'est pas émergente."""
+    from .deezer import nom_simple
+    with connexion() as c:
+        return {nom_simple(r["nom"]) for r in c.execute("SELECT nom FROM artistes WHERE nb_fan >= ?", (fans_min,))}
+
+
 def definir_liste(nom, ids):
     with _ecriture, connexion() as c:
         c.execute("DELETE FROM listes WHERE nom = ?", (nom,))

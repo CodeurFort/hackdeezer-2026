@@ -61,6 +61,13 @@ Le moteur, c'est le programme qui écoute et qui choisit. Il est dans [`engine/`
 
 **Attention à « émergent ».** Le moteur juge avec le nombre de fans sur Deezer. Or Kacey Musgraves, une star de la country américaine, n'a que 81 981 fans sur Deezer, parce que son public n'est pas là. Pour le moteur, elle passe pour émergente. Aurian a donc fixé le seuil à 50 000 fans, et on vérifie quand même à la main les deux artistes proposés. Plus tard, il faudra une information extérieure à Deezer.
 
+**Le test d'écoute** vérifie la question la plus importante, posée par Codex : quand on te fait écouter deux titres inconnus et proches, gardes-tu plus souvent celui qui partage ta veine ? La page est sur `http://localhost:8787/test`, sur l'ordinateur qui fait tourner le moteur :
+- tu choisis 3 à 5 morceaux que tu aimes ;
+- tu écoutes deux titres à l'aveugle et tu en gardes un, ou aucun ;
+- ensuite seulement, on te dit lequel partageait ta veine.
+
+Chaque réponse est gardée, et le bilan de tout le monde s'affiche à la fin.
+
 Ce qu'il ne fait pas encore : mesurer la mélodie, reconnaître de façon fiable les boucles de 4 accords, et prendre ses candidats dans le jeu de données d'Unaite. L'appli ne l'appelle pas encore : c'est le prochain branchement.
 
 ## Le squelette du son

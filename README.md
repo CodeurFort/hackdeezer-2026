@@ -32,7 +32,8 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [ ] Appliquer le correctif vérifié [`engine/brancher-l-appli.md`](engine/brancher-l-appli.md) : raisons en anglais, et la commande « Remix ».
 - [x] **Le jeu de données du squelette**, une base SQLite : chaque morceau analysé y entre avec ses informations clés. 120 morceaux et 172 artistes le 28 novembre à 15 h 30 ; le test d'écoute y range ses résultats.
 - [x] « Émergent » = moins de 50 000 fans sur Deezer (choix d'Aurian). On vérifie quand même à la main les 2 artistes proposés.
-- [ ] Le test d'écoute proposé par Codex : 4 personnes, deux titres proches dont un seul a le trait de leur veine (`POST /test-ecoute`).
+- [x] La page du test d'écoute : `http://localhost:8787/test` ([comment elle marche](engine/README.md#le-test-découte)).
+- [ ] Faire passer le test d'écoute à Aurian et 3 personnes extérieures à l'équipe.
 - [ ] Le nom affiché par l'appli est encore « Deezer Verynext » : le passer à Keymotion, et garder Verynext pour la page de soutien ?
 - [ ] Connecter l'appli au compte Deezer de l'auditeur. La connexion n'accepte que `localhost:3000/callback` : il faut le relais d'un kit, ou une exception du staff.
 - [ ] Prendre les candidats dans le jeu de données d'Unaite (aujourd'hui : les artistes proches selon Deezer).
