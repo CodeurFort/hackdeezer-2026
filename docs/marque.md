@@ -10,10 +10,10 @@ Mis à jour le samedi 28 novembre 2026. Chaque chose se dit d'une seule façon, 
 | Le squelette | « le squelette du son », « le squelette » | ce qui tient un morceau debout sous son style | « ADN » : c'est le mot de Spotify (SongDNA) |
 | Ses couches | **cinq couches**, toujours dans cet ordre : mélodie et gamme, harmonie, basse, rythme, tempo | | un autre nombre (« trois familles ») |
 | La veine | « ta veine » (le mot d'Aurian) | ce que les morceaux que tu aimes ont en commun dans leur squelette, plus souvent que chez tout le monde | « profil », « goûts » employés seuls |
-| La playlist | « ta playlist de 5 titres » : **3 titres que tu aimes déjà + 2 titres d'artistes émergents** dans ta veine ; dans l'appli : « Your mix » | toujours 3 + 2 | un autre compte de titres |
+| La playlist | « ta playlist » ; dans la web app : « Your mix » (Treasure map) et « What Mo found » (Spyglass). **Treasure map : tes titres (de 1 à 3) + 2 titres d'artistes émergents** dans ta veine. **Spyglass : 5 titres d'artistes émergents, et aucun que tu connais déjà** | la carte garde tes titres comme repères ; la longue-vue part déjà de tes favoris, elle ne te les repasse pas (décidé par Aurian le 28 novembre au soir) | « ta playlist de 5 titres », « 3 + 2 » |
 | Les artistes qui débutent | « artiste émergent », le mot de Deezer Next ; pour expliquer : « qui débute, encore peu connu » | | « petit artiste » |
-| Les artistes des 3 titres | « artiste connu » | | « mainstream » à l'écran |
-| La pub | « la pub audio » (nom de travail) | la présentation d'un des 2 artistes émergents, dite par une voix Gradium ; dans l'appli, la petite pub sous un titre aimé et le **récap** de fin de playlist | |
+| Les artistes de tes titres | « artiste connu » | | « mainstream » à l'écran |
+| La pub | « la pub audio » (nom de travail) ; à l'écran de la web app : « Mo is introducing … » | la présentation d'un artiste émergent, dite par une voix Gradium (celle choisie par Eugene), avec seulement ce qui est mesuré ; dans la web app, juste avant son premier titre ; dans l'appli d'Eugene, la petite pub après un titre aimé et le **récap** de fin de playlist | |
 | La page de soutien | « la page de soutien » ; dans l'appli d'Eugene, **Verynext** (« Deezer Verynext ») ; Aurian dit aussi « plateforme de rémunération » | là où l'auditeur peut aider l'artiste présenté | |
 
 L'appli est en anglais : ses mots sont « Your mix » et « Create my mix » pour la playlist, « Watch the recap » pour le récap, Verynext pour la page de soutien, et les onglets Music, Search et Verynext. Les documents restent en français.
@@ -35,3 +35,15 @@ L'appli est en anglais : ses mots sont « Your mix » et « Create my mix » pou
 ## Le nom existe déjà ailleurs
 
 Rien de musical en streaming, mais bon à savoir avant de le montrer en public (recherche du 28 novembre) : une [appli Windows qui pilote un clavier lumineux](https://github.com/cebersaban44-rgb/keymotion) ; un [événement au Sénégal](https://keymotion.netlify.app) consacré aux industries culturelles et créatives africaines ; un [artiste](https://music.apple.com/sg/artist/key-motion/1635079933) et un [album](https://music.apple.com/us/album/keymotion/889292902) sur Apple Music.
+
+## Décidé le 28 novembre au soir (Aurian)
+
+- **La mascotte est Mo, la taupe.** La web app s'ouvre sur Mo en train de miner : pioche levée, lampe frontale violette braquée sur une veine de cristaux. Il tient la **carte au trésor** pour Treasure map et la **longue-vue** pour Spyglass. Les poses sont dans `app/web/public/mo/`.
+- **Deux parcours**, et leurs noms dans l'appli, en anglais :
+  - **Treasure map** (« exploration ciblée », ou « guidée ») : tu choisis de 1 à 3 titres que tu aimes (un seul suffit) et ce qui compte pour toi ; Mo creuse vers les titres qui le partagent ;
+  - **Spyglass** (« exploration large ») : tu connectes ton compte Deezer ; Mo regarde tes titres favoris, trouve les 3 qui se ressemblent le plus, ta veine, et explore à partir d'elle. Elle vise large : 5 artistes émergents, et aucun titre que tu connais déjà.
+
+  À l'écran, on ne dit ni « mode » ni « algorithme ».
+- **La web app** (`app/web`) porte la démo du pitch ; l'appli Expo d'Eugene reste l'appli téléphone.
+- **La voix de Mo** : avant le premier titre d'un artiste émergent, Mo le présente avec la voix Gradium d'Eugene, en ne disant que ce qui est mesuré (son nom, ses fans, la première raison, le titre) ; « Skip to the song » passe au titre.
+- **Verynext dans la web app** : « Support » sur chaque artiste émergent ouvre sa page, jusqu'au soutien, avec les objectifs, paliers et chiffres de l'appli d'Eugene ; « Demo » est écrit à l'écran, et aucun paiement n'est pris.

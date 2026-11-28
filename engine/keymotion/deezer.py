@@ -3,6 +3,8 @@
 Au-delà d'une dizaine de requêtes par seconde, Deezer renvoie une erreur de quota
 à la place des données : on espace les appels et on vérifie chaque réponse.
 """
+import copy
+import http.client
 import json
 import threading
 import time
@@ -14,9 +16,6 @@ BASE = "https://api.deezer.com"
 INTERVALLE = 0.13  # environ 8 requêtes par seconde
 _verrou = threading.Lock()
 _dernier = [0.0]
-# Les réponses restent 10 minutes en mémoire : les liens d'extrait qu'elles contiennent expirent au bout d'environ 15.
-DUREE_CACHE = 600
-_cache = {}  # shortcut: jamais vidé, quelques Mo sur une journée de démo ; purger les vieilles entrées s'il tourne des semaines
 
 
 class ErreurDeezer(RuntimeError):
@@ -29,20 +28,54 @@ def nom_simple(nom):
     return "".join(c for c in unicodedata.normalize("NFKD", nom.casefold()) if c.isalnum())
 
 
+# Mémoire des réponses : le même appel dans les 10 minutes ne repart pas chez Deezer.
+# Pas plus de 10 minutes : les liens d'extraits contenus dans les réponses expirent au bout de 15.
+MEMOIRE_S = 600
+MEMOIRE_TAILLE = 2000  # au-delà, on oublie ce qui a expiré : sans ça, la mémoire grossirait jusqu'au redémarrage
+_memoire = {}
+
+
 def appel(chemin, **params):
     url = BASE + chemin + ("?" + urllib.parse.urlencode(params) if params else "")
+    with _verrou:
+        trouve = _memoire.get(url)
+    if trouve and time.monotonic() - trouve[0] < MEMOIRE_S:
+        return copy.deepcopy(trouve[1])  # une copie : l'appelant peut la modifier sans toucher la mémoire
+    donnees = _appel_reseau(chemin, url)
+    with _verrou:
+        _memoire[url] = (time.monotonic(), donnees)
+        if len(_memoire) > MEMOIRE_TAILLE:
+            limite = time.monotonic() - MEMOIRE_S
+            for u in [u for u, (quand, _) in _memoire.items() if quand < limite]:
+                del _memoire[u]
+    return copy.deepcopy(donnees)
+
+
+# Ce qu'un appel réseau peut lever : coupure, délai dépassé, réponse HTTP d'erreur (OSError, dont URLError),
+# réponse tronquée (HTTPException), page qui n'est pas du JSON (ValueError).
+PANNES = (OSError, http.client.HTTPException, ValueError)
+
+
+def _appel_reseau(chemin, url):
+    pannes = 0
     for essai in range(4):
         with _verrou:
             attente = _dernier[0] + INTERVALLE - time.monotonic()
             if attente > 0:
                 time.sleep(attente)
             _dernier[0] = time.monotonic()
-        with urllib.request.urlopen(url, timeout=15) as r:
-            brut = r.read()
-        donnees = json.loads(brut)
+        try:
+            with urllib.request.urlopen(url, timeout=15) as r:
+                donnees = json.load(r)
+        except PANNES as e:
+            # Un second essai, puis on le dit : une erreur qui traverserait le serveur fermerait la connexion sans réponse.
+            pannes += 1
+            if pannes < 2:
+                time.sleep(0.5)
+                continue
+            raise ErreurDeezer(f"{chemin} : Deezer ne répond pas ({type(e).__name__})") from None
         erreur = donnees.get("error") if isinstance(donnees, dict) else None
         if not erreur:
-            _cache[url] = (time.monotonic(), brut)
             return donnees
         if erreur.get("code") == 4:  # quota dépassé : on attend, puis on recommence
             time.sleep(1 + essai)

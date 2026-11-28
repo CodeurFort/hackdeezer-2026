@@ -4,6 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { usePriorities } from '@/hooks/use-priorities';
+
 import { getTrack, type Track } from './deezer';
 import { promoText } from './promo';
 import { recommend } from './recommend';
@@ -81,14 +83,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // A pick is usually followed by "Create my mix", so the mix starts building now; the button picks up the same request.
   // The short wait lets a quick run of picks start one build instead of one per tap.
+  // Same picks and weights as the playlist screen sends, so both land on one request.
+  const priorities = usePriorities();
   const picksKey = saved.picks.map((t) => t.id).join(',');
-  const mixKey = saved.playlist?.seeds.map((t) => t.id).join(',');
+  const built = picksKey === saved.playlist?.seeds.map((t) => t.id).join(',') && priorities.key === priorities.builtWith;
   useEffect(() => {
-    if (!loaded || saved.picks.length < MIN_PICKS || picksKey === mixKey) return;
-    const id = setTimeout(() => recommend(saved.picks).catch(() => {}), 700);
+    if (!loaded || saved.picks.length < MIN_PICKS || built) return;
+    const id = setTimeout(() => recommend(saved.picks, priorities.weights).catch(() => {}), 700);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` stands for `saved.picks`
-  }, [picksKey, mixKey, loaded]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` and `priorities.key` stand for what is sent
+  }, [picksKey, priorities.key, built, loaded]);
 
   // Returns the changed fields, or nothing to leave the state (and the screen) untouched.
   const patch = (change: (s: Saved) => Partial<Saved> | undefined) =>

@@ -20,7 +20,7 @@ No keys are needed to run it. Search, charts, artists and 30-second previews com
 ## The demo flow
 
 1. **Music** or **Search** tab: tap `+` on at least 3 songs.
-2. **Create my mix** opens the playlist: names you know, then emerging artists. The mix, likes, plays and supports survive a restart.
+2. **Create my mix** opens the playlist: names you know, then emerging artists. The mix, likes, plays and supports survive a restart. **Choose what we match** ranks what the new songs should share with yours (Vadim's screen); **Remix**, under the emerging artists, takes a sentence such as "Keep this bass, try something slower".
 3. Tap the bar at the bottom to open the **full player**: cover, seek bar, previous / next, like, why the track is in the mix, and for an emerging artist "Compare the bass lines" (your pick, then this track) and a support block.
 4. Like an emerging artist's track and let it end, or skip it after 10 seconds: a **spoken promo** follows it (Gradium voice). The first 3 explain what Verynext is; later ones are one line, rotating four angles (the link, the goal, the 500 listeners, the other supporters). Nothing is said for tracks you did not like or artists you already back.
 5. **Watch the recap** at the end of the playlist: slides about what you actually did, reworded by the agent when its result is in, with the last slide spoken. Played and liked comes first; a track you never played is never mentioned.
@@ -56,7 +56,7 @@ The agent's Claude token is the one Happy Agent already has on the VPS; `deploy.
 
 | Task | File | Today | To do |
 |---|---|---|---|
-| 1-2. Analysis and recommendation | `mobile/src/lib/recommend.ts` | Calls the engine's `POST /playlist` when `EXPO_PUBLIC_ENGINE_URL` is set, and shows each track's `raisons`. Otherwise a stand-in: related artists, most fans first, then fewest | Not tried against the running engine yet. The engine returns 5 tracks; the app shows however many it gets |
+| 1-2. Analysis and recommendation | `mobile/src/lib/recommend.ts` | Calls the engine's `POST /playlist` when `EXPO_PUBLIC_ENGINE_URL` is set: English `raisons` (one per line in the player), the listener's priorities, the Remix sentence, and a pool of 5 emerging artists of which 2 are drawn, kept closest first (`lib/emerging.ts`, Maxence's idea). Otherwise a stand-in: related artists, most fans first, then fewest | Played in a browser against the running engine on 28 November. For a pitch where the same two artists must come up, set `EMERGING_POOL` to 2 |
 | 3. Promo and recap | `mobile/src/lib/promo.ts`, `recap.ts`, `signals.ts` | Rules decide what is said (played, liked, backed). The recap is reworded by the agent job; the promo sentences are still fixed | Let the agent write the promos too |
 | 4. Verynext | `mobile/src/lib/verynext.ts`, `src/app/artist/[id].tsx`, `src/app/support.tsx` | Goals, journey, listener counts and other supporters are made up from the artist id, and labelled as such. No payment | A backend for profiles and pledges |
 

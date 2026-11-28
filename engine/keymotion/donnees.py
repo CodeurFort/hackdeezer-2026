@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS morceaux (
     mesures TEXT NOT NULL,               -- JSON brut : accords, tempo compté, basse, rythme
     -- informations clés, recalculées avec les règles du moment :
     tonalite TEXT, mode TEXT, tonalite_ambigue INTEGER,
-    bpm REAL, tempo_ressenti REAL, rythme_harmonique REAL, part_enrichis REAL, suites TEXT,
+    bpm REAL, tempo_ressenti REAL, rythme_harmonique REAL, part_enrichis REAL, suites TEXT,  -- tempo_ressenti : plus rempli
     basse_descentes INTEGER, basse_montees INTEGER, basse_conjoints REAL, basse_sauts REAL,
     kick REAL, caisse REAL, charleston REAL, contretemps REAL, air REAL
 );
@@ -82,7 +82,7 @@ def _colonnes(s):
     return {
         "tonalite": ton.get("nom"), "mode": ton.get("mode"),
         "tonalite_ambigue": None if not ton else int(ton["ambigue"]),
-        "bpm": t.get("bpm"), "tempo_ressenti": t.get("ressenti"),
+        "bpm": t.get("bpm"), "tempo_ressenti": None,  # abandonné le 28/11 : on garde les deux lectures du tempo
         "rythme_harmonique": h.get("rythme_harmonique"), "part_enrichis": h.get("enrichis"),
         "suites": ",".join(h["suites"]) if h else None,
         "basse_descentes": b.get("descentes"), "basse_montees": b.get("montees"),
@@ -198,7 +198,7 @@ def resume():
 
 def morceaux_avec(trait, fans_max=None, limite=50):
     """Les morceaux qui ont un trait ; avec fans_max, seulement ceux d'artistes sous ce nombre de fans."""
-    requete = ("SELECT m.id, m.titre, m.artiste_nom, a.nb_fan, m.tempo_ressenti, m.tonalite FROM traits t "
+    requete = ("SELECT m.id, m.titre, m.artiste_nom, a.nb_fan, m.bpm, m.tonalite FROM traits t "
                "JOIN morceaux m ON m.id = t.morceau_id LEFT JOIN artistes a ON a.id = m.artiste_id "
                "WHERE t.trait = ? AND m.version = ?")
     params = [trait, squelette.VERSION]

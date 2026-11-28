@@ -4,6 +4,143 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 28 novembre 2026
 
+### Un seul titre suffit, la longue-vue vise large, Mo présente les artistes, Verynext jusqu'au don (20 h 50 – 21 h 45)
+
+- **Demandes d'Aurian** : aller jusqu'au don à l'artiste dans la web app, comme dans l'appli d'Eugene ; la remarque d'un ami (« imposer 3 sons c'est pas forcément judicieux », au minimum un) ; l'idée d'Eugene, une courte présentation Gradium de l'artiste avant ses titres ; pour la longue-vue, ne plus reprendre des titres qu'on connaît, puisqu'on vise large. Et « on ne se base plus vraiment sur la rareté » : la veine n'a pas été touchée.
+- **Fait** :
+  - la Treasure map prend de 1 à 3 titres ; sur la carte, le chemin part du dernier titre posé jusqu'au trésor ; avec un seul titre, le moteur accorde ses raisons au singulier (« as your song ») ;
+  - la Spyglass finit sur « What Mo found » : 5 artistes émergents tirés parmi les 10 plus proches, aucun titre connu ; les noms de la veine ne se répètent plus ;
+  - la voix de Mo : `GET /voix` reprend l'appel Gradium du serveur d'Eugene (même voix, WAV, gardé sur le disque) ; la web app la prépare pendant qu'on lit les cartes, la joue au premier « play » d'un artiste, puis enchaîne sur l'extrait ;
+  - Verynext dans la web app : `GET /artiste/<id>`, la page de l'artiste (les 500 auditeurs, l'objectif, ses 5 titres, son parcours) et le soutien (chaque mois ou une fois), portés de l'appli d'Eugene avec les mêmes chiffres ; « Demo » à l'écran.
+- **Bugs trouvés en route, et leurs frères** :
+  - une poignée de main TLS trop lente chez Deezer coupait la connexion sans réponse : l'erreur réseau n'était pas traduite. Le même défaut vivait dans le retour de la connexion Deezer et dans le téléchargement d'un extrait, qui faisait échouer tout le lot. Corrigé à la source pour toute la famille, et le serveur répond toujours ;
+  - Gradium refuse une 3e voix en même temps (« Concurrency limit exceeded: 2 active sessions ») : la longue-vue en préparait 5. Le moteur les fait attendre leur tour ;
+  - une lecture interrompue par une autre marquait l'extrait d'avant comme expiré : ignoré désormais.
+  - le détecteur d'`impeccable`, passé sur les pages en marche : l'étiquette « Emerging artist » (blanc sur le rose du dégradé) n'avait que 3,3:1 de contraste, partout depuis le début ; son rose part maintenant plus profond (`--gem-tag`), 5,05:1 au pire point. Le halo violet sous le bouton principal reste : c'est la lampe de Mo, voulue par `DESIGN.md`.
+- **Vérifié** : 81 tests du moteur (15 nouveaux, chacun échoue sans son correctif) ; dans un navigateur, à 1280, 390 et 360 px, avec le vrai moteur, chaque écran regardé : la carte à 0, 1 et 2 titres, la fouille, le mix d'un seul titre, la Spyglass large, la page de Larry Fleet, le soutien jusqu'au don (15 € par mois enregistrés, paliers cochés, « You are listener n° 463 of 500 ») ; la voix de Mo puis l'extrait, seuls, et « Skip to the song » en 1,6 s.
+- **Pas vérifié** : la Spyglass avec un vrai compte Deezer ; un vrai téléphone.
+- **Pour Eugene** : son appli demande encore au moins 3 titres ; rien de lui sur GitHub depuis 16 h 26.
+
+### La revue finale de la web app, et DESIGN.md (20 h 40 – 20 h 47)
+
+- **Pourquoi** : `impeccable` ne tient une surface pour finie qu'après la revue des captures, le verdict et `DESIGN.md`. Ses relectures passent par des sous-agents, que le `CLAUDE.md` d'Aurian interdit : faites ici, à part, d'après les captures et le contrat.
+- **Captures** (`impeccable first-viewport`, 1440 × 900 et 390 × 844) : les premières étaient invalides, prises pendant l'animation d'entrée ; elles montraient un vrai défaut : la phrase et le bouton de l'ouverture partaient invisibles et n'apparaissaient qu'après une seconde. Corrigé : le contenu est visible dès la première image, le mouvement ne fait que le poser. Recapturé : tout passe (le bouton principal est entièrement visible et répond au clic).
+- **Revue : fix**, deux corrections :
+  - l'oculaire de la longue-vue imitait le laiton avec un dégradé CSS : remplacé par un vrai rendu d'anneau de laiton (GPT Image 2.6), dont le verre est posé dans le trou mesuré ;
+  - l'étiquette « Emerging artist » était un surtitre au-dessus du nom : elle est passée sur la pochette.
+- **Contre-revue : ship** pour ces deux corrections. La Spyglass (oculaire, ta veine, le mix) a été vérifiée en simulant dans le navigateur la connexion et la progression de la fouille, avec le vrai mix du moteur : ce n'est pas un test de la connexion Deezer.
+- **DESIGN.md** et `.impeccable/design.json` écrits d'après le code : 18 couleurs toutes utilisées (deux jetons morts retirés), 5 rôles typographiques, les règles tirées de la revue.
+
+### La web app de démo : Mo qui mine, la Treasure map et la Spyglass (20 h 05 – 20 h 39)
+
+- **Demande d'Aurian** : une web app « béton » et impeccable, qui s'ouvre sur la mascotte en train de miner ; deux parcours, l'exploration guidée (3 titres choisis, les critères) et l'exploration large (3 titres likés très proches entre eux) ; la taupe tient une carte pour l'une, une longue-vue pour l'autre. Ses réponses : une web app dédiée, la Spyglass sur son compte Deezer, Mo généré puis animé, les noms Treasure map et Spyglass.
+- **Fait** :
+  - Mo généré avec Higgsfield : trois poses (la mine, la carte, la longue-vue) à partir de son rendu, puis une boucle de 5 s où il mine (raccord mesuré à 0,969 sur 1) ; chaque image garde son prompt ;
+  - `app/web` (React, Vite, TypeScript) : l'ouverture, la croisée des chemins, la Treasure map (recherche Deezer, les 3 titres posés sur les croix d'une carte au trésor dessinée en SVG, ce qui compte, la fouille), la Spyglass (connexion, l'oculaire où défilent les pochettes de tes favoris, ta veine), « Your mix » (2 émergents tirés parmi 5, raisons, extraits, Remix) ;
+  - le moteur : la connexion Deezer (`compte.py`, PKCE comme le kit de l'événement), les favoris par Pipe, la recherche du trio le plus proche (`veine.trio`), la fouille suivie pas à pas (`/longue-vue`) ; `/playlist` et la Spyglass partagent `composer` ;
+  - `PRODUCT.md`, la fiche de direction d'`impeccable` (direction fixée par les mots d'Aurian, sans tirage), la marque à jour (Mo choisi, les deux noms).
+- **Vérifié** :
+  - 66 tests du moteur, dont 9 pour la connexion (le vecteur PKCE de la RFC 7636, l'état à usage unique, le renouvellement du jeton, une réponse 200 avec erreurs) et 3 pour le trio ;
+  - « Connect Deezer » renvoie vers `oauth.deezer.com/authorize` avec `scope=all`, le retour `localhost:3000/callback` et le défi S256 ;
+  - dans un navigateur, à 1280 × 800, 390 et 360 px : l'ouverture, la croisée, la Treasure map de bout en bout avec le vrai moteur (Rythme puis Basse : Jason Isbell et Ruston Kelly, raisons dans cet ordre, en 23 s), un extrait joué ;
+  - le détecteur d'`impeccable` : aucun constat ; typage et construction propres.
+- **Corrigé en regardant les captures** : le bord carré de la vidéo d'ouverture, un bouton choisi qui perdait sa couleur au survol, des îles qui ressemblaient à des trous, l'ordre de la carte sur téléphone, un nom d'artiste avec une espace finale (« L2B »), une image de Mo qui débordait.
+- **Pas encore vérifié** : la Spyglass avec un vrai compte Deezer (Aurian doit s'y connecter), et sur un téléphone. La revue finale d'`impeccable` et `DESIGN.md` restent à faire.
+
+### Le correctif de l'appli appliqué, et le tirage de Maxence (18 h 42 – 18 h 46)
+
+- **Demande d'Aurian** : « oui vas-y, à fond » pour le correctif (raisons en anglais, Remix, une raison par ligne) ; Maxence demande la partie appli de `n_emergents`.
+- **Fait** :
+  - le correctif appliqué sur `main` : raisons en anglais, priorités et phrase envoyées ensemble, champ « Tell Keymotion what to change » et bouton « Remix » ;
+  - le lecteur affiche une raison par ligne : elles étaient collées en un seul paragraphe (`raisons.join(' ')`) ;
+  - `lib/emerging.ts` : l'appli demande 5 émergents au moteur et en tire 2, gardés dans l'ordre du moteur ; un mélange de leurs places, qui finit toujours ; 5 tests.
+- **Un faux échec, compris** : le test « chaque artiste peut sortir » échouait. Mon générateur de test (Park-Miller) donne un premier nombre presque nul avec de petites graines, ce qui envoyait toujours le plus proche au fond. Avec `Math.random`, sur 20 000 tirages, chaque artiste sort dans 39 à 41 % des cas, soit 2 sur 5 : le tirage est juste. Générateur remplacé (mulberry32).
+- **Vérifié dans un navigateur, avec les 5 titres d'Aurian** :
+  - la requête réelle : `langue: "en"`, `n_emergents: 5` ; le moteur rend 5 émergents, l'appli en montre 2, dans l'ordre ;
+  - le lecteur : « A dense, full production… », « Chords like yours (85%) », « A bass line that moves like yours (79%) », une par ligne ;
+  - Remix « Keep this bass, try something slower » en 1,1 s : les deux réglages tenus, 3 titres possibles, 2 tirés (People Get Old, What If We Don't) ;
+  - typage, lint, 17 tests de l'appli ;
+  - la clé Gradium de `.env.local` n'est pas dans le code envoyé au navigateur (Expo n'y met que les variables `EXPO_PUBLIC_`).
+- **Pour le pitch** : le mix change à chaque fois. Pour retrouver toujours les deux mêmes artistes, mettre `EMERGING_POOL` à 2 dans `lib/emerging.ts`.
+- **Pas vérifié** : sur un vrai téléphone.
+
+### Plus d'émergents à la demande, l'idée de Maxence (18 h 34 – 18 h 36)
+
+- **Demande d'Aurian** : appliquer le patch de Maxence (`n-emergents.patch`). `/playlist` accepte `n_emergents`, pour que l'appli en tire 2 au sort et varie la playlist sans sortir de la veine.
+- **Vérifié avant** : identique à ce que Maxence a envoyé ; il s'applique proprement sur notre `serveur.py` ; une valeur invalide répond 400.
+- **Retouché** : la valeur est vérifiée en tête de requête, avant les appels à Deezer, comme les poids ; un test (2 par défaut, bornes 1 et 10, refus avant Deezer).
+- **Vérifié** : 54 tests. Sur les 5 titres d'Aurian : sans le paramètre, rien ne change (« Balade », « GTB ») ; avec 5, cinq émergents classés du plus proche au moins proche (de 0,761 à 0,651) ; « abc » refusé en 0,0 s.
+- **Reste côté appli** : le tirage au sort de 2 émergents parmi ceux reçus (pas dans ce patch).
+
+### La mémoire des réponses de Deezer, proposée par un coéquipier (18 h 00 – 18 h 05)
+
+- **Demande d'Aurian** : appliquer un patch d'un coéquipier « pour gagner en temps » (`memoire-deezer.patch`, 38 lignes, dans `engine/keymotion/deezer.py`).
+- **Ce qu'il fait** : un même appel à Deezer dans les 10 minutes ne repart pas ; la mémoire rend une copie.
+- **Vérifié avant de l'appliquer** :
+  - il s'applique proprement, écrit sur notre `deezer.py` actuel ;
+  - les erreurs de Deezer lèvent une exception et ne sont jamais gardées ;
+  - son hypothèse tient : un lien d'extrait vaut 15,0 minutes (mesuré sur deux titres), et l'appli d'Eugene en redemande un frais au moment de jouer ;
+  - nos tests ne passent pas par la mémoire : le seul qui simule Deezer remplace `appel` tout entier.
+- **Ajouté** : au-delà de 2 000 réponses gardées, on oublie ce qui a expiré, sinon la mémoire grossirait jusqu'au redémarrage du moteur ; 4 tests.
+- **Mesuré** : la même requête `/playlist` prend 12,1 puis 16,1 s sans mémoire, 12,9 puis 0,1 s avec, pour les mêmes titres. 53 tests.
+- **Limite** : la page du test d'écoute joue les liens du moteur ; écouter une paire dans les 5 minutes.
+- **Les clés d'Aurian** : recréées dans `prive/ia.env` ; la clé Gradium est recopiée dans `app/mobile/.env.local` (ignoré par Git), où `app/server/deploy.sh` la cherche. Le déploiement demande encore l'accès SSH d'Eugene et son jeton `EXPO_PUBLIC_API_TOKEN`.
+
+### Le correctif d'Eugene refait après la fusion (17 h 44 – 17 h 46)
+
+- **Pourquoi** : la fusion des priorités avait changé `recommend.ts` et `playlist.tsx`, et `engine/brancher-l-appli.patch` ne s'appliquait plus (`git apply --check`).
+- **Fait** : le correctif refait sur `db13921`, en gardant le travail de Vadim. Raisons en anglais, priorités et commande partent ensemble, et « Remix » garde le classement de l'auditeur. La notice recopie le nouveau correctif.
+- **Vérifié** :
+  - typage, lint, 12 tests ; `git apply --check` propre sur `db13921` ;
+  - la requête exacte de l'appli corrigée, jouée contre le moteur de l'équipe : poids 0,75 et 0,25, les deux réglages tenus, Coal et People Get Old, des raisons en anglais dont la première parle de la batterie.
+- **Vérifié, sain** : l'en-tête `Content-Type` ajouté par Vadim déclenche un contrôle CORS préalable dans le navigateur ; le moteur y répond déjà (204), la version web n'est pas cassée.
+- **Corrigé au passage** : un réglage anglais s'écrivait « keep : … » ; c'est « keep: … ». Les autres libellés anglais étaient sains.
+- **Pas vérifié** : le correctif à l'écran, dans l'appli.
+
+### Les priorités de Vadim, fusionnées dans `main` (17 h 10 – 17 h 35)
+
+- **Demande d'Aurian** : l'idée de Vadim tient la route. L'auditeur choisit lui-même ce qu'il apprécie le plus dans un son, de façon simple, sans voir l'algorithme ; s'il ne sait pas, tous les paramètres comptent autant. « Quelle est l'avancée actuelle ? »
+- **Constat** : sa branche `features_preferences` (16 h 42) partait d'un moteur d'avant la ressemblance par couche (16 h 49) et le tempo (17 h 09). Elle recalculait ses propres ressemblances, revenait au choix par la veine sans priorités, et lisait le tempo ressenti retiré. Surtout, son écran n'envoie que les couches classées, alors que le moteur de `main` donnait 1 à une couche absente. Vérifié sur le moteur en marche : « rythme puis basse » partait avec 1 pour l'harmonie, le tempo et la gamme, contre 0,75 et 0,25. L'ordre de l'auditeur était inversé.
+- **Fait** :
+  - sa branche fusionnée : l'écran de classement, les poids par centroïdes de rang et leur envoi au moteur ;
+  - une seule ressemblance, celle de `main`, avec son sens des poids : une couche absente vaut 0 ; rien de classé (ou que des zéros), et chaque couche compte autant ; les poids renvoyés font 1 au total ;
+  - les raisons suivent vraiment l'ordre choisi : pour chaque couche classée, un trait de ta veine ou sa ressemblance. Dans les deux versions, un trait de veine passait encore avant la couche classée en premier ;
+  - les poids sont vérifiés avant tout appel à Deezer, comme le faisait sa version ;
+  - ses tests repris sur le moteur fusionné ;
+  - l'appli : conflits résolus en gardant les deux côtés (son écran et le lecteur en feuille d'Eugene ; `viaId` et `similarites`).
+- **Corrigé sur son écran, trouvé en le jouant dans un navigateur** :
+  - sur le web, rien ne bougeait : chaque zone était un bouton désactivé qui contenait les blocs, et Chrome avalait leurs gestes. Sur le web seulement, la zone n'a plus le rôle de bouton ;
+  - le toucher qui sélectionne un bloc atteignait aussi sa propre zone, qui annulait la sélection : seule une autre zone est une cible ;
+  - « Nothing ranked: we match on what your songs share most » décrivait l'ancien repli sur la veine : remplacé par « Nothing ranked: every block counts the same. », centré ;
+  - le lint signalait la référence du geste : fausse alerte (elle n'est lue que pendant un geste), exception commentée sur cette seule ligne.
+- **Vérifié** :
+  - moteur : 49 tests ; sur les 5 titres d'Aurian, sans classement, rien ne change (« Balade » 0,761, « GTB » 0,703) ; rythme puis basse : « Balade » (0,782) et « If We Were Vampires » (0,777), première raison sur le rythme ; basse puis rythme : « If We Were Vampires » (0,787) et « Coal » (0,747) ; une couche inconnue refusée en 0,0 s ;
+  - appli : typage, lint, 12 tests ; dans un navigateur à 390 px, glisser Rhythm puis toucher Bass et une rangée plus basse donne « Rhythm 75% · Bass 25% », sans erreur dans la console.
+- **Pas vérifié** : l'écran sur un vrai téléphone, au doigt.
+- **Pour Vadim** : sa branche est dans `main` ; repartir de `main`.
+
+### Le tempo n'est plus divisé par 2 (16 h 51 – 17 h 09)
+
+- **Signalé** : un coéquipier a vu des tempos divisés par 2. Aurian : « on avait déjà réglé le souci, donc à voir ».
+- **Cause** : ma règle du « tempo ressenti », écrite cet après-midi sur un seul exemple (Someone Like You, compté 136, vécu à 68). Elle divisait par 2 tout tempo compté au-delà de 130, soit 31 titres sur les 100 de la base : Beat It (136) et Timber (130) devenaient « lents ». La préparation avait réglé la question (« comparer aux deux » lectures, `docs/preparation/faisabilite.md`) ; ma règle l'a fait revenir.
+- **Trouvé en cherchant les bugs de la même famille** :
+  - le tempo compté tombait en escalier : Beat This! pose ses temps sur une grille de 1/50 s, et on prenait l'écart médian (173 titres, 43 tempos différents) ;
+  - comparer dans la lecture la plus proche inversait la commande « plus lent » : 81 face à 125 se relit 162, donc « plus rapide » ;
+  - un trait « lent » ou « rapide » reste faux même sans la règle, car Beat This! compte parfois à moitié ou au double (17 titres sous 70, 8 au-dessus de 165).
+- **Fait** :
+  - le tempo compté est la moyenne des écarts proches de l'écart habituel : précis, et un temps manqué ne compte pas ;
+  - plus de tempo ressenti : la ressemblance de tempo compare dans la lecture la plus proche (le tempo, sa moitié ou son double), avec 0,15 octave de pénalité quand il faut changer de lecture ;
+  - plus aucun trait de tempo ;
+  - « plus lent » et « plus rapide » comparent les tempos comptés, à 10 % de la médiane des favoris.
+- **Vérifié** :
+  - 46 tests, dont 2 nouveaux : tempo précis malgré l'arrondi et un temps manqué ; deux lectures d'un même tempo reconnues proches ;
+  - plus aucun titre étiqueté « lent » dans le jeu de données ;
+  - « garde cette basse, plus lent » tient ses deux réglages : Lori McKenna (81) et Dylan Gossett (103), contre 125 pour les favoris ;
+  - la playlist à poids égaux ne bouge pas : « Balade » (0,761) et « GTB » (0,703) ; avec la basse à 5, « GTB » (0,742) et Jason Isbell (0,732) passent devant.
+- **Pas refait** : les 173 titres déjà mesurés gardent un tempo arrondi, à 2 ou 3 % près, car l'audio n'est pas gardé.
+- **Doc** : `docs/analyse-du-son.md`, `docs/projet.md`, `engine/README.md` (limites et pièges), et le README (« Où on en est », clé Gradium, chiffres du jeu de données).
+- **Accès IA signalés par Aurian** (Hugging Face, ElevenLabs) : rangés dans une fiche privée hors du dépôt, sans aucune valeur.
+
 ### Chaque couche compte autant au départ, et le test porte sur tout le squelette (16 h 30 – 16 h 49)
 
 - **Demande d'Aurian** :
@@ -28,6 +165,15 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Le correctif pour Eugene ne s'appliquait plus**, parce que `playlist.tsx` avait changé. Il est refait et revérifié sur `17d52de` : typage, lint, 8 tests, application propre.
 - **Clé Gradium** : elle va dans `app/mobile/.env.local` (ignoré par Git), puis `app/server/deploy.sh` l'envoie au serveur d'Eugene.
 - **Pour la pondération** : le contrat est dans `engine/README.md`, section « La ressemblance et les poids ».
+
+### Les priorités de l'auditeur : classer les couches (16 h – 16 h 45)
+
+- **Demande de Vadim** : une interface où l'auditeur hiérarchise ce qu'il veut retrouver dans les nouveaux titres, avec des blocs à déplacer. Deux blocs dans la même rangée comptent autant (0,5 et 0,5), un bloc au-dessus d'un autre compte plus (0,75 et 0,25), un bloc hors du classement vaut 0. La somme des poids vaut 1.
+- **Fait** :
+  - appli : l'écran `preferences.tsx` (« What should the new songs share with yours? »), ouvert depuis « Your mix » ; les blocs se déplacent au doigt ou par deux touchers ; une barre montre la part de chaque couche ; `lib/priorities.ts` calcule les poids ; `recommend()` les envoie au moteur ;
+  - moteur : `POST /playlist` accepte `poids` ; `veine.similarites` donne une ressemblance de 0 à 1 par couche ; les raisons suivent l'ordre choisi.
+- **Vérifié** : 4 tests de l'appli (`priorities.test.mjs`) et 4 du moteur (classe `Priorites`), dont : rythme d'abord choisit le titre à la même batterie, basse d'abord choisit le titre à la même basse.
+- **Pas encore vérifié** : `npm run typecheck` et l'écran sur un téléphone.
 
 ### La page du test d'écoute, et cinq défauts trouvés en la jouant (16 h 00 – 16 h 16)
 

@@ -24,11 +24,13 @@ flowchart LR
 
 1. **On écoute les morceaux que tu aimes.** Tu te connectes à ton compte Deezer dans notre appli, et on lit tes titres favoris.
 2. **On trouve ta veine.** On analyse le squelette de chaque morceau, puis on cherche ce qui revient chez toi plus souvent que chez tout le monde.
-3. **On te fait une playlist de 5 titres :** 3 titres que tu aimes déjà, d'artistes connus, et 2 titres d'artistes émergents (qui débutent) choisis parce qu'ils sont dans ta veine.
-4. **Une pub audio te présente l'un des deux.** Une voix fabriquée avec Gradium te dit qui c'est, et ce que sa musique a en commun avec la tienne.
+3. **On te fait une playlist.** Avec la carte au trésor : les titres que tu as choisis (de 1 à 3), puis 2 titres d'artistes émergents (qui débutent) choisis parce qu'ils sont dans ta veine. Avec la longue-vue : 5 titres d'artistes émergents, et aucun que tu connais déjà, puisque Mo part déjà de tes favoris.
+4. **Mo te présente chaque artiste émergent**, juste avant son titre. Une voix fabriquée avec Gradium te dit qui c'est, combien de fans cet artiste a déjà, et ce que sa musique a en commun avec la tienne.
 5. **Tu peux le soutenir.** Un bouton t'emmène sur sa page de soutien, Verynext. Pour la démo, ses chiffres sont fictifs, et c'est écrit à l'écran.
 
 ## L'appli aujourd'hui
+
+**La web app de démo** ([`app/web`](../app/web/README.md), samedi 28 novembre au soir) : sur ordinateur, elle s'ouvre sur Mo, la taupe, qui mine. Deux chemins : la carte au trésor (tu choisis de 1 à 3 titres et ce qui compte pour toi) et la longue-vue (Mo regarde tes favoris Deezer, trouve les 3 qui se ressemblent le plus, ta veine, et creuse à partir d'elle ; il ne te propose que des artistes émergents). Avant le premier titre d'un artiste émergent, Mo le présente avec la voix Gradium choisie par Eugene. Chaque artiste a sa page Verynext, jusqu'au soutien (données fictives, sans paiement). L'appli d'Eugene, ci-dessous, reste l'appli téléphone.
 
 Eugene a construit une première version de l'appli, qui ressemble à Deezer. Elle marche sur téléphone et dans un navigateur ; le code et la façon de la lancer sont dans [`app/README.md`](../app/README.md).
 
@@ -53,11 +55,12 @@ Pas encore fait : la connexion au compte Deezer de l'auditeur, qui n'accepte que
 Le moteur, c'est le programme qui écoute et qui choisit. Il est dans [`engine/`](../engine/README.md), et il marche depuis le 28 novembre à 15 h 24.
 
 - **Il retrouve seul ce que tu as entendu.** Sur les 5 titres où Aurian avait entendu la basse descendre, il trouve « la basse descend marche par marche » à 5 sur 5. Seulement 17 % des 100 titres du classement Deezer l'ont : le hasard ne ferait ça qu'environ une fois sur 7 000.
-- **Il choisit sur tout le squelette.** Chaque titre candidat reçoit une note de ressemblance par couche (harmonie, basse, rythme, tempo, couleur). Au départ, chaque couche compte autant ; ensuite, la pondération d'un coéquipier apprendra ce qui touche chaque personne. Pour tes 5 titres, à poids égaux, il propose 1D1R (« Balade », 10 742 fans) et JEY BROWNIE (« GTB », 18 461 fans), en disant pourquoi : « La basse descend marche par marche, comme dans « Fille à Papa » ».
-- **Il obéit à une phrase.** « Garde cette basse, essaie quelque chose de plus lent » remplace 1D1R par Dylan Gossett (« Coal »), plus lent, avec la même basse.
+- **Il choisit sur tout le squelette.** Chaque titre candidat reçoit une note de ressemblance par couche (harmonie, basse, rythme, tempo, couleur). Au départ, chaque couche compte autant ; ensuite, l'auditeur peut classer lui-même ce qu'il veut retrouver (l'écran de Vadim), et une couche qu'il ne classe pas ne compte pas. Pour tes 5 titres, à poids égaux, il propose 1D1R (« Balade », 10 742 fans) et JEY BROWNIE (« GTB », 18 461 fans), en disant pourquoi : « La basse descend marche par marche, comme dans « Fille à Papa » ».
+- **Il suit tes priorités.** Rythme d'abord, puis basse : il propose 1D1R (« Balade ») et Jason Isbell (« If We Were Vampires »), et la première raison parle du rythme. Basse d'abord : Jason Isbell et Dylan Gossett (« Coal »), et la première raison parle de la basse.
+- **Il obéit à une phrase.** « Garde cette basse, essaie quelque chose de plus lent » propose Dylan Gossett (« Coal », 103 battements par minute) et Lori McKenna (« People Get Old », 81), plus lents que tes titres (125), avec la même basse.
 - **Il sépare la basse et les accords.** Sur ces 5 titres, c'est la basse qui descend (5 sur 5), pas les accords (1 sur 5) : la veine est dans la ligne de basse.
 - **Il prépare le test d'écoute** : deux titres proches, dont un seul a le trait de ta veine.
-- **Il garde tout dans notre jeu de données.** C'est une base SQLite sur l'ordinateur : chaque morceau analysé y entre avec les informations clés de son squelette (tonalité, tempo, mouvements de la basse, rythme), plus le nombre de fans des artistes et les résultats du test d'écoute. On peut lui poser des questions, par exemple « quels titres d'artistes émergents ont la basse qui descend ? ». Le 28 novembre à 15 h 30 : 120 morceaux, 172 artistes.
+- **Il garde tout dans notre jeu de données.** C'est une base SQLite sur l'ordinateur : chaque morceau analysé y entre avec les informations clés de son squelette (tonalité, tempo, mouvements de la basse, rythme), plus le nombre de fans des artistes et les résultats du test d'écoute. On peut lui poser des questions, par exemple « quels titres d'artistes émergents ont la basse qui descend ? ». Le 28 novembre à 17 h 06 : 173 morceaux, 489 artistes.
 
 **Attention à « émergent ».** Le moteur juge avec le nombre de fans sur Deezer. Or Kacey Musgraves, une star de la country américaine, n'a que 81 981 fans sur Deezer, parce que son public n'est pas là. Pour le moteur, elle passe pour émergente. Aurian a donc fixé le seuil à 50 000 fans, et on vérifie quand même à la main les deux artistes proposés. Plus tard, il faudra une information extérieure à Deezer.
 
@@ -80,7 +83,7 @@ Un morceau, c'est comme un corps. Il y a ce qu'on remarque tout de suite : la vo
 | Harmonie | les accords (plusieurs notes jouées ensemble) et l'ordre dans lequel ils s'enchaînent | une suite qu'on retrouve d'un morceau à l'autre ; des accords enrichis (septièmes, neuvièmes) ; un accord tenu longtemps ou changé souvent |
 | Basse | la ligne la plus grave | elle monte, elle descend marche par marche, elle saute ; une basse de rap (808) ou une basse qui vibre (reese) |
 | Rythme | la batterie et les percussions : le « boum » (kick), le « tchak » (caisse claire), le « tss » (charleston), et les silences entre eux | une musique pleine ou aérée ; des coups placés entre les temps, qui donnent envie de bouger |
-| Tempo | la vitesse | celle qu'on compte, et celle qu'on ressent : un morceau à 144 battements par minute peut se ressentir à 72 |
+| Tempo | la vitesse | les battements par minute ; un morceau compté à 144 peut se ressentir à 72, et Keymotion accepte les deux lectures |
 
 **Comment on mesure** (le détail, couche par couche et outil par outil, est dans [`analyse-du-son.md`](analyse-du-son.md)). On part de l'extrait de 30 secondes que Deezer laisse écouter. Un premier programme sépare les instruments (voix, batterie, basse, le reste), comme si on démontait un gâteau couche par couche. D'autres programmes reconnaissent ensuite les accords, les notes et les temps, c'est-à-dire les pulsations sur lesquelles on tape du pied. Tous ces programmes sont des outils libres ; notre code qui les assemble s'écrit pendant le hackathon.
 
@@ -124,10 +127,11 @@ Pour trouver des artistes émergents dans ta veine, il faut un grand tableau de 
 
 Six des huit artistes Deezer Next 2025-2026 retrouvés ont moins de 100 000 fans ; les artistes connus en ont plus d'un million. Attention : on a cherché par nom, et le premier résultat peut être un homonyme. Il faut le vérifier avant d'utiliser ces chiffres au pitch.
 
-## Ta playlist de 5 titres
+## Ta playlist
 
-- **3 titres que tu aimes déjà**, d'artistes connus. On prend ceux qui représentent le mieux ta veine. Ils servent de repères : la playlist sonne comme chez toi, et les nouveaux venus arrivent entre deux morceaux que tu adores.
-- **2 titres d'artistes émergents**, les plus proches de ta veine dans le jeu de données. Jamais deux fois le même artiste.
+- **Sur la carte au trésor, les titres que tu as choisis (de 1 à 3).** Ils servent de repères : la playlist sonne comme chez toi, et les nouveaux venus arrivent entre deux morceaux que tu adores. Un seul titre suffit : Mo cherche alors ce qui lui ressemble (l'idée d'un ami d'Aurian, le 28 novembre au soir).
+- **2 titres d'artistes émergents sur la carte, 5 avec la longue-vue**, tirés au sort parmi les plus proches de ta veine (5 pour la carte, 10 pour la longue-vue, l'idée de Maxence). Jamais deux fois le même artiste.
+- **Avec la longue-vue, aucun titre que tu connais déjà.** Mo part de tes favoris : te les repasser ne t'apprendrait rien, et on vise large (décidé par Aurian le 28 novembre au soir).
 - **Chaque titre porte sa raison**, tirée des mesures : « la basse descend comme dans tes favoris », « des accords tenus deux temps, comme chez toi ».
 - **Si c'est possible, la playlist se crée directement dans ton compte Deezer.** La documentation de Deezer a une page « Playlist management » : il reste à vérifier qu'on peut le faire avec nos accès.
 
@@ -139,9 +143,11 @@ Une IA écrit le texte, mais elle n'invente rien : elle ne dit que ce qu'on a me
 
 > « Tu aimes quand la basse descend, marche après marche ? [Artiste] aussi. Dans [titre], elle descend comme dans [ton morceau préféré]. [Artiste] a [nombre] fans sur Deezer : tu peux être parmi les premiers. »
 
-Dans l'appli, cette pub prend deux formes : la petite pub sous le titre d'un artiste émergent que tu aimes, et le récap de fin de playlist, qui recevra la voix.
+Dans l'appli d'Eugene, cette pub prend deux formes : la petite pub après le titre d'un artiste émergent que tu aimes, et le récap de fin de playlist.
 
-**À régler :** le crédit Gradium n'est pas encore attribué à notre équipe. Il faut le demander au staff.
+**Dans la web app, aujourd'hui** : Mo présente chaque artiste émergent juste avant son premier titre, en une dizaine de secondes, avec la voix Gradium choisie par Eugene. Pour la démo, aucune IA n'écrit le texte : il est assemblé à partir de ce qui est mesuré, par exemple « Mo dug up Larry Fleet: 2,767 fans on Deezer, just starting out. The same tempo as your song. Here is Working Man. » Un lien « Skip to the song » passe directement au titre.
+
+**Réglé :** la clé Gradium d'Aurian est dans `prive/ia.env`. Gradium ne fabrique que 2 voix à la fois par clé : le moteur fait attendre les suivantes.
 
 ## La page de soutien
 

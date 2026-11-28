@@ -1,5 +1,8 @@
 """Tests de la logique du moteur, sans audio : python -m unittest discover -s tests"""
+import io
+import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from keymotion import squelette as sq
@@ -17,7 +20,7 @@ def faux(id_, traits, tempo=100.0, air=0.4, couches=("basse", "harmonie", "rythm
     for c in ("basse", "harmonie", "rythme", "tempo", "gamme", "melodie"):
         s[c] = None
     for c in couches:
-        s[c] = {"ressenti": tempo} if c == "tempo" else {"air": air, "contretemps": 0.3} if c == "rythme" else {}
+        s[c] = {"bpm": tempo} if c == "tempo" else {"air": air, "contretemps": 0.3} if c == "rythme" else {}
     if basse is not None:
         s["basse"] = basse  # sinon {} : couche non mesurée
     return s
@@ -66,9 +69,21 @@ class Harmonie(unittest.TestCase):
         self.assertIn("boucle_pop", h["suites"])
         self.assertNotIn("annees_50", h["suites"])
 
-    def test_tempo_ressenti(self):
-        self.assertEqual(sq.decrire_tempo([i * 60 / 136 for i in range(20)])["ressenti"], 68.0)
-        self.assertEqual(sq.decrire_tempo([i * 60 / 120 for i in range(20)])["ressenti"], 120.0)
+    def test_tempo_compte_precis_malgre_l_arrondi_et_un_temps_manque(self):
+        temps = [round(i * 60 / 127 / 0.02) * 0.02 for i in range(40)]  # Beat This! arrondit au 1/50 s
+        self.assertAlmostEqual(sq.decrire_tempo(temps)["bpm"], 127, delta=0.5)  # l'écart médian donnait 130,4
+        del temps[20]  # un temps manqué
+        self.assertAlmostEqual(sq.decrire_tempo(temps)["bpm"], 127, delta=0.5)
+        self.assertNotIn("ressenti", sq.decrire_tempo(temps))  # on ne choisit pas entre les deux lectures
+
+    def test_les_deux_lectures_d_un_tempo(self):
+        base = [faux(100 + i, [], tempo=60 + 5 * i) for i in range(20)]
+        ech, prof = ve.echelles(base), ve.profil_complet([faux(1, [], tempo=70)])
+        moitie = ve.similarites(faux(2, [], tempo=140), prof, ech)["tempo"]
+        autre = ve.similarites(faux(3, [], tempo=100), prof, ech)["tempo"]
+        meme = ve.similarites(faux(4, [], tempo=70), prof, ech)["tempo"]
+        self.assertGreater(moitie, autre)  # 140 compté se vit comme 70 : plus proche de 70 que ne l'est 100
+        self.assertLess(moitie, meme)      # mais un peu moins proche que 70 lui-même
 
     def test_boucle_pop_ecrite_en_mineur(self):
         # la m, fa, do, sol, la m : la tonalité sort en la mineur (i bVI bIII bVII i), c'est pourtant la boucle pop
@@ -77,8 +92,11 @@ class Harmonie(unittest.TestCase):
         self.assertIn("boucle_pop", h["suites"])
 
     def test_pas_de_trait_rapide(self):
-        f = {"basse": None, "harmonie": None, "gamme": None, "rythme": None, "tempo": {"bpm": 200.0, "ressenti": 100.0}}
+        f = {"basse": None, "harmonie": None, "gamme": None, "rythme": None, "tempo": {"bpm": 200.0}}
         self.assertNotIn("rapide", sq.traits(f))
+        for bpm in (136.0, 61.2, 73.0):  # Beat It ; un rap compté à moitié ; Let It Be : aucun trait de tempo affirmé
+            self.assertEqual(sq.traits({**f, "tempo": {"bpm": bpm}}), [])
+        self.assertNotIn("lent", sq.TRAITS)
         self.assertNotIn("rapide", sq.TRAITS)
 
     def test_trop_peu_d_accords(self):
@@ -168,7 +186,7 @@ class Veine(unittest.TestCase):
         self.assertTrue(p["meme_voisinage"])
         self.assertGreater(p["scores"]["avec"], p["scores"]["sans"])  # « avec » : le plus proche de tout ton squelette
         self.assertEqual(set(p["similarites"]), {"avec", "sans"})
-        self.assertEqual(r["poids"], {k: 1.0 for k in ve.COUCHES})  # au point zéro, chaque couche compte autant
+        self.assertEqual(r["poids"], {k: 0.2 for k in ve.COUCHES})  # au point zéro, chaque couche compte autant
 
     def test_paire_couche_et_aucun_titre_reutilise(self):
         base = [faux(100 + i, [], tempo=70 + 4 * i, air=0.2 + 0.02 * i) for i in range(20)]
@@ -182,9 +200,13 @@ class Veine(unittest.TestCase):
         self.assertEqual((couche["avec"], couche["sans"]), (12, 13))  # même rythme : seule la couche tempo les sépare
 
     def test_poids_egaux_au_point_zero_et_poids_refuses(self):
-        self.assertEqual(ve.normaliser_poids(), {k: 1.0 for k in ve.COUCHES})
-        self.assertEqual(ve.normaliser_poids({"basse": 3})["basse"], 3.0)
-        for mauvais in ({"melodie": 1}, {"basse": -1}, {"basse": "beaucoup"}, {k: 0 for k in ve.COUCHES}):
+        egal = {k: 0.2 for k in ve.COUCHES}
+        self.assertEqual(ve.normaliser_poids(), egal)
+        self.assertEqual(ve.normaliser_poids({}), egal)  # rien de classé : chaque couche compte autant
+        self.assertEqual(ve.normaliser_poids({"rythme": 0}), egal)  # que des zéros : pareil
+        self.assertEqual(ve.normaliser_poids({"rythme": 3, "basse": 1}),  # ramenés à 1 ; une couche absente vaut 0
+                         {"harmonie": 0, "basse": 0.25, "rythme": 0.75, "tempo": 0, "gamme": 0})
+        for mauvais in ({"melodie": 1}, {"basse": -1}, {"basse": "beaucoup"}, {"basse": float("nan")}, ["basse"]):
             with self.assertRaises(ValueError):
                 ve.normaliser_poids(mauvais)
 
@@ -231,6 +253,309 @@ class Veine(unittest.TestCase):
         self.assertEqual([e["id"] for e in r["emergents"]], [10, 12])
         self.assertIn("comme dans « titre 0 »", r["emergents"][0]["raisons"][0])
 
+
+
+def mesure(id_, kick=0.2, conjoints=0.6):
+    """Un squelette avec une batterie et une basse chiffrées, pour les priorités."""
+    s = faux(id_, [])
+    s["rythme"] = {"kick": kick, "caisse": 0.1, "charleston": 0.5, "contretemps": 0.3, "air": 0.4}
+    s["basse"] = {"descentes": 0, "montees": 0, "conjoints": conjoints, "sauts": 0.1, "chromatisme": 0.1}
+    return s
+
+
+class UnSeulTitre(unittest.TestCase):
+    def test_raisons_au_singulier_avec_un_seul_titre(self):
+        base = [faux(100 + i, []) for i in range(20)]
+        for langue, un, plusieurs in (("en", "as your song", "as your songs"), ("fr", "que ton titre", "que tes titres")):
+            seul = ve.playlist([faux(1, [])], [faux(10, [])], base, langue=langue)["emergents"][0]["raisons"]
+            self.assertTrue(any(un in r for r in seul), seul)
+            self.assertFalse(any(plusieurs in r for r in seul), seul)
+            trois = ve.playlist([faux(i, []) for i in range(3)], [faux(10, [])], base, langue=langue)["emergents"][0]["raisons"]
+            self.assertTrue(any(plusieurs in r for r in trois), trois)
+
+    def test_un_seul_titre_ne_fait_pas_de_veine(self):
+        # La veine reste ce que plusieurs titres partagent : un trait d'un seul titre n'y entre pas.
+        base = [faux(100 + i, []) for i in range(20)]
+        self.assertEqual(ve.veine([faux(1, ["basse_descend"])], ve.frequences(base)), [])
+
+
+class Voix(unittest.TestCase):
+    WAV = b"RIFF\x24\x00\x00\x00WAVEfmt "
+
+    def setUp(self):
+        import tempfile
+        from keymotion import voix
+        self.voix, self.dossier = voix, tempfile.TemporaryDirectory()
+        self.addCleanup(self.dossier.cleanup)
+        p = mock.patch.object(voix, "DOSSIER", Path(self.dossier.name))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _reponse(self, corps):
+        r = mock.MagicMock()
+        r.__enter__.return_value.read.return_value = corps
+        return r
+
+    def test_sans_cle_la_voix_est_refusee(self):
+        with mock.patch.dict("os.environ", {}, clear=True), self.assertRaises(self.voix.ErreurVoix):
+            self.voix.dire("Mo dug up someone.")
+
+    def test_texte_vide_ou_trop_long_refuse_avant_gradium(self):
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), mock.patch("urllib.request.urlopen") as appel:
+            for texte in ("", "   ", "a" * 601):
+                with self.assertRaises(ValueError):
+                    self.voix.dire(texte)
+            appel.assert_not_called()
+
+    def test_une_phrase_n_est_fabriquee_qu_une_fois(self):
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), \
+                mock.patch("urllib.request.urlopen", return_value=self._reponse(self.WAV)) as appel:
+            self.assertEqual(self.voix.dire("Mo dug up  someone."), self.WAV)
+            self.assertEqual(self.voix.dire("Mo dug up someone."), self.WAV)  # mêmes mots, espaces près
+            self.assertEqual(appel.call_count, 1)
+
+    def test_jamais_plus_de_deux_voix_a_la_fois(self):
+        import threading
+        import time
+        en_cours, pic, verrou = [0], [0], threading.Lock()
+
+        def ouvrir(*a, **k):  # un Gradium qui prend son temps : on compte les voix fabriquées en même temps
+            with verrou:
+                en_cours[0] += 1
+                pic[0] = max(pic[0], en_cours[0])
+            time.sleep(0.05)
+            with verrou:
+                en_cours[0] -= 1
+            return self._reponse(self.WAV)
+
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), mock.patch("urllib.request.urlopen", ouvrir):
+            fils = [threading.Thread(target=self.voix.dire, args=(f"Phrase {i}.",)) for i in range(5)]
+            [f.start() for f in fils]
+            [f.join() for f in fils]
+        self.assertEqual(pic[0], 2)
+
+    def test_la_limite_de_gradium_atteinte_on_reessaie(self):
+        import urllib.error
+        plein = urllib.error.HTTPError(self.voix.TTS, 400, "Bad Request", {},
+                                       io.BytesIO(b'{"detail":"Concurrency limit exceeded: 2 active sessions"}'))
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), mock.patch.object(self.voix.time, "sleep"), \
+                mock.patch("urllib.request.urlopen", side_effect=[plein, self._reponse(self.WAV)]) as appel:
+            self.assertEqual(self.voix._gradium("Mo dug up someone."), self.WAV)
+        self.assertEqual(appel.call_count, 2)
+
+    def test_un_200_qui_n_est_pas_un_son_n_est_pas_garde(self):
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), \
+                mock.patch("urllib.request.urlopen", return_value=self._reponse(b'{"error": "quota"}')):
+            with self.assertRaises(self.voix.ErreurVoix):
+                self.voix.dire("Mo dug up someone.")
+        self.assertEqual(list(Path(self.dossier.name).rglob("*")), [])
+
+
+class Pannes(unittest.TestCase):
+    """Une panne réseau devient l'erreur de son module, et le serveur répond toujours (jamais une connexion coupée)."""
+
+    def setUp(self):
+        import urllib.error
+        self.coupure = urllib.error.URLError("_ssl.c:983: The handshake operation timed out")
+        p = mock.patch.object(sv.deezer.time, "sleep")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _reponse(self, corps):
+        r = mock.MagicMock()
+        r.__enter__.return_value = io.BytesIO(corps)
+        return r
+
+    def test_deezer_reessaie_une_fois_apres_une_coupure(self):
+        with mock.patch("urllib.request.urlopen", side_effect=[self.coupure, self._reponse(b'{"data": [1]}')]) as appel:
+            self.assertEqual(sv.deezer._appel_reseau("/chart", "https://api.deezer.com/chart"), {"data": [1]})
+        self.assertEqual(appel.call_count, 2)
+
+    def test_deezer_deux_coupures_donnent_une_erreur_deezer(self):
+        with mock.patch("urllib.request.urlopen", side_effect=[self.coupure, self.coupure]) as appel:
+            with self.assertRaises(sv.deezer.ErreurDeezer):
+                sv.deezer._appel_reseau("/chart", "https://api.deezer.com/chart")
+        self.assertEqual(appel.call_count, 2)
+
+    def test_deezer_une_page_qui_n_est_pas_du_json(self):
+        with mock.patch("urllib.request.urlopen", side_effect=lambda *a, **k: self._reponse(b"<html>502</html>")):
+            with self.assertRaises(sv.deezer.ErreurDeezer):
+                sv.deezer._appel_reseau("/chart", "https://api.deezer.com/chart")
+
+    def test_un_extrait_injoignable_ne_fait_pas_tomber_le_lot(self):
+        with mock.patch.object(sv.cache.deezer, "telecharger", side_effect=self.coupure):
+            r = sv.cache._analyser_titre({"id": 7, "preview": "https://cdn/x.mp3", "title": "t", "artist": {"id": 1, "name": "a"}})
+        self.assertEqual(r["id"], 7)
+        self.assertIn("extrait injoignable", r["erreur"])
+
+    def test_le_compte_deezer_coupe_devient_une_erreur_de_compte(self):
+        from keymotion import compte
+        with mock.patch("urllib.request.urlopen", side_effect=self.coupure), self.assertRaises(compte.ErreurCompte):
+            compte._poster("https://oauth.deezer.com/token", {})
+
+    def test_gradium_qui_raccroche_devient_une_erreur_de_voix(self):
+        from keymotion import voix
+        with mock.patch.dict("os.environ", {"GRADIUM_API_KEY": "x"}), \
+                mock.patch("urllib.request.urlopen", side_effect=ConnectionResetError()), self.assertRaises(voix.ErreurVoix):
+            voix._gradium("Mo dug up someone.")
+
+    def test_le_serveur_repond_toujours(self):
+        import http.client
+        import threading
+        from http.server import ThreadingHTTPServer
+        serveur = ThreadingHTTPServer(("127.0.0.1", 0), sv.Api)
+        threading.Thread(target=serveur.serve_forever, daemon=True).start()
+        self.addCleanup(serveur.server_close)
+        self.addCleanup(serveur.shutdown)
+
+        def demander(methode, chemin):
+            c = http.client.HTTPConnection("127.0.0.1", serveur.server_address[1], timeout=5)
+            c.request(methode, chemin, body=b"{}" if methode == "POST" else None)
+            r = c.getresponse()
+            return r.status, json.loads(r.read())
+
+        def boum(*a, **k):
+            raise RuntimeError("imprévu")
+
+        with mock.patch.object(sv.traceback, "print_exc"):
+            with mock.patch.dict(sv.ROUTES, {"/boum": boum}):
+                self.assertEqual(demander("POST", "/boum")[0], 500)
+            with mock.patch.object(sv.deezer, "appel", boum):
+                self.assertEqual(demander("GET", "/recherche?q=x")[0], 500)
+            with mock.patch.object(sv.deezer, "appel", side_effect=sv.deezer.ErreurDeezer("/artist/1 : Deezer ne répond pas")):
+                statut, corps = demander("GET", "/artiste/1")
+                self.assertEqual((statut, "Deezer ne répond pas" in corps["erreur"]), (502, True))
+
+
+class Priorites(unittest.TestCase):
+    """L'écran de Vadim : l'auditeur classe les couches, l'appli envoie des poids qui font 1 au total."""
+
+    def setUp(self):
+        self.base = [mesure(100 + i, kick=0.05 * (i % 12), conjoints=0.05 * (i % 19)) for i in range(20)]
+        self.seeds = [mesure(i, kick=0.6, conjoints=0.9) for i in range(3)]
+        self.cands = [mesure(10, kick=0.6, conjoints=0.2),   # même batterie, autre basse
+                      mesure(11, kick=0.05, conjoints=0.9),  # même basse, autre batterie
+                      mesure(12, kick=0.05, conjoints=0.2)]  # loin des deux
+
+    def premier(self, poids):
+        return ve.playlist(self.seeds, self.cands, self.base, poids=poids, n_emergents=1)["emergents"][0]
+
+    def test_l_ordre_des_priorites_change_le_choix(self):
+        self.assertEqual(self.premier({"rythme": 0.75, "basse": 0.25})["id"], 10)
+        self.assertEqual(self.premier({"rythme": 0.25, "basse": 0.75})["id"], 11)
+
+    def test_les_raisons_suivent_l_ordre_choisi(self):
+        self.assertTrue(self.premier({"rythme": 0.75, "basse": 0.25})["raisons"][0].startswith(
+            "Une batterie qui frappe comme dans tes titres"))
+        self.assertTrue(self.premier({"rythme": 0.25, "basse": 0.75})["raisons"][0].startswith(
+            "Une basse qui bouge comme la tienne"))
+        # une couche hors du classement n'est pas citée pour sa ressemblance ; sans priorités, elle l'est
+        self.assertFalse(any(r.startswith("Une basse") for r in self.premier({"rythme": 1})["raisons"]))
+        self.assertTrue(any(r.startswith("Une basse") for r in self.premier(None)["raisons"]))
+
+    def test_tout_classer_a_egalite_revient_au_point_zero(self):
+        tout = {k: 1 for k in ve.COUCHES}  # toutes les couches dans la même rangée
+        self.assertIsNone(ve.priorites(ve.normaliser_poids(tout)))
+        self.assertEqual(self.premier(tout), self.premier(None))
+
+
+
+class MemoireDeezer(unittest.TestCase):
+    """La mémoire des réponses de Deezer : 10 minutes, des copies, et l'oubli de ce qui a expiré."""
+
+    def setUp(self):
+        self.appels = []
+
+        def reseau(chemin, url):
+            self.appels.append(url)
+            return {"data": [{"id": 1}]}
+
+        sv.deezer._memoire.clear()
+        self.addCleanup(sv.deezer._memoire.clear)
+        patch = mock.patch.object(sv.deezer, "_appel_reseau", reseau)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_un_meme_appel_ne_repart_pas_chez_deezer(self):
+        sv.deezer.appel("/artist/1/related", limit=20)
+        sv.deezer.appel("/artist/1/related", limit=20)
+        sv.deezer.appel("/artist/1/related", limit=5)  # d'autres paramètres : un autre appel
+        self.assertEqual(len(self.appels), 2)
+
+    def test_la_memoire_rend_une_copie(self):
+        sv.deezer.appel("/track/1")["data"].clear()  # l'appelant modifie ce qu'il reçoit…
+        self.assertEqual(sv.deezer.appel("/track/1")["data"], [{"id": 1}])  # …sans toucher la mémoire
+
+    def test_au_bout_de_dix_minutes_on_redemande(self):
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=1000.0):
+            sv.deezer.appel("/track/1")
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=1000.0 + sv.deezer.MEMOIRE_S - 1):
+            sv.deezer.appel("/track/1")
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=1000.0 + sv.deezer.MEMOIRE_S + 1):
+            sv.deezer.appel("/track/1")
+        self.assertEqual(len(self.appels), 2)
+
+    def test_ce_qui_a_expire_est_oublie(self):
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=0.0):
+            for i in range(sv.deezer.MEMOIRE_TAILLE + 1):
+                sv.deezer.appel(f"/track/{i}")
+        self.assertEqual(len(sv.deezer._memoire), sv.deezer.MEMOIRE_TAILLE + 1)  # rien n'a encore expiré
+        with mock.patch.object(sv.deezer.time, "monotonic", return_value=sv.deezer.MEMOIRE_S + 1.0):
+            sv.deezer.appel("/track/nouveau")
+        self.assertEqual(list(sv.deezer._memoire), [sv.deezer.BASE + "/track/nouveau"])
+
+
+
+class NombreDEmergents(unittest.TestCase):
+    """n_emergents (idée de Maxence) : 2 par défaut, borné de 1 à 10, et vérifié avant tout appel à Deezer."""
+
+    def test_borne_et_verifie_avant_deezer(self):
+        demandes = []
+
+        def playlist(seeds, cands, base, reglages, langue, poids, n_emergents):
+            demandes.append(n_emergents)
+            return {"veine": [], "profil": {}, "poids": {}, "reglages": [], "aimes": [], "emergents": []}
+
+        with mock.patch.object(sv, "_seeds", lambda ids: []), \
+                mock.patch.object(sv, "candidats_emergents", lambda titres: ([], {})), \
+                mock.patch.object(sv.cache, "squelettes", lambda titres: {}), \
+                mock.patch.object(sv, "base", lambda: []), \
+                mock.patch.object(sv.veine, "playlist", playlist):
+            for n in (None, 0, 5, 50):
+                sv.route_playlist({"seeds": [1]} if n is None else {"seeds": [1], "n_emergents": n})
+        self.assertEqual(demandes, [2, 1, 5, 10])
+        with mock.patch.object(sv, "_seeds", side_effect=AssertionError("Deezer appelé avant la vérification")):
+            for mauvais in ("beaucoup", None, [3]):
+                with self.assertRaises((ValueError, TypeError)):
+                    sv.route_playlist({"seeds": [1], "n_emergents": mauvais})
+
+
+
+class Trio(unittest.TestCase):
+    """La Spyglass : parmi les favoris, les 3 qui se ressemblent le plus, de préférence de trois artistes."""
+
+    def setUp(self):
+        self.base = [mesure(100 + i, kick=0.05 * (i % 12), conjoints=0.05 * (i % 19)) for i in range(20)]
+
+    def test_les_trois_favoris_les_plus_proches(self):
+        proches = [mesure(1, kick=0.6, conjoints=0.9), mesure(2, kick=0.62, conjoints=0.88), mesure(3, kick=0.58, conjoints=0.9)]
+        loin = [mesure(4, kick=0.05, conjoints=0.1), mesure(5, kick=0.3, conjoints=0.5)]
+        r = ve.trio(loin[:1] + proches + loin[1:], self.base)
+        self.assertEqual(sorted(r["ids"]), [1, 2, 3])
+        self.assertGreater(r["cohesion"], 0.8)
+
+    def test_trois_artistes_differents_quand_c_est_possible(self):
+        memes = [mesure(i, kick=0.6, conjoints=0.9) for i in (1, 2, 3)]
+        for s in memes:
+            s["artiste"] = {"id": 7, "nom": "Un seul artiste"}
+        autres = [mesure(i, kick=0.6 + 0.01 * (i - 10), conjoints=0.9) for i in (11, 12, 13)]
+        r = ve.trio(memes + autres, self.base)
+        par_id = {s["id"]: s for s in memes + autres}
+        self.assertEqual(len({par_id[i]["artiste"]["nom"] for i in r["ids"]}), 3)
+
+    def test_moins_de_trois_titres_refuse(self):
+        with self.assertRaises(ValueError):
+            ve.trio([mesure(1), mesure(2)], self.base)
 
 
 class Candidats(unittest.TestCase):

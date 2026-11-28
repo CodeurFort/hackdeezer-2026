@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { MiniPlayer } from '@/components/mini-player';
 import { Status } from '@/components/status';
@@ -10,7 +10,10 @@ import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
+import { usePriorities } from '@/hooks/use-priorities';
+import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/deezer';
+import { layer } from '@/lib/priorities';
 import { agentRecap, buildRecap } from '@/lib/recap';
 import { recommend } from '@/lib/recommend';
 import { MIN_PICKS, useStore } from '@/lib/store';
@@ -19,15 +22,38 @@ const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
 
 export default function Playlist() {
   const { picks, playlist, setPlaylist, liked, plays, supports, toggleLike, play } = useStore();
+  const priorities = usePriorities();
 
-  // Build a mix only from enough picks, and only when they differ from the ones the stored mix came from.
-  // Otherwise the stored mix stays on screen.
-  const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
-  const gen = useAsync(stale ? `mix:${keyOf(picks)}` : null, async () => {
-    const tracks = await recommend(picks);
+  // Build a mix only from enough picks, and only when they, or the listener's priorities, differ from the ones
+  // the stored mix came from. Otherwise the stored mix stays on screen.
+  const stale =
+    picks.length >= MIN_PICKS && (keyOf(picks) !== keyOf(playlist?.seeds) || priorities.key !== priorities.builtWith);
+  const gen = useAsync(stale ? `mix:${keyOf(picks)}:${priorities.key}` : null, async () => {
+    const tracks = await recommend(picks, priorities.weights);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
     setPlaylist({ seeds: picks, tracks });
+    priorities.markBuilt(priorities.key);
   });
+  const matching = priorities.ranking
+    .flat()
+    .map((id) => `${layer(id).label} ${Math.round((priorities.weights[id] ?? 0) * 100)}%`)
+    .join(' · ');
+
+  const theme = useTheme();
+  const [command, setCommand] = useState('');
+  const [remixing, setRemixing] = useState(false);
+  // The listener says what to change; the engine keeps the vein and the listener's priorities, and reshapes the mix
+  // (needs EXPO_PUBLIC_ENGINE_URL).
+  const remix = async () => {
+    if (!command.trim() || !playlist || remixing) return;
+    setRemixing(true);
+    try {
+      const next = await recommend(playlist.seeds, priorities.weights, command.trim());
+      if (next.length > 0) setPlaylist({ seeds: playlist.seeds, tracks: next });
+    } finally {
+      setRemixing(false);
+    }
+  };
 
   const tracks = stale ? [] : (playlist?.tracks ?? []);
   // The recap agent takes about 20 s, so it is started here, ahead of the recap being opened: once the listener has
@@ -90,6 +116,17 @@ export default function Playlist() {
                 Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
               </T>
               <Button label="Play" onPress={() => play(tracks[0], tracks)} style={{ alignSelf: 'stretch' }} />
+              <Button
+                secondary
+                label={matching ? 'Change what we match' : 'Choose what we match'}
+                onPress={() => router.push('/preferences')}
+                style={{ alignSelf: 'stretch' }}
+              />
+              {matching !== '' && (
+                <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
+                  Matching on {matching}
+                </T>
+              )}
             </View>
 
             <T type="heading" style={styles.section}>
@@ -101,6 +138,22 @@ export default function Playlist() {
               Artists you should
             </T>
             {emerging.map(row)}
+
+            <View style={styles.remix}>
+              <T type="small" color="textSecondary">
+                Tell Keymotion what to change
+              </T>
+              <TextInput
+                value={command}
+                onChangeText={setCommand}
+                onSubmitEditing={remix}
+                placeholder="Keep this bass, try something slower"
+                placeholderTextColor={theme.textSecondary}
+                returnKeyType="go"
+                style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+              />
+              <Button label={remixing ? 'Remixing…' : 'Remix'} onPress={remix} disabled={remixing || !command.trim()} />
+            </View>
 
             <View style={styles.footer}>
               <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
@@ -124,4 +177,6 @@ const styles = StyleSheet.create({
   badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
   promo: { marginHorizontal: Spacing.three, marginBottom: Spacing.two },
   footer: { padding: Spacing.four, gap: Spacing.three },
+  remix: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, gap: Spacing.two },
+  input: { minHeight: 50, borderRadius: 25, paddingHorizontal: Spacing.four, fontSize: 16 },
 });
