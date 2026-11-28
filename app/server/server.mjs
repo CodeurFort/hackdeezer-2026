@@ -1,6 +1,7 @@
 // Keymotion media server: the two things the phone cannot do itself.
 //   GET /voice?text=...  a sentence spoken by Gradium (the API key stays here)
 //   GET /bass?id=...     8 seconds of a Deezer preview with only its bass line, raised one octave
+//   POST /recap          recap slides rewritten by a Claude agent, which runs as a one-off Kubernetes job
 // Every result is kept on disk, so a sentence or a track is only ever made once.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -14,10 +15,11 @@ const VOICE_ID = process.env.GRADIUM_VOICE_ID ?? 'POBHtemksfWQbng0'; // Garrett:
 const MAX_CHARS = 600;
 
 const inFlight = new Map();
+const hash = (key) => createHash('sha256').update(key).digest('hex');
 
 /** Returns the file for `key`, making it with `make` the first time. Concurrent requests share one `make`. */
 async function cached(kind, key, make) {
-  const path = `${DATA}/${kind}/${createHash('sha256').update(key).digest('hex')}`;
+  const path = `${DATA}/${kind}/${hash(key)}`;
   try {
     return await readFile(path);
   } catch {
@@ -62,10 +64,133 @@ async function bass(id) {
   return Buffer.concat(chunks);
 }
 
+// --- Recap agent -------------------------------------------------------------------------------------------------
+
+const NS = 'keymotion';
+const MAX_JOBS = 2; // the VPS has 4 GB; more agents at once would starve the rest
+const SA = '/var/run/secrets/kubernetes.io/serviceaccount';
+
+/** Calls the Kubernetes API of the cluster this pod runs in. */
+async function k8s(path, body) {
+  const res = await fetch(`https://kubernetes.default.svc${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: `Bearer ${await readFile(`${SA}/token`, 'utf8')}`, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  return { status: res.status, json: await res.json().catch(() => ({})) };
+}
+
+const jobSpec = (name, input) => ({
+  apiVersion: 'batch/v1',
+  kind: 'Job',
+  metadata: { name, labels: { app: 'recap-agent' } },
+  spec: {
+    backoffLimit: 0,
+    activeDeadlineSeconds: 180,
+    ttlSecondsAfterFinished: 900,
+    template: {
+      spec: {
+        restartPolicy: 'Never',
+        automountServiceAccountToken: false, // the agent gets no access to the cluster
+        containers: [
+          {
+            name: 'agent',
+            image: 'keymotion-agent:latest',
+            imagePullPolicy: 'Never',
+            env: [{ name: 'INPUT', value: input }],
+            envFrom: [{ secretRef: { name: 'claude' } }],
+            resources: { limits: { memory: '768Mi' } },
+          },
+        ],
+      },
+    },
+  },
+});
+
+const isText = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
+
+/** Throws unless `slides` is what the app sends: a short list of {title, text, image?, artist?}. */
+function checkSlides(slides) {
+  const ok =
+    Array.isArray(slides) &&
+    slides.length > 0 &&
+    slides.length <= 8 &&
+    slides.every(
+      (s) =>
+        isText(s?.title, 120) &&
+        isText(s.text, 400) &&
+        (s.image === undefined || isText(s.image, 300)) &&
+        (s.artist === undefined || (Number.isInteger(s.artist?.id) && isText(s.artist.name, 120))),
+    );
+  if (!ok) throw new Error('slides must be 1 to 8 items of {title, text, image?, artist?}');
+}
+
+/** The agent's answer laid over the template slides. Anything it got wrong falls back to the template, slide by slide. */
+function merge(slides, log) {
+  let answer = [];
+  try {
+    const { result } = JSON.parse(log.trim().split('\n').at(-1));
+    answer = JSON.parse(result.slice(result.indexOf('{'), result.lastIndexOf('}') + 1)).slides;
+  } catch {
+    // unreadable answer: every slide keeps its template
+  }
+  if (!Array.isArray(answer) || answer.length !== slides.length) answer = [];
+  return slides.map((s, i) => ({
+    ...s,
+    text: isText(answer[i]?.text, 220) ? answer[i].text : s.text,
+    // Only Deezer's own image host: the agent must not be able to point the app at an arbitrary URL.
+    image: isText(answer[i]?.image, 300) && answer[i].image.startsWith('https://cdn-images.dzcdn.net/') ? answer[i].image : s.image,
+  }));
+}
+
+/** Starts the agent job for these slides, or returns its result. The same slides always map to the same job. */
+async function recap(slides) {
+  checkSlides(slides);
+  const input = JSON.stringify(slides);
+  const id = hash(input);
+  const path = `${DATA}/recap/${id}`;
+  try {
+    return { status: 'ready', slides: JSON.parse(await readFile(path, 'utf8')) };
+  } catch {
+    // not made yet
+  }
+  const name = `recap-${id.slice(0, 20)}`;
+  const jobs = `/apis/batch/v1/namespaces/${NS}/jobs`;
+  const job = await k8s(`${jobs}/${name}`);
+  if (job.status === 404) {
+    const all = await k8s(`${jobs}?labelSelector=app%3Drecap-agent`);
+    const running = (all.json.items ?? []).filter((j) => j.status?.active).length;
+    if (running < MAX_JOBS) await k8s(jobs, jobSpec(name, input));
+    return { status: 'pending' };
+  }
+  if (job.json.status?.failed) return { status: 'failed' };
+  if (!job.json.status?.succeeded) return { status: 'pending' };
+  const pods = await k8s(`/api/v1/namespaces/${NS}/pods?labelSelector=job-name%3D${name}`);
+  const pod = pods.json.items?.[0]?.metadata?.name;
+  const log = await fetch(`https://kubernetes.default.svc/api/v1/namespaces/${NS}/pods/${pod}/log`, {
+    headers: { Authorization: `Bearer ${await readFile(`${SA}/token`, 'utf8')}` },
+  }).then((r) => r.text());
+  const merged = merge(slides, log);
+  await mkdir(`${DATA}/recap`, { recursive: true });
+  await writeFile(path, JSON.stringify(merged));
+  return { status: 'ready', slides: merged };
+}
+
+async function readBody(req) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 20000) throw new Error('body too large');
+  }
+  return JSON.parse(body);
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  const send = (status, type, body) => res.writeHead(status, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*' }).end(body);
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
+  const send = (status, type, body) => res.writeHead(status, { 'Content-Type': type, ...cors }).end(body);
   try {
+    if (req.method === 'OPTIONS') return send(204, 'text/plain', '');
     if (url.pathname === '/health') return send(200, 'text/plain', 'ok');
     if (TOKEN && url.searchParams.get('k') !== TOKEN) return send(401, 'text/plain', 'missing or wrong k');
 
@@ -78,6 +203,16 @@ createServer(async (req, res) => {
       const id = url.searchParams.get('id');
       if (!/^\d{1,15}$/.test(id ?? '')) return send(400, 'text/plain', 'id must be a Deezer track id');
       return send(200, 'audio/mpeg', await cached('bass', id, () => bass(id)));
+    }
+    if (url.pathname === '/recap' && req.method === 'POST') {
+      let slides;
+      try {
+        slides = (await readBody(req)).slides;
+        checkSlides(slides);
+      } catch (e) {
+        return send(400, 'text/plain', String(e.message));
+      }
+      return send(200, 'application/json', JSON.stringify(await recap(slides)));
     }
     send(404, 'text/plain', 'not found');
   } catch (e) {

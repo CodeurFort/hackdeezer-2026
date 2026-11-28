@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { buildRecap } from '@/lib/recap';
+import { agentRecap, buildRecap } from '@/lib/recap';
 import { haptic, useStore } from '@/lib/store';
 import { prepare, say, stopSpeaking } from '@/lib/voice';
 
@@ -18,8 +18,30 @@ const SLIDE_MS = 6000;
 export default function Recap() {
   const insets = useSafeAreaInsets();
   const { playlist, liked, plays, supports, playing, togglePlay } = useStore();
-  const [slides] = useState(() => buildRecap(playlist?.tracks ?? [], { liked, plays, supports }));
+  const [template] = useState(() => buildRecap(playlist?.tracks ?? [], { liked, plays, supports }));
+  const [slides, setSlides] = useState(template);
   const [index, setIndex] = useState(0);
+
+  // The agent's wording and covers replace the template when they arrive, but never on a slide already on screen.
+  const shown = useRef(0);
+  useEffect(() => {
+    shown.current = Math.max(shown.current, index);
+  }, [index]);
+  useEffect(() => {
+    if (template.length === 0) return;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = async () => {
+      const better = await agentRecap(template);
+      if (better) setSlides((now) => better.map((s, i) => (i <= shown.current ? now[i] : s)));
+      else if (++tries < 10) timer = setTimeout(ask, 3000);
+    };
+    ask();
+    return () => {
+      tries = 99;
+      clearTimeout(timer);
+    };
+  }, [template]);
   const [progress] = useState(() => new Animated.Value(0));
   const last = slides.length - 1;
 

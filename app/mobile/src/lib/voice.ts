@@ -4,7 +4,7 @@ import * as Speech from 'expo-speech';
 import { apiUrl } from './api';
 
 /** Asks the server to synthesize `text` now, so that saying it later starts at once. */
-export const prepare = (text: string) => void fetch(apiUrl('voice', 'text', text)).catch(() => {});
+export const prepare = (text: string) => void fetch(apiUrl('voice', { text })).catch(() => {});
 
 let stop = () => {};
 /** Cuts off whatever `say` or `playBass` is playing. */
@@ -46,7 +46,7 @@ function playClip(url: string, spoken?: string) {
 }
 
 /** Says `text` in the Gradium voice. */
-export const say = (text: string) => playClip(apiUrl('voice', 'text', text), text);
+export const say = (text: string) => playClip(apiUrl('voice', { text }), text);
 
 /** Plays 8 seconds of a track with only its bass line. */
-export const playBass = (trackId: number) => playClip(apiUrl('bass', 'id', trackId));
+export const playBass = (trackId: number) => playClip(apiUrl('bass', { id: trackId }));

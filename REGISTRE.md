@@ -141,6 +141,18 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Le nom existe ailleurs**, hors du streaming musical : une appli Windows de clavier, un événement au Sénégal, un artiste et un album sur Apple Music. Les liens sont dans `docs/marque.md`.
 - **À faire** : l'adresse du déploiement ; le nom affiché par l'appli ; la règle 3 + 2 ; la connexion Deezer ; le crédit Gradium ; l'accès au jeu de données.
 
+### Le serveur sur k3s et l'agent du récap (16 h – 17 h)
+
+- **Demande d'Eugene** : déployer sur son VPS (`ssh ionos`) avec k3s ; des conteneurs à la demande pour le récap, qui réutilisent les médias existants au lieu de générer des images, avec le jeton Claude de Happy déjà présent sur le VPS ; la promo aussi quand on passe un morceau aimé ; quatre angles pour les promos courtes ; la dernière diapo du récap parlée ; l'appli s'appelle Keymotion ; comparer les basses par un filtre.
+- **Fait** :
+  - `app/server` : un serveur Node avec `/voice` (Gradium), `/bass` (8 secondes sous 200 Hz, une octave plus haut) et `/recap` ;
+  - `/recap` lance un **job Kubernetes** par récap : un agent Claude sans autre outil que la lecture de l'API Deezer, qui reformule les diapos et choisit une pochette par artiste. Sa réponse est vérifiée, et retombe sur la diapo de l'appli au moindre écart ;
+  - k3s installé sur le VPS sans son routeur (les ports 80 et 443 restent à Caddy), les autres services du VPS n'ont pas bougé ;
+  - dans l'appli : le bouton « Compare the bass lines », la promo au passage d'un morceau, les quatre angles, la dernière diapo parlée, le nom Keymotion.
+- **Vérifié** : dans un navigateur, à travers un tunnel SSH vers le VPS : la comparaison des basses, la promo au passage, et un récap reformulé par l'agent avec une pochette, prêt en 20 secondes environ.
+- **Problème** : l'adresse publique (`sslip.io`) est bloquée par le réseau de Deezer (catégorie « Dynamic DNS »). Il faut un vrai nom de domaine, ou les données mobiles, pour une appli installée.
+- **Pas vérifié** : sur le téléphone, que la voix et les basses s'entendent.
+
 ### L'appli : lecteur complet, promo parlée, soutien libre (15 h – 15 h 40)
 
 - **Demande d'Eugene** : audio en anglais ; une promo après le morceau, pas avant, longue les premières fois puis courte ; un montant de soutien libre et sa place parmi les soutiens ; la page de soutien accessible depuis le morceau ; une playlist qui survit au redémarrage ; un récap qui dépend de ce qui a vraiment été écouté.

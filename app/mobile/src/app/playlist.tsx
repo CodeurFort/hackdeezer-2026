@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { MiniPlayer } from '@/components/mini-player';
@@ -10,13 +11,14 @@ import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import type { Track } from '@/lib/deezer';
+import { agentRecap, buildRecap } from '@/lib/recap';
 import { recommend } from '@/lib/recommend';
 import { MIN_PICKS, useStore } from '@/lib/store';
 
 const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
 
 export default function Playlist() {
-  const { picks, playlist, setPlaylist, liked, toggleLike, play } = useStore();
+  const { picks, playlist, setPlaylist, liked, plays, supports, toggleLike, play } = useStore();
 
   // Build a mix only from enough picks, and only when they differ from the ones the stored mix came from.
   // Otherwise the stored mix stays on screen.
@@ -28,6 +30,16 @@ export default function Playlist() {
   });
 
   const tracks = stale ? [] : (playlist?.tracks ?? []);
+  // The recap agent takes about 20 s, so it is started here, ahead of the recap being opened: once the listener has
+  // played or liked an emerging track, and once that has stopped changing for a few seconds (each change is a new job).
+  const recapKey = JSON.stringify(buildRecap(tracks, { liked, plays, supports }));
+  useEffect(() => {
+    const slides = JSON.parse(recapKey);
+    if (slides.length < 3) return;
+    const id = setTimeout(() => agentRecap(slides), 4000);
+    return () => clearTimeout(id);
+  }, [recapKey]);
+
   const popular = tracks.filter((t) => !t.emerging);
   const emerging = tracks.filter((t) => t.emerging);
 

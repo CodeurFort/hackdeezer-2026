@@ -1,3 +1,4 @@
+import { apiUrl } from './api';
 import { formatFans, type Artist, type Track } from './deezer';
 import { recapPicks, type RecapKind, type Signals } from './signals';
 import { verynextProfile } from './verynext';
@@ -19,8 +20,22 @@ const LINE: Record<RecapKind, (t: Track) => string> = {
 };
 
 /**
- * Slides about what the listener actually did with the mix. Which slides exist and every fact come from here.
- * shortcut: fixed sentences; the recap agent can rewrite `text` and add a generated `image`, and these stay as the fallback.
+ * Asks the recap agent (a one-off Claude job on the server) to reword these slides and pick an album cover per artist.
+ * The first call starts the job and gives null; calling again with the same slides gives the result once it is ready, about 20 s later.
+ */
+export async function agentRecap(slides: Slide[]): Promise<Slide[] | null> {
+  try {
+    const res = await fetch(apiUrl('recap'), { method: 'POST', body: JSON.stringify({ slides }) });
+    const answer = await res.json();
+    return answer.status === 'ready' ? answer.slides : null;
+  } catch {
+    return null; // server unreachable: the slides stay as they are
+  }
+}
+
+/**
+ * Slides about what the listener actually did with the mix. Which slides exist and every fact come from here;
+ * the agent may only reword them.
  */
 export function buildRecap(tracks: Track[], signals: Signals): Slide[] {
   const emerging = tracks.filter((t) => t.emerging);
