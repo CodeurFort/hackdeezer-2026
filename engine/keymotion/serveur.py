@@ -202,13 +202,15 @@ def route_playlist(corps):
                 _playlists.pop(cle, None)
             calcul.set_exception(e)
         else:
-            # Un mix sans émergent (les analyses n'étaient pas prêtes à temps) ne se garde pas non plus : la demande suivante
+            # Le résultat d'abord : ceux qui attendent ce calcul ne doivent jamais dépendre de ce qui suit (une erreur
+            # entre le calcul et sa remise les laissait attendre pour toujours).
+            calcul.set_result(resultat)
+            # Un mix sans émergent (les analyses n'étaient pas prêtes à temps) ne se garde pas : la demande suivante
             # retrouvera les analyses finies entre-temps (Eugene, 29 novembre).
-            if not any(t.get("emerging") for t in resultat["tracks"]):
+            if not any(isinstance(t, dict) and t.get("emerging") for t in resultat.get("tracks", [])):
                 with _verrou_playlists:
                     if _playlists.get(cle, (None, None))[1] is calcul:
                         del _playlists[cle]
-            calcul.set_result(resultat)
     return calcul.result()
 
 

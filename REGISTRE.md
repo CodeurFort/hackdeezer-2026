@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Le T7 revenu, le moteur relancé ; le mix plus rapide, mesuré ; une attente sans fin corrigée (8 h 47 – 9 h 48)
+
+- **Le moteur** est relancé dès le retour du disque T7, avec la limite de 8 s du mix ; il répond aussi depuis le Wi-Fi (le téléphone), et l'appel de Mo répond.
+- **Mesuré** (deux titres frais, dont les 20 artistes proches n'avaient jamais été analysés) : un mix qui attend toutes les analyses, comme avant, a pris **66,9 s** (Kery James, 5 émergents) ; avec la limite de 8 s d'Eugene, **36,8 s** (Jowee Omicil, 5 émergents). C'est indicatif : deux titres différents, puisqu'un même titre ne se mesure pas deux fois à froid. Un mix dont les analyses sont faites revient en 6,8 s. Pendant la démo, le préchauffage (dès qu'un titre est choisi) fait déjà l'essentiel.
+- **Un défaut trouvé par la suite complète des tests, et corrigé** : dans le cache des mix, la vérification « un mix sans émergent ne se garde pas » passait avant la remise du résultat ; si elle échouait, ceux qui attendaient ce même calcul attendaient pour toujours (le test du cache restait bloqué 150 s ; la version d'Eugene avait le même défaut). Maintenant le résultat est remis d'abord, puis le moteur décide s'il le garde, avec une vérification qui ne peut pas échouer. L'autre endroit qui remet des résultats partagés (les analyses, `cache.py`) a été relu : il remet toujours.
+- **Vérifié** : la suite complète du moteur, 133 tests en 4 s ; le test du cache, bloqué avant la correction, passe après.
+
 ### Les documents du dépôt remis à jour ; ce que la branche d'Eugene apporte (8 h 14 – 8 h 44)
 
 - **Demandes d'Aurian** : « vérifier que chaque document du GitHub est à jour, et vérifier dans les règles si le GitHub doit être privé » ; puis, sur la branche `desloppify` d'Eugene : garder le nouveau nom de l'onglet, la taille des boutons de la carte au trésor et le fond animé du bloc « Your mix » ; « j'aimais bien les boutons de nav tels quels » ; l'intérieur des settings laisse Aurian dubitatif ; « pour le reste, à toi de voir » ; « il dit qu'il a aussi donné plus de vitesse au mix ».
