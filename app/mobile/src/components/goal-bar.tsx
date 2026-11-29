@@ -7,7 +7,7 @@ import { verynextProfile } from '@/lib/verynext';
 
 import { T } from './ui';
 
-/** Goal bar: how much of the artist's current goal is funded, counting the listener's own one-off gift. */
+/** Includes the listener's own one-off gift. */
 export function GoalBar({ artistId }: { artistId: number }) {
   const theme = useTheme();
   const mine = useStore().supports[artistId];

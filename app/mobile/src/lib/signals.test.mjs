@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { mixPages, recapPicks, recapVoiceIndex, sharedVein, showArtistGoal, spokenLine } from './signals.ts';
+import { canSpeakArtistGoal, mixPages, recapPicks, recapVoiceIndex, sharedVein, showArtistGoal, spokenLine } from './signals.ts';
 import { rankOf, tierFor } from './verynext.ts';
 
 const t = (id) => ({ id, artist: { id: id * 10 } });
@@ -34,6 +34,14 @@ test('a vein needs at least two distinct picks; use the first measured shared tr
   assert.equal(sharedVein(), undefined);
   assert.equal(sharedVein([single]), undefined);
   assert.equal(sharedVein([single, shared]), shared);
+});
+
+test('voice: one reminder, only at a natural finish in the mix, after a like', () => {
+  assert.equal(canSpeakArtistGoal(true, false, true, true, false), true);
+  assert.equal(canSpeakArtistGoal(false, false, true, true, false), false);
+  assert.equal(canSpeakArtistGoal(true, true, true, true, false), false);
+  assert.equal(canSpeakArtistGoal(true, false, true, false, false), false);
+  assert.equal(canSpeakArtistGoal(true, false, true, true, true), false);
 });
 
 test('rank: more money never ranks worse, the maximum is first, and the result is stable', () => {

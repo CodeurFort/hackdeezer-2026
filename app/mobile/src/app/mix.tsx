@@ -11,11 +11,10 @@ import { Status } from '@/components/status';
 import { Button, T } from '@/components/ui';
 import { Gradients, Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
-import { usePriorities } from '@/hooks/use-priorities';
 import { useTheme } from '@/hooks/use-theme';
 import { formatFans, type Track } from '@/lib/deezer';
 import { agentRecap, buildRecap } from '@/lib/recap';
-import { recommend } from '@/lib/recommend';
+import { recommendMix } from '@/lib/recommend';
 import { DISCOVERY_LINE, mixPages, sharedVein, showArtistGoal } from '@/lib/signals';
 import { MIN_PICKS, useStore } from '@/lib/store';
 import { prepare, say } from '@/lib/voice';
@@ -26,19 +25,21 @@ const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
 
 export default function Mix() {
   const insets = useSafeAreaInsets();
-  const { picks, playlist, setPlaylist, liked, plays } = useStore();
-  const priorities = usePriorities();
+  const { picks, playlist, setPlaylist, liked, plays, learned } = useStore();
 
-  // Keep the stored mix until the picks, or the listener's priorities, differ from the ones it came from.
-  const stale =
-    picks.length >= MIN_PICKS && (keyOf(picks) !== keyOf(playlist?.seeds) || priorities.key !== priorities.builtWith);
+  // Listening changes the next mix, not the one on screen.
+  const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
   const [tries, setTries] = useState(0);
-  const gen = useAsync(stale ? `mix:${keyOf(picks)}:${priorities.key}:${tries}` : null, async () => {
-    const { tracks, pool, veine } = await recommend(picks, priorities.weights);
+  const gen = useAsync(stale ? `mix:${keyOf(picks)}:${tries}` : null, async () => {
+    const { tracks, pool, veine } = await recommendMix(picks, learned);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
-    setPlaylist({ seeds: picks, tracks, pool, veine });
-    priorities.markBuilt(priorities.key);
+    return { seeds: picks, tracks, pool, veine };
   });
+  const generated = gen.data;
+  useEffect(() => {
+    if (generated) setPlaylist(generated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- save each completed request once
+  }, [generated]);
 
   const tracks = stale ? [] : (playlist?.tracks ?? []);
   // The recap agent takes about 20 s, so start it once listening signals have settled.
@@ -56,7 +57,7 @@ export default function Mix() {
         <Feed key={keyOf(tracks)} tracks={tracks} />
       ) : (
         <View style={styles.empty}>
-          {gen.loading ? (
+          {gen.loading || generated ? (
             <View style={styles.digging}>
               <Mascot pose="sorting" size={220} />
               <T type="small" color="textSecondary" style={styles.center}>
@@ -93,7 +94,7 @@ function Feed({ tracks }: { tracks: Track[] }) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const canScroll = Platform.OS !== 'web' || focused;
-  const { liked, supports, current, playing, hearing, playlist, play, pauseForChapter, togglePlay, toggleLike, compareBass, progress } = useStore();
+  const { liked, supports, current, playing, hearing, playlist, promo, play, pauseForChapter, togglePlay, toggleLike, compareBass, progress } = useStore();
   const pages = useMemo<Page[]>(() => [...mixPages(tracks), { key: 'end', kind: 'end' }], [tracks]);
   const playingKey = current ? `t${current.id}` : '';
   const here = pages.findIndex((page) => page.key === playingKey);
@@ -123,11 +124,11 @@ function Feed({ tracks }: { tracks: Track[] }) {
     setAt(index);
     // Another screen is on top and may be playing something of its own.
     if (!focused || page.key === playingKey) return;
-    if (page.kind === 'discovery') {
+    if (page.kind !== 'track') {
       if (changed) pauseForChapter();
       return;
     }
-    if (page.kind === 'track') play(page.track, tracks);
+    play(page.track, tracks, true);
   }, []);
 
   useEffect(() => {
@@ -202,7 +203,7 @@ function Feed({ tracks }: { tracks: Track[] }) {
                       <T style={[styles.center, styles.white]}>
                         {chapterVein ? `Your vein: ${chapterVein.phrase}` : 'You started with familiar sounds. Next, hear what emerging artists do with them.'}
                       </T>
-                      <Button glass secondary label="Hear the discoveries" onPress={() => play(page.next, tracks)} />
+                      <Button glass secondary label="Hear the discoveries" onPress={() => play(page.next, tracks, true)} />
                       <T type="small" style={styles.white}>Or swipe up to keep listening</T>
                     </View>
                   </View>
@@ -233,7 +234,7 @@ function Feed({ tracks }: { tracks: Track[] }) {
               const active = page.key === playingKey;
               const comparing = active && hearing;
               // On one of the listener's own songs: what it shares with the others, in the engine's words.
-              const vein = (playlist?.veine ?? []).filter((v) => v.chez.includes(track.id)).slice(0, 2).map((v) => v.phrase[0].toUpperCase() + v.phrase.slice(1));
+              const vein = (playlist?.veine ?? []).filter((v) => v.phrase && v.chez.includes(track.id)).slice(0, 2).map((v) => v.phrase[0].toUpperCase() + v.phrase.slice(1));
               const mine = playlist?.seeds.find((s) => s.id === track.viaId) ?? playlist?.seeds[0];
               const side = coverSides[page.key] ?? 0;
               return (
@@ -241,13 +242,13 @@ function Feed({ tracks }: { tracks: Track[] }) {
                   {/* Keep playback and the other buttons separate for screen readers. */}
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={active && playing ? 'Pause' : `Play ${track.title}`}
+                    accessibilityLabel={active && promo ? 'Skip message' : active && playing ? 'Pause' : `Play ${track.title}`}
                     style={StyleSheet.absoluteFill}
                     onPress={() => {
                       if (active) {
                         togglePlay();
                         setPausedKey(playing ? page.key : null);
-                      } else play(track, tracks);
+                      } else play(track, tracks, true);
                     }}
                   />
                   <View pointerEvents="box-none" style={[styles.content, cardPadding]}>
@@ -280,13 +281,13 @@ function Feed({ tracks }: { tracks: Track[] }) {
                         <Icon name={liked[track.id] ? 'heartFill' : 'heart'} size={32} color={liked[track.id] ? theme.accent : undefined} />
                       </Pressable>
                     </View>
-                    {(track.raisons?.[0] || comparing || vein.length > 0) && (
+                    {(track.raisons?.[0] || comparing || vein.length > 0 || (active && promo)) && (
                       <View pointerEvents="none" style={styles.panel}>
                         <T type="small" color="textSecondary">
-                          {comparing ? 'COMPARING THE BASS' : track.raisons?.[0] ? 'WHY THIS TRACK' : 'YOUR VEIN'}
+                          {active && promo ? 'FROM MO' : comparing ? 'COMPARING THE BASS' : track.raisons?.[0] ? 'WHY THIS TRACK' : 'YOUR VEIN'}
                         </T>
                         <T numberOfLines={2}>
-                          {comparing === 'yours' && mine
+                          {active && promo ? promo.text : comparing === 'yours' && mine
                             ? `Now: the bass of your pick, "${mine.title}"`
                             : comparing ? `Now: the bass of "${track.title}"`
                             : track.raisons?.[0] ? track.raisons.join(' ') : vein.join('. ')}

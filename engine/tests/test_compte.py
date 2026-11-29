@@ -137,5 +137,74 @@ class Connexion(unittest.TestCase):
         self.assertEqual(len(self.envois), 1)  # seulement la connexion
 
 
+
+class RetourAppli(unittest.TestCase):
+    """L'appli mobile revient chez elle après la connexion, avec sa session dans l'adresse."""
+
+    def setUp(self):
+        compte._sessions.clear()
+        env = mock.patch.dict(os.environ, {"DEEZER_CLIENT_ID": "appli-test"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.addCleanup(compte._sessions.clear)
+
+    def test_adresses_permises(self):
+        for a in ("keymotion://explore", "exp://192.168.1.20:8081/--/explore", "http://localhost:8081/explore",
+                  "http://127.0.0.1:19006/explore?x=1"):
+            self.assertTrue(compte.retour_permis(a), a)
+        for a in ("https://ailleurs.example/vol", "http://localhost.example.com/", "javascript:alert(1)", "", None):
+            self.assertFalse(compte.retour_permis(a), a)
+
+    def test_adresse_refusee_avant_toute_session(self):
+        with self.assertRaises(compte.ErreurCompte):
+            compte.url_connexion("", "https://ailleurs.example/vol")
+        self.assertEqual(compte._sessions, {})
+
+    def test_le_retour_porte_la_session_une_seule_fois(self):
+        id_, _ = compte.url_connexion("", "http://localhost:8081/explore")
+        adresse = compte.retour_apres(id_)
+        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(adresse).query)["session"], [id_])
+        self.assertTrue(adresse.startswith("http://localhost:8081/explore?"))
+        self.assertIsNone(compte.retour_apres(id_))  # la fois suivante : la page Spyglass habituelle
+
+    def test_sans_retour_la_page_spyglass(self):
+        id_, _ = compte.url_connexion("")
+        self.assertIsNone(compte.retour_apres(id_))
+
+    def test_retour_https_mobile_et_remise_liee_au_telephone(self):
+        redirect = "https://abracadabra.whimbean.com/deezer/callback"
+        verifier = "a" * 64
+        challenge = compte.defi(verifier)
+        with mock.patch.dict(os.environ, {"DEEZER_MOBILE_REDIRECT_URI": redirect}):
+            id_, adresse = compte.url_connexion("", compte.RETOUR_MOBILE, challenge)
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(adresse).query)
+            self.assertEqual(query["redirect_uri"], [redirect])
+            # A configuration change in flight must not alter the URI used in the exchange.
+        with mock.patch.object(compte, "_poster", return_value=(200, {"access_token": "test", "expires_in": 3600})) as poster:
+            compte.rappel(id_, "deezer-code", query["state"][0])
+            self.assertEqual(poster.call_args.args[1]["redirect_uri"], redirect)
+        cible = compte.retour_apres(id_)
+        self.assertTrue(cible.startswith(compte.RETOUR_MOBILE + "?code="))
+        self.assertNotIn(id_, cible)
+        code = urllib.parse.parse_qs(urllib.parse.urlsplit(cible).query)["code"][0]
+        with self.assertRaises(compte.ErreurCompte):
+            compte.session_mobile(code, "b" * 64)
+        self.assertEqual(compte.session_mobile(code, verifier), {"session": id_})
+        with self.assertRaises(compte.ErreurCompte):
+            compte.session_mobile(code, verifier)
+
+    def test_mobile_pas_de_repli_local_ni_de_redirection_arbitraire(self):
+        challenge = compte.defi("a" * 64)
+        with mock.patch.dict(os.environ, {"DEEZER_MOBILE_REDIRECT_URI": ""}):
+            with self.assertRaises(compte.ErreurCompte):
+                compte.url_connexion("", compte.RETOUR_MOBILE, challenge)
+        with mock.patch.dict(os.environ, {"DEEZER_MOBILE_REDIRECT_URI": "https://example.com/deezer/callback"}):
+            with self.assertRaises(compte.ErreurCompte):
+                compte.url_connexion("", "keymotion://other", challenge)
+            with self.assertRaises(compte.ErreurCompte):
+                compte.url_connexion("", compte.RETOUR_MOBILE)
+        self.assertEqual(compte._sessions, {})
+
+
 if __name__ == "__main__":
     unittest.main()

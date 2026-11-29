@@ -19,6 +19,11 @@ const ICONS = {
   list: { ios: 'list.bullet', android: 'format_list_bulleted' },
   up: { ios: 'chevron.up', android: 'keyboard_arrow_up' },
   back: { ios: 'chevron.left', android: 'arrow_back' },
+  search: { ios: 'magnifyingglass', android: 'search' },
+  downward: { ios: 'arrow.down', android: 'arrow_downward' },
+  tune: { ios: 'slider.horizontal.3', android: 'tune' },
+  music: { ios: 'music.note.house', android: 'home' },
+  backing: { ios: 'heart.circle', android: 'volunteer_activism' },
 } as const satisfies Record<string, { ios: string; android: string }>;
 
 export type IconName = keyof typeof ICONS;

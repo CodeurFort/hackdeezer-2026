@@ -39,7 +39,6 @@ export default function RootLayout() {
               headerShown: false,
             }}
           />
-          <Stack.Screen name="preferences" options={{ title: "What to match", presentation: "modal" }} />
           <Stack.Screen
             name="artist/[id]"
             options={{ title: "", headerTransparent: true }}

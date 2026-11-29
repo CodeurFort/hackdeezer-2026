@@ -20,7 +20,7 @@ export const MINI_PLAYER_HEIGHT = 60;
 export function MiniPlayer({ floating, above = 0, target }: { floating?: boolean; above?: number; target?: RefObject<ComponentRef<typeof View> | null> }) {
   const theme = useTheme();
   const { bottom } = useSafeAreaInsets();
-  const { current, playing, togglePlay } = useStore();
+  const { current, playing, promo, togglePlay } = useStore();
   if (!current) return null;
 
   return (
@@ -46,8 +46,8 @@ export function MiniPlayer({ floating, above = 0, target }: { floating?: boolean
           </T>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'} hitSlop={12} onPress={togglePlay}>
-        <Icon name={playing ? 'pause' : 'play'} size={24} />
+      <Pressable accessibilityRole="button" accessibilityLabel={promo ? 'Skip message' : playing ? 'Pause' : 'Play'} hitSlop={12} onPress={togglePlay}>
+        <Icon name={promo ? 'next' : playing ? 'pause' : 'play'} size={24} />
       </Pressable>
     </View>
   );

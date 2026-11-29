@@ -17,7 +17,7 @@ export default function Player() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
-  const { current: track, playing, liked, playlist, hearing, togglePlay, toggleLike, skip, progress, seek, compareBass } = useStore();
+  const { current: track, playing, promo, liked, kept, playlist, hearing, togglePlay, toggleLike, toggleKeep, skip, progress, seek, compareBass } = useStore();
   const [{ time, duration }, setProgress] = useState({ time: 0, duration: 0 });
   const [barWidth, setBarWidth] = useState(1);
 
@@ -32,6 +32,7 @@ export default function Player() {
   }, [track, focused]);
 
   if (!track) return null;
+  const added = kept.some((t) => t.id === track.id);
   const mine = playlist?.seeds.find((s) => s.id === track.viaId) ?? playlist?.seeds[0];
 
   const control = (icon: IconName, label: string, onPress: () => void, size = 28) => (
@@ -88,8 +89,9 @@ export default function Player() {
 
       <View style={styles.transport}>
         {control('previous', 'Previous track', () => skip(-1))}
-        {control(playing ? 'pause' : 'play', playing ? 'Pause' : 'Play', togglePlay, 44)}
+        {control(promo ? 'next' : playing ? 'pause' : 'play', promo ? 'Skip message' : playing ? 'Pause' : 'Play', togglePlay, 44)}
         {control('next', 'Next track', () => skip(1))}
+        {control(added ? 'added' : 'add', added ? 'Remove from your playlist' : 'Add to your playlist', () => toggleKeep(track))}
       </View>
 
       {track.raisons?.[0] && (

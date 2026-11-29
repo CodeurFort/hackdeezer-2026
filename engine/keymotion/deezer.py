@@ -100,18 +100,6 @@ def classement(limite=100):
     return appel("/chart/0/tracks", limit=limite).get("data", [])
 
 
-def pages_playlist(id_playlist):
-    """Les titres d'une playlist, 100 par page. Page par page : un lien d'extrait ne vaut que 15 minutes,
-    donc on analyse une page avant de demander la suivante."""
-    index = 0
-    while True:
-        page = appel(f"/playlist/{id_playlist}/tracks", limit=100, index=index)
-        yield page.get("data", [])
-        if not page.get("next"):
-            return
-        index += 100
-
-
 def telecharger(url, chemin):
     with urllib.request.urlopen(url, timeout=20) as r, open(chemin, "wb") as f:
         f.write(r.read())

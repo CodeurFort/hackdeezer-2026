@@ -8,7 +8,6 @@ from unittest import mock
 from keymotion import squelette as sq
 from keymotion import serveur as sv
 from keymotion import veine as ve
-from test_donnees import brut
 
 
 def boucle(*labs, duree=2.0):
@@ -428,38 +427,6 @@ class Pannes(unittest.TestCase):
                 self.assertEqual((statut, "Deezer ne répond pas" in corps["erreur"]), (502, True))
 
 
-class AccesDemo(unittest.TestCase):
-    def test_seule_la_playlist_autorisee_et_bornee_atteint_le_moteur(self):
-        def demander(chemin, corps, jeton=""):
-            api = object.__new__(sv.ApiDemo)
-            api.path = chemin
-            api.headers = {"Authorization": jeton, "Content-Length": str(len(corps))}
-            api.rfile = io.BytesIO(corps)
-            api._repondre = mock.Mock()
-            api.log_message = mock.Mock()
-            api._post()
-            return api._repondre.call_args.args
-
-        with mock.patch.dict("os.environ", {"KEYMOTION_DEMO_TOKEN": "demo-test"}), \
-                mock.patch.object(sv, "route_playlist", return_value={}) as playlist:
-            self.assertEqual(demander("/playlist", b'{"seeds":[1]}')[0], 401)
-            self.assertEqual(demander("/retour", b"{}", "Bearer demo-test")[0], 404)
-            self.assertEqual(demander("/playlist", b'{"seeds":[1,2,3,4]}', "Bearer demo-test")[0], 400)
-            self.assertEqual(demander("/playlist", b'{"seeds":[1],"installation_id":"bad"}', "Bearer demo-test")[0], 400)
-            self.assertTrue(sv._mix_en_cours.acquire(blocking=False))
-            try:
-                self.assertEqual(demander("/playlist", b'{"seeds":[1]}', "Bearer demo-test")[0], 503)
-            finally:
-                sv._mix_en_cours.release()
-            statut, corps = demander("/playlist", b'{"seeds":[1]}', "Bearer demo-test")
-            self.assertEqual(statut, 200)
-            identifiant = corps["installation_id"]
-            requete = json.dumps({"seeds": [1], "installation_id": identifiant}).encode()
-            self.assertEqual(demander("/playlist", requete, "Bearer demo-test"), (200, corps))
-            self.assertNotEqual(demander("/playlist", b'{"seeds":[1]}', "Bearer demo-test")[1]["installation_id"], identifiant)
-            self.assertEqual(playlist.call_count, 3)
-
-
 class Priorites(unittest.TestCase):
     """L'écran de Vadim : l'auditeur classe les couches, l'appli envoie des poids qui font 1 au total."""
 
@@ -545,13 +512,12 @@ class NombreDEmergents(unittest.TestCase):
     def test_borne_et_verifie_avant_deezer(self):
         demandes = []
 
-        def playlist(seeds, cands, base, reglages, langue, poids, n_emergents, prioritaires):
+        def playlist(seeds, cands, base, reglages, langue, poids, n_emergents):
             demandes.append(n_emergents)
             return {"veine": [], "profil": {}, "poids": {}, "reglages": [], "aimes": [], "emergents": []}
 
         with mock.patch.object(sv, "_seeds", lambda ids: []), \
                 mock.patch.object(sv, "candidats_emergents", lambda titres: ([], {})), \
-                mock.patch.object(sv, "candidats_next", lambda titres: ([], set())), \
                 mock.patch.object(sv.cache, "squelettes", lambda titres: {}), \
                 mock.patch.object(sv, "base", lambda: []), \
                 mock.patch.object(sv.veine, "playlist", playlist):
@@ -640,64 +606,6 @@ class Candidats(unittest.TestCase):
         # VACRA : même nom qu'un artiste de l'auditeur. « émergent » et « Émergent » : un seul gardé, le premier vu
         # en lisant les listes chacun son tour (le n° 2, au rang 0 de la 2e liste). Star : trop connue.
         self.assertEqual([a["id"] for a in sv.choisir_artistes(listes, seeds)], [2])
-
-
-class SelectionPreparee(unittest.TestCase):
-    """La sélection « next » : analysée une fois, classée à chaque playlist, prioritaire à ressemblance proche."""
-
-    def setUp(self):
-        import tempfile
-        self.dossier = tempfile.TemporaryDirectory()
-        self.avant = sv.donnees.DOSSIER
-        sv.donnees.DOSSIER = Path(self.dossier.name)
-
-    def tearDown(self):
-        sv.donnees.DOSSIER = self.avant
-        self.dossier.cleanup()
-
-    def test_priorite_a_ressemblance_proche_seulement(self):
-        base = [faux(100 + i, [], tempo=70 + 4 * i) for i in range(20)]
-        seeds = [faux(i, [], tempo=100) for i in range(3)]
-        proche, presque, loin = faux(10, [], tempo=100), faux(11, [], tempo=103), faux(12, [], tempo=150)
-        premier = lambda cands, prio: ve.playlist(seeds, cands, base, n_emergents=1, prioritaires=prio)["emergents"][0]
-        self.assertEqual(premier([proche, presque], ())["id"], 10)
-        self.assertEqual(premier([proche, presque], {11})["id"], 11)  # préparé et presque aussi proche : il passe devant
-        self.assertEqual(premier([proche, presque], {11})["score"], premier([presque], ())["score"])  # le score ne ment pas
-        self.assertEqual(premier([proche, loin], {12})["id"], 10)  # préparé mais loin : la ressemblance garde la main
-
-    def test_composer_classe_les_titres_prepares_d_emergents(self):
-        for i in (1, 2, 3, 10, 11, 12):
-            sv.donnees.enregistrer(sq.deriver(brut(i)))
-        sv.donnees.enregistrer(sq.deriver({**brut(13), "artiste": {"id": 113, "nom": "ARTISTE 1"}}))
-        sv.donnees.definir_liste("base", [1, 2, 3, 10])
-        sv.donnees.definir_liste("next", [1, 10, 11, 12, 13])
-        # 10 : émergent. 11 : trop connu. 12 : fans inconnus. 13 : un artiste de l'auditeur sous une autre fiche. 1 : un de ses titres.
-        sv.donnees.noter_artistes([{"id": 110, "name": "artiste 10", "nb_fan": 900}, {"id": 111, "name": "artiste 11", "nb_fan": 10 ** 6},
-                                   {"id": 113, "name": "ARTISTE 1", "nb_fan": 500}])
-        titres = [{"id": i, "title": f"titre {i}", "preview": "u", "artist": {"id": 100 + i, "name": f"artiste {i}"}} for i in (1, 2, 3)]
-        prepares, ids_next = sv.candidats_next(titres)
-        self.assertEqual([s["id"] for s in prepares], [10])
-        self.assertEqual(ids_next, {1, 10, 11, 12, 13})
-        frais = lambda i: {"id": i, "title": "titre 10", "preview": "lien frais", "artist": {"id": 110, "name": "artiste 10"}}
-        with mock.patch.object(sv, "candidats_emergents", lambda titres: ([], {})), \
-                mock.patch.object(sv.cache, "squelettes", lambda titres: {t["id"]: sv.donnees.lire(t["id"]) for t in titres}), \
-                mock.patch.object(sv.deezer, "titre", frais):
-            r = sv.composer(titres, {}, 2, "fr", 0.0)
-        emergents = [t for t in r["tracks"] if t["emerging"]]
-        self.assertEqual([(t["id"], t["preview"], t["artist"]["nb_fan"]) for t in emergents], [(10, "lien frais", 900)])
-        self.assertEqual(r["candidats_prepares"], 1)
-
-    def test_preparer_analyse_page_par_page_et_note_les_fans(self):
-        t = lambda i, extrait="u": {"id": i, "title": f"titre {i}", "preview": extrait, "artist": {"id": 100 + i, "name": f"artiste {i}"}}
-        reponses = {0: {"data": [t(20), t(21, "")], "next": "…"}, 100: {"data": [t(22), t(20)]}}
-
-        def appel(chemin, **params):
-            return reponses[params["index"]] if "playlist" in chemin else {"id": int(chemin.rsplit("/", 1)[1]), "name": "x", "nb_fan": 42}
-
-        with mock.patch.object(sv.deezer, "appel", appel), \
-                mock.patch.object(sv.cache, "squelettes", lambda titres: [sv.donnees.enregistrer(sq.deriver(brut(x["id"]))) for x in titres]):
-            self.assertEqual(sv.construire_next([7]), 2)  # 21 n'a pas d'extrait, 20 revient deux fois
-        self.assertEqual(sv.donnees.fans(), {120: 42, 122: 42})
 
 
 if __name__ == "__main__":

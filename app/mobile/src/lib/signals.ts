@@ -6,7 +6,6 @@ export type Play = 'started' | 'finished';
 export type Signals = {
   liked: Record<number, true>;
   plays: Record<number, Play>;
-  /** Keyed by artist id. */
 };
 
 export type RecapKind = 'likedPlayed' | 'finished' | 'liked' | 'started';
@@ -32,6 +31,7 @@ export function recapPicks<T extends { id: number; artist: { id: number } }>(eme
 }
 
 export const DISCOVERY_LINE = 'Familiar sounds. Now, meet the artists I dug up.';
+export const ARTIST_GOAL_LINE = 'Liked that? See what this artist is working toward.';
 
 /** A full recap has 3–5 cards. Voice only the top discovery, never the opening or closing card. */
 export const recapVoiceIndex = (count: number) => count >= 3 ? 1 : -1;
@@ -39,6 +39,10 @@ export const recapVoiceIndex = (count: number) => count >= 3 ? 1 : -1;
 /** A like reveals a link, never an automatic prompt or pledge. */
 export const showArtistGoal = (emerging?: boolean, liked?: boolean, backed?: boolean) =>
   !!emerging && !!liked && !backed;
+
+// A swipe or tap may reveal the goal, but cannot trigger a spoken reminder.
+export const canSpeakArtistGoal = (finishedInMix: boolean, alreadySpoken: boolean, emerging?: boolean, liked?: boolean, backed?: boolean) =>
+  finishedInMix && !alreadySpoken && showArtistGoal(emerging, liked, backed);
 
 /** Only use measured traits shared by at least two distinct picks. */
 export const sharedVein = (veine: { phrase: string; chez: number[] }[] = []) =>

@@ -4,27 +4,21 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TrackRow } from '@/components/track-row';
+import { SaveToDeezer } from '@/components/save-to-deezer';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { usePriorities } from '@/hooks/use-priorities';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/deezer';
 import { EMERGING_SHOWN, redraw } from '@/lib/emerging';
-import { layer } from '@/lib/priorities';
-import { recommend } from '@/lib/recommend';
+import { recommendMix } from '@/lib/recommend';
 import { useStore } from '@/lib/store';
 
 export default function Playlist() {
   const insets = useSafeAreaInsets();
-  const { playlist, setPlaylist, liked, current, toggleLike, play } = useStore();
-  const priorities = usePriorities();
+  const { playlist, setPlaylist, liked, current, toggleLike, play, learned } = useStore();
   const tracks = playlist?.tracks ?? [];
   const popular = tracks.filter((t) => !t.emerging);
   const emerging = tracks.filter((t) => t.emerging);
-  const matching = priorities.ranking
-    .flat()
-    .map((id) => `${layer(id).label} ${Math.round((priorities.weights[id] ?? 0) * 100)}%`)
-    .join(' · ');
 
   const theme = useTheme();
   const [command, setCommand] = useState('');
@@ -38,7 +32,7 @@ export default function Playlist() {
     setRemixing(true);
     setNotice('');
     try {
-      const { tracks: next, pool, veine, unkept } = await recommend(playlist.seeds, priorities.weights, command.trim());
+      const { tracks: next, pool, veine, unkept } = await recommendMix(playlist.seeds, learned, command.trim());
       if (next.length === 0) return setNotice('Mo found nothing for that. Your mix is unchanged.');
       setPlaylist({ seeds: playlist.seeds, tracks: next, pool, veine });
       if (unkept.length > 0) setNotice(`Mo could not keep “${unkept.join('”, “')}”: too few artists left in your vein.`);
@@ -54,7 +48,7 @@ export default function Playlist() {
       <TrackRow
         track={t}
         onPress={() => {
-          if (current?.id !== t.id) play(t, tracks);
+          if (current?.id !== t.id) play(t, tracks, true);
           router.back();
         }}
         badge={
@@ -81,17 +75,6 @@ export default function Playlist() {
         <T type="small" color="textSecondary">
           Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
         </T>
-        <Button
-          secondary
-          label={matching ? 'Change what we match' : 'Choose what we match'}
-          onPress={() => router.push('/preferences')}
-          style={styles.match}
-        />
-        {matching !== '' && (
-          <T type="small" color="textSecondary">
-            Matching on {matching}
-          </T>
-        )}
       </View>
 
       <T type="heading" style={styles.section}>
@@ -135,6 +118,7 @@ export default function Playlist() {
       </View>
 
       <View style={styles.footer}>
+        <SaveToDeezer tracks={tracks} title={`Keymotion: ${(playlist?.seeds ?? []).map((t) => t.artist.name).join(', ')}`} description="Familiar sounds and emerging artists from your Keymotion mix." />
         <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
           {emerging.length} emerging artists in this mix. See who they are.
         </T>
@@ -147,7 +131,6 @@ export default function Playlist() {
 const styles = StyleSheet.create({
   header: { gap: Spacing.one, paddingHorizontal: Spacing.three },
   others: { alignSelf: 'stretch', marginHorizontal: Spacing.three, marginTop: Spacing.two },
-  match: { alignSelf: 'stretch', marginTop: Spacing.two },
   section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },
   badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
   footer: { padding: Spacing.four, gap: Spacing.three },

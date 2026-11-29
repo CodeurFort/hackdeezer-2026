@@ -46,6 +46,10 @@ export default function AppTabs() {
               md="volunteer_activism"
             />
           </NativeTabs.Trigger>
+          <NativeTabs.Trigger name="settings">
+            <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
+            <NativeTabs.Trigger.Icon sf="slider.horizontal.3" md="tune" />
+          </NativeTabs.Trigger>
         </NativeTabs>
       </BlurTargetView>
       {/* Android has no tab bar accessory, so the player floats just above the tab bar. */}

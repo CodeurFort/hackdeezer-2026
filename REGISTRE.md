@@ -4,6 +4,11 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### L'appli garde son Mix ; le web et le moteur suivent `main`
+
+- Sur téléphone : défilement, récap synchronisé, objectif de l'artiste après un like, et au plus une phrase après la fin d'une découverte likée. L'onglet Settings reprend les statistiques d'écoute qui guident le prochain mix.
+- Le moteur conserve le préchauffage, les budgets de temps et les veines de la Spyglass. L'export mobile utilise une URL de connexion HTTPS quand elle est configurée.
+
 ### Le récap suit la voix, le soutien laisse la musique jouer
 
 - La carte lue avance à la fin du clip Gradium, avec une barre calée sur l'audio. Les cartes silencieuses gardent leur temps de lecture.
@@ -21,8 +26,6 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Fait** : l'ancien clip est mis en pause avant de céder la place au suivant. On retire le synthé de secours du téléphone : Android pouvait garder une phrase en attente même après l'arrêt. Mo n'a qu'une phrase et ne retarde pas le titre de plus de quatre secondes. Dans le récap, seule la première découverte peut être lue, pas l'ouverture ni l'appel au soutien.
 - **Vérifié** : typage, lint et 26 tests de l'appli, dont l'arrêt suivi d'un nouveau clip et les limites de durée de l'intro.
 
-## 28 novembre 2026
-
 ### Le récap donne un fait par artiste et se lit à voix haute en entier (23 h 31 – 23 h 55)
 
 - **Demande d'Eugene** : se servir des jobs k3s pour un récap « agentique » avec la voix Gradium, et des faits sur les artistes.
@@ -33,6 +36,63 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Pas fait** : une vraie vidéo (mp4) fabriquée dans le job : trop lente et trop risquée avant dimanche 10 h, pour le même résultat à l'écran.
 - **Vérifié** : 3 tests du serveur (`node --test app/server/*.test.mjs`), les 19 tests de l'appli, le typage et le lint.
 - **Pas vérifié** : rien n'est déployé ; le job avec ses faits et la voix sur chaque diapo n'ont pas encore tourné pour de vrai, ni sur le VPS ni sur un téléphone.
+### La Spyglass part de Deezer, « Save to Deezer », l'ouverture une seule fois (1 h 10 – 1 h 25)
+
+- **Retours d'Aurian** : « il faut connecter à Deezer, parce que là je ne sais d'où les likes sortent : j'ai rien liké et pourtant la longue-vue me donne un résultat » ; « on veut aussi créer des playlists directement dans Deezer (il a possiblement déjà fait ce taf) » ; « le chargement initial revient beaucoup dans l'appli alors que c'est pas censé revenir (c'est peut-être aussi comme tu codes en même temps) ».
+- **D'où venaient les résultats** : sans connexion, la Spyglass creusait dans ce qui avait été fait dans l'appli (titres choisis sur la carte, likés, ajoutés, écoutés jusqu'au bout), sans le dire. **Maintenant** (le canon le disait déjà : la Spyglass part de tes favoris Deezer) : l'écran s'ouvre sur Mo à la longue-vue et **Connect Deezer** ; la fouille dans l'appli n'a lieu que si l'auditeur la demande, et l'écran nomme ses titres (« 1 picked on the map, 1 liked ») ; les résultats disent d'où ils viennent.
+- **Les playlists dans Deezer** : Maxence avait fait le moteur (`POST /compte/playlist`), rien ne l'appelait dans l'appli. **Save to Deezer** est à côté de Play sur le mix et sur la Spyglass ; sans connexion, le geste ouvre d'abord la connexion. Chaque appel crée une nouvelle playlist chez Deezer : l'appli retient ce qu'elle a écrit (`exported`, dans le store) et le bouton devient **Open in Deezer**.
+- **L'ouverture qui revenait** : deux causes. La mienne : Expo lancé avec `CI=1` ne surveille pas les fichiers, donc chaque modification demandait un redémarrage, qui rechargeait l'appli sur ton téléphone et rejouait l'ouverture ; Expo tourne maintenant en surveillance (la modification arrive sur le téléphone sans recharger l'appli ; vérifié : Metro ne recompile que le fichier touché). Celle de l'appli : sur le web, chaque rechargement de la page rejouait l'ouverture ; elle est maintenant retenue pour la session de l'onglet.
+- **Trouvé en vérifiant** : quand une boucle de Mo quitte l'écran avant d'avoir démarré, le lecteur vidéo d'Expo sur le web laisse une erreur sans gestionnaire (`play()` interrompu) ; traitée à la source, pour cette seule erreur.
+- **Vérifié** : typage, lint, 26 tests ; dans Chrome, l'ouverture montrée au premier chargement et absente après un rechargement (1280 et 390 px) ; la porte de la Spyglass, la fouille demandée puis ses résultats, et Save to Deezer sur le mix, captures regardées à 1280 px et 390 px ; plus aucune erreur `play()` dans le journal de Metro.
+- **Pas vérifié** : l'écriture d'une vraie playlist et la fouille dans de vrais likes, faute de compte Deezer connecté ici (identifiant et mot de passe : à faire par l'équipe) ; la connexion marche dans le navigateur et le simulateur iOS de cet ordinateur, pas sur un téléphone.
+
+### La connexion Deezer de Maxence dans l'appli, fusionnée (1 h 03 – 1 h 08)
+
+- **Constaté** : Maxence a poussé deux commits sur sa branche après la fusion de 0 h 25 (`b8f35ef`, `e9f9684`) : la Spyglass de l'appli peut creuser dans les titres likés sur Deezer. Même règle que pour sa première fusion : garder ce qui est positif sans changer ce qu'on construit.
+- **Repris tel quel** : `lib/account.ts` (connexion dans une fenêtre, par le serveur de la web app, puisque Deezer n'accepte que `http://localhost:3000/callback` ; session gardée sur l'appareil et envoyée dans l'en-tête `X-Keymotion-Session` ; la fouille suivie étape par étape) ; côté moteur, l'adresse de retour après la connexion, **limitée à l'appli elle-même (`keymotion://`, `exp://`) ou à cet ordinateur** (pas de redirection ouverte vers un autre site), et ses 4 tests.
+- **Fusionné à la main** : `explore.tsx`, que j'avais refait pour les cartes gemmes ; sa logique entre dans la nouvelle mise en page. L'invitation à se connecter devient une carte (« Dig from your Deezer likes »), son bouton en secondaire pour laisser Play en premier ; un moteur lancé sans clé Deezer ne montre plus de message de développeur à l'auditeur ; le texte des étapes passe au violet lisible `#C995FF` (`#A238FF` sur ce fond ne tient que 4,2:1). Sa classe de tests remise au-dessus du `if __name__ == "__main__"`.
+- **Vérifié** : 118 tests du moteur, typage de l'appli ; la connexion jusqu'à la porte de Deezer, sans identifiants : retour vers l'appli → `oauth.deezer.com/authorize` avec PKCE et le retour `localhost:3000/callback` ; retour vers un autre site → refusé (« adresse de retour refusée ») ; captures regardées à 1280 px et 390 px, invitation et gemmes.
+- **Pas vérifié** : la connexion avec un vrai compte Deezer (il faut un identifiant et un mot de passe : à faire par l'équipe) ; marche dans le navigateur et le simulateur iOS de cet ordinateur, pas sur un téléphone.
+
+### Les gemmes de la web app dans l'appli, centrées sur ordinateur (0 h 35 – 1 h 03)
+
+- **Demande d'Aurian** (suite de la fusion) : « on prend aussi les bons points qu'on avait dans notre interface » ; « sur ordi c'est plat ».
+- **Livré** : la carte gemme de la web app dans l'appli (`components/gem-card.tsx`) : l'arête de cristal (réservée aux émergents), l'étiquette « Emerging artist » sur la pochette, la lecture sur la pochette avec sa progression, les fans, les raisons de Mo à puces de gemme, **Support** au pied de la carte (vers la page Verynext de l'artiste) et le cœur à côté, puisque le like apprend à Mo. Dans le mix (« Artists you should », deux par rangée sur ordinateur) et dans la Spyglass (la plus proche en tête, seule sur sa rangée, les quatre autres deux par deux). Les deux écrans centrés à 1180 px comme la web app, leur titre en grand ; « Your mix » n'est plus répété dans la barre du haut.
+- **Aussi** : une mosaïque de pochettes commune (`components/cover-mosaic.tsx` : quatre pochettes, ou la première seule, jamais une case vide ; accueil et mix) ; la barre d'onglets du web avec les icônes du natif et l'onglet courant allumé en violet.
+- **Bug trouvé en regardant** : les cartes passaient sous le champ Remix et « Watch the recap ». Mesuré dans Chrome : chaque carte restait en `position: absolute`, top, left, largeur et hauteur fixées. Cause lue dans Reanimated (web) : pour une animation d'entrée avec des valeurs de départ (`withInitialValues`), sa routine de fin appelle `setElementPosition`, écrite pour les copies des éléments qui sortent. Corrigé : la montée des cartes (opacité 0,45 → 1, 18 px, courbe de la web app, décalées) est menée à la main. Les deux autres animations d'entrée de l'appli (épingles de la carte, gemmes du tableau) sont des préréglages : vérifié dans le code, elles ne passent pas par ce chemin. Le piège est consigné dans `app/README.md`.
+- **Corrigé aussi en regardant** : « Support Lauren Ala… » tronqué (le nom quitte le bouton quand il ne tient pas : largeur estimée contre la place mesurée) ; Support pas au pied de la carte la moins haute (`alignContent` de React Native) ; la case vide de la mosaïque, sur le mix puis sur l'accueil.
+- **Vérifié** : typage, lint, 26 tests ; captures regardées à 1280 px (mix, Spyglass, accueil, Settings), 390 px et 360 px (mix, Spyglass) ; la montée filmée sur le vrai chemin (accueil, puis la carte « Your mix ») et regardée à 10 images par seconde.
+- **Pas repris, décidé** : l'intro vocale de Mo de la web app (l'appli a déjà la promo parlée d'Eugene entre deux titres) ; l'oculaire de la Spyglass (le tunnel est l'animation du canon pour ce parcours) ; « Save to Deezer » : le moteur a `POST /compte/playlist`, mais l'appli n'a pas encore de connexion au compte Deezer.
+- **Pas vérifié** : sur un vrai téléphone.
+
+### L'accélération de Maxence fusionnée (0 h 13 – 0 h 25)
+
+- **Demande d'Aurian** : « mon camarade veut merge, il a diminué le temps d'attente ; ne change pas ce qu'on est en train de faire mais vois ce qui est positif à mettre ».
+- **Repris** : `POST /prechauffer`, le moteur commence l'analyse dès le premier titre choisi, aimé ou ajouté ; un budget de temps (`budget_s`, de 1 à 60 s) pour l'exploration, 8 s dans l'appli ; la Spyglass plus rapide (favoris lus en parallèle, analyses lancées d'un coup, budget de 10 s, préchauffage dès la connexion).
+- **Mesuré** : moteur chaud, un mix en 30,8 s sans départ anticipé, 20,7 s avec `/prechauffer` et 20 s de choix. Le premier mix après un redémarrage du moteur prend 82 s (les modèles se chargent) : **lancer un mix de chauffe avant le pitch**.
+- **Vérifié** : 114 tests du moteur, 26 de l'appli ; poussé (`6d25af0`).
+
+### La fusion des deux interfaces : la carte au trésor revient, Keymotion en avant, le tableau du squelette (0 h – 0 h 30)
+
+- **Demandes d'Aurian** : c'est une fusion, nos interfaces étaient belles aussi ; garder la carte et la longue-vue comme avant (j'avais pris « cohérence » et « exploration », écrits sur son tableau, pour des noms : erreur corrigée) ; mettre Keymotion en valeur, l'ordinateur faisait plat ; choisir ses titres était moins clair chez Eugene (« y'a plus de carte ») ; un onglet de réglages avec un tableau immersif et animé de la pondération, fait avec un skill de visualisation, sans effet « généré par IA ».
+- **Fait** : la carte au trésor de la web app portée dans l'appli (`react-native-svg`, mêmes tracés ; recherche d'un côté, parchemin de l'autre, la carte d'abord sur téléphone) ; les parcours reprennent leurs noms et les poses de Mo (carte, longue-vue), les animations du tableau devenant ce que Mo fait pendant chaque parcours ; les polices de la marque (Bricolage Grotesque, Onest) ; un accueil Keymotion (Mo qui mine, la phrase de la web app, les parcours côte à côte, le mix montré par ses pochettes) centré sur grand écran ; l'onglet **Settings**.
+- **Le tableau** (skill `ui-ux-pro-max`, domaine des graphiques) : pour cinq parts d'un tout, un waffle plutôt qu'un camembert (sous 5 %, les parts se confondent) : l'attention de Mo en 100 gemmes, une couleur par couche, avec chaque part et son écart au départ ; ce que pèse chaque geste en barres de part et d'autre d'un axe, valeur signée et flèche, jamais la couleur seule ; les titres qui ont le plus appris ; « Start over ». Animations Reanimated, une seule fois, transformations seulement.
+- **Bug trouvé par un test** : la note d'un titre était plafonnée à 3 alors qu'elle peut atteindre 3,5 ; le tableau aurait affiché d'autres totaux que ce que Mo apprend. Plafond mis au maximum atteignable ; 26 tests de l'appli.
+- **Corrigé en regardant** : sur téléphone, la carte débordait (en React Native un bloc ne rétrécit pas sous sa base sans `flexShrink`) ; le cadre bleu du navigateur autour du champ de recherche remplacé par la bordure violette.
+- **Vérifié** : typage, lint, 26 tests ; captures dans Chrome à 1280 px et 390 px de l'accueil, de la carte au trésor et du tableau.
+
+## 28 novembre 2026
+
+### L'appli d'Eugene devient la base : Mo dedans, deux parcours animés, l'apprentissage invisible (23 h 15 – 23 h 55)
+
+- **Demandes d'Aurian** : partir de l'appli d'Eugene (son interface, le défilement), garder Mo comme mascotte, au lancement et aux moments où il a du sens ; reprendre les animations des deux parcours de son tableau (cohérence : Mo trie des gemmes ; exploration : Mo creuse un tunnel, un sac de gemmes sur le dos) ; enlever l'écran des préférences, et apprendre des gestes de l'auditeur (réécoutes, durée d'écoute, likes, ajouts à une playlist ; quitter avant 10 s fait l'effet inverse).
+- **Branches** : celle d'Eugene, corrigée d'après le PDF (les 4 points vérifiés un à un), et les veines de Maxence (`POST /grappes`) sont dans `main` ; 101 tests du moteur ; un mix d'un titre analysé passe de 10 s à 6,4 s quand la mémoire Deezer est vide.
+- **Mo** : deux images (GPT Image 2.6) et deux boucles de 5 s (Seedance 2.5), faites à partir de son rendu de référence ; la boucle d'exploration a été refaite une fois (ses gemmes étaient éteintes au début, raccord 0,888 → 0,937 ; cohérence 0,956). 168 crédits Higgsfield ; il en reste 344.
+- **Dans l'appli** : Mo mine à l'ouverture ; l'accueil propose Coherence et Exploration, chacun avec sa scène ; Mo trie les gemmes pendant que le mix se construit, creuse son tunnel pendant l'exploration, tient sa carte quand la recherche est vide ; 1 à 3 titres ; un bouton « ajouter à ta playlist » dans le lecteur ; un nouvel écran Exploration (5 émergents tirés parmi les 10 plus proches d'une veine, aucun titre connu).
+- **L'apprentissage** (`app/mobile/src/lib/learning.ts`, 7 tests) : chaque geste donne une note au titre (like +1, ajout +1, réécoute +0,5, écoute au-delà de 10 s jusqu'à +0,5, départ avant 10 s −1) ; elle renforce les couches où ce titre ressemblait le plus aux choix. Un titre aimé fait passer sa couche forte de 0,20 à 0,32, trois titres à 0,60 ; un quart du poids reste toujours réparti. Les poids ne servent qu'au mix suivant : celui à l'écran ne change jamais sous les doigts.
+- **Bugs trouvés en route** : les états vides de la recherche et du mix ne s'affichaient jamais (le composant `Status` n'affiche que le chargement et les erreurs) ; la vidéo de Mo débordait de sa case sur le web (une vidéo ne s'étire pas entre des positions : il faut lui donner sa taille) ; une taille lue sur la fenêtre faisait diverger le rendu du serveur et celui du navigateur (bandeau rouge d'hydratation) ; la boucle restait en pause, l'ordre de lecture partant avant que la vidéo n'existe.
+- **Vérifié** : typage, lint et 24 tests de l'appli ; dans Chrome, les boucles avancent (3,43 → 4,14 s en 0,7 s), l'ouverture montre Mo de 1,9 s à 4,6 s puis s'efface ; captures regardées à 390 px et 1280 px : ouverture, accueil, recherche vide, tri, mix appris (« Mo is learning your ear: Scale matters most to you so far »), exploration en cours et trouvée, lecteur.
+- **Pas vérifié** : sur un vrai téléphone (Expo Go) ; l'exploration avec beaucoup de titres aimés réels.
 
 ### La playlist de Maxence dans `main`, la branche d'Eugene en attente, la vitesse mesurée (22 h 47 – 23 h 05)
 
