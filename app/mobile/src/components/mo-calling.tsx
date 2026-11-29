@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './icon';
 import { MoStill } from './mo';
@@ -13,6 +14,9 @@ const RINGS_FOR = 25000;
 
 export function MoCalling({ onAnswer, onDecline }: { onAnswer: () => void; onDecline: () => void }) {
   const reduced = useReducedMotion();
+  // On an iPhone the home's large title lets the screen run up under the status bar: the banner comes down below it,
+  // where a call shows, instead of under the clock and the camera.
+  const { top } = useSafeAreaInsets();
   const enter = useSharedValue(reduced ? 1 : 0);
   const pulse = useSharedValue(0);
   useEffect(() => {
@@ -35,7 +39,7 @@ export function MoCalling({ onAnswer, onDecline }: { onAnswer: () => void; onDec
   }, []);
 
   return (
-    <Animated.View style={[styles.wrap, slide]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+    <Animated.View style={[styles.wrap, Platform.OS === 'ios' && { top: top + 8 }, slide]} accessibilityRole="alert" accessibilityLiveRegion="polite">
       <View style={styles.card}>
         <View style={styles.avatar}>
           <Animated.View pointerEvents="none" style={[styles.pulse, ring]} />

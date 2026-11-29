@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { MoEmpty } from '@/components/mo';
-import { PicksBar } from '@/components/picks-bar';
+import { PicksFrame, useFloatingSpace } from '@/components/picks-bar';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
 import { Spacing } from '@/constants/theme';
@@ -20,6 +20,7 @@ export default function Search() {
   const { picks, togglePick } = useStore();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
+  const floating = useFloatingSpace();
 
   // Wait for a pause in typing before calling the API.
   useEffect(() => {
@@ -57,10 +58,12 @@ export default function Search() {
           style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
         />
       )}
+      <PicksFrame>
       <FlatList
         data={tracks}
         keyExtractor={(t) => String(t.id)}
         contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingBottom: floating }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
@@ -91,7 +94,7 @@ export default function Search() {
           );
         }}
       />
-      <PicksBar />
+      </PicksFrame>
     </View>
   );
 }

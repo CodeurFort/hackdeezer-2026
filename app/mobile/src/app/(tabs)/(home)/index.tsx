@@ -6,7 +6,7 @@ import { CoverMosaic } from '@/components/cover-mosaic';
 import { Icon } from '@/components/icon';
 import { MINE, MoScene, MoStill, type Pose } from '@/components/mo';
 import { MoCalling } from '@/components/mo-calling';
-import { PicksBar } from '@/components/picks-bar';
+import { PicksFrame, useFloatingSpace } from '@/components/picks-bar';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
 import { Fonts, T } from '@/components/ui';
@@ -45,6 +45,7 @@ export default function Home() {
   const { picks, togglePick, playlist } = useStore();
   const chart = useAsync('chart', chartTracks);
   const emerging = playlist?.tracks.filter((t) => t.emerging).length ?? 0;
+  const floating = useFloatingSpace();
 
   // Mo calls once per visit, a moment after the opening: the notification he arrives by (components/mo-calling.tsx).
   const [ringing, setRinging] = useState(false);
@@ -65,7 +66,8 @@ export default function Home() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+      <PicksFrame>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, { paddingBottom: floating }]}>
         {/* What Keymotion does, said once, with Mo at work: the same line as the web app's opening. */}
         <View style={styles.hero}>
           <View style={styles.heroMo}>
@@ -147,7 +149,7 @@ export default function Home() {
           );
         })}
       </ScrollView>
-      <PicksBar />
+      </PicksFrame>
       {ringing && <MoCalling onAnswer={answer} onDecline={decline} />}
     </View>
   );
