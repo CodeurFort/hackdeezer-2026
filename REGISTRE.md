@@ -4,7 +4,7 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
-### « Compare bass » seulement quand la basse est une raison (3 h 33 – 3 h 45)
+### « Compare bass » seulement quand la basse est une raison (3 h 33 – 3 h 42)
 
 - **Question d'Aurian** : « pourquoi ça me demande de comparer la basse à chaque fois dans le scroll ? » Parce que le Mix montrait le bouton sur chaque artiste émergent, même choisi pour son tempo ou sa couleur (et les deux lecteurs aussi).
 - **Fait** : une seule règle, `bassIsAReason` (`lib/emerging.ts`, testée) : le bouton n'apparaît que si une des raisons du titre parle de la basse (« A bass line that moves like yours »), dans le Mix et les deux lecteurs.
