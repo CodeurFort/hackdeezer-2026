@@ -14,13 +14,18 @@ import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/deezer';
+import { redraw } from '@/lib/emerging';
 import { strongest } from '@/lib/learning';
 import { layer } from '@/lib/priorities';
 import { agentRecap, buildRecap } from '@/lib/recap';
-import { recommend } from '@/lib/recommend';
+import { recommendMix } from '@/lib/recommend';
 import { MIN_PICKS, useStore } from '@/lib/store';
 
 const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
+
+// As on the web app's Treasure map: "Two other artists" draws again among the emerging artists the engine ranked.
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+const others = (n: number) => (n === 1 ? 'Another artist' : `${COUNT[n] ?? n} other artists`);
 
 export default function Playlist() {
   const { picks, playlist, setPlaylist, liked, plays, toggleLike, play, learned } = useStore();
@@ -29,9 +34,10 @@ export default function Playlist() {
   // It is asked with what Mo has learned of the listener's ear so far (lib/learning.ts); that alone never rebuilds it.
   const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
   const gen = useAsync(stale ? `mix:${keyOf(picks)}` : null, async () => {
-    const tracks = await recommend(picks, learned);
+    // The engine's whole pool is kept with the mix, so other emerging artists can be drawn without asking again.
+    const { tracks, pool, veine } = await recommendMix(picks, learned, undefined, true);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
-    setPlaylist({ seeds: picks, tracks });
+    setPlaylist({ seeds: picks, tracks, pool, veine });
   });
   const ear = strongest(learned).map((id) => layer(id).label);
 
@@ -44,8 +50,8 @@ export default function Playlist() {
     if (!command.trim() || !playlist || remixing) return;
     setRemixing(true);
     try {
-      const next = await recommend(playlist.seeds, learned, command.trim());
-      if (next.length > 0) setPlaylist({ seeds: playlist.seeds, tracks: next });
+      const { tracks: next, pool, veine } = await recommendMix(playlist.seeds, learned, command.trim(), true);
+      if (next.length > 0) setPlaylist({ seeds: playlist.seeds, tracks: next, pool, veine });
     } finally {
       setRemixing(false);
     }
@@ -64,6 +70,8 @@ export default function Playlist() {
 
   const popular = tracks.filter((t) => !t.emerging);
   const emerging = tracks.filter((t) => t.emerging);
+  // More emerging artists ranked than shown: another draw costs nothing, the engine is not asked again.
+  const canRedraw = !!playlist?.pool && playlist.pool.filter((t) => t.emerging).length > emerging.length;
 
   const row = (t: Track) => (
     <View key={t.id} style={styles.knownItem}>
@@ -140,6 +148,15 @@ export default function Playlist() {
                   <GemCard key={t.id} track={t} queue={tracks} index={i} />
                 ))}
               </View>
+              {canRedraw && (
+                <Button
+                  secondary
+                  label={others(emerging.length)}
+                  onPress={() => playlist && setPlaylist({ ...playlist, tracks: redraw(playlist.pool!, tracks) })}
+                  accessibilityHint="Shows other emerging artists from the same vein"
+                  style={styles.others}
+                />
+              )}
 
               <View style={styles.remix}>
                 <T type="small" color="textSecondary">
@@ -188,6 +205,7 @@ const styles = StyleSheet.create({
   known: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.three },
   knownItem: { flexGrow: 1, flexShrink: 1, flexBasis: 320 },
   gems: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
+  others: { alignSelf: 'center', minWidth: 240, marginTop: Spacing.four },
   remix: { paddingTop: Spacing.five, gap: Spacing.two, width: '100%', maxWidth: 640, alignSelf: 'center' },
   input: { minHeight: 50, borderRadius: 25, paddingHorizontal: Spacing.four, fontSize: 16 },
   footer: { paddingVertical: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: 640, alignSelf: 'center' },
