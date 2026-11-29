@@ -4,20 +4,20 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
-### Le défilement d'Eugene sur ordinateur, et sa voix Gradium rallumée (2 h 45 – 3 h 05)
+### Le défilement d'Eugene sur ordinateur, et sa voix Gradium rallumée (2 h 22 – 2 h 30)
 
 - **Demande d'Aurian** : « il y a un truc de scroll sur l'appli d'Eugene, et il avait implémenté du Gradium, il y a vraiment de bonnes idées : essaie de voir, au niveau du scroll. » Le défilement, c'est son **Mix** : une chanson par écran, qui se lance quand elle arrive, une carte entre les noms connus et les découvertes, Mo qui dit sa phrase. Sur iPhone s'y ajoutent le grand titre qui se replie et la barre d'onglets qui se réduit au défilement (déjà là).
 - **Fait** : sur le web, **Play** du mix ouvre le Mix ; la page tient dans une colonne de 640 px sur ordinateur (la pochette et ses mots ensemble, au lieu d'un titre au bord gauche et d'un cœur au bord droit) ; les indications disent « scroll » au lieu de « swipe » ; l'en-tête « mix » en double est retiré. Vérifié à la molette : un cran, la carte des découvertes ; un autre, « Working Man » de Larry Fleet, qui joue, avec ses raisons et « Compare bass ».
 - **Sa voix Gradium était muette en local** : elle vient de son serveur média (`app/server`), attendu sur le port 8080, qui ne tournait pas. Lancé sur cet ordinateur : la voix rend un WAV en 1,2 s, « Compare bass » un MP3 en 0,55 s, la phrase de Mo du Mix se joue. **Trouvé** : sans jeton dans `.env.local`, ce serveur accepte tout le monde et écoutait sur tout le réseau (le Wi-Fi du lieu aurait pu dépenser le crédit Gradium) : il prend maintenant `HOST=127.0.0.1` (vérifié : refusé depuis l'adresse réseau).
 - **Vérifié** : typage, lint ; captures à 1280 px et 390 px, le Mix à la molette.
 
-### Le Mix d'Eugene fusionné avec Mo au téléphone (2 h 25 – 2 h 45)
+### Le Mix d'Eugene fusionné avec Mo au téléphone (2 h 17 – 2 h 22)
 
 - **Constaté** : Eugene a poussé sur `main` pendant que Mo se faisait (01 h 29 – 02 h 07, 74 fichiers) : son « Mix » défilant sur téléphone (`mix.tsx`), une mascotte personnalisable (`mascot.tsx`), le récap calé sur la voix, et des copies web des écrans (`*.web.tsx`) qui gardent l'interface de `main` dans le navigateur. Son principe : « l'appli garde son Mix ; le web et le moteur suivent `main` ».
 - **Fusionné** : deux conflits seulement (`_layout.tsx`, l'accueil du téléphone), résolus avec sa version ; l'appel de Mo est branché là où il marche en direct, le web : la route `call` dans `_layout.web.tsx`, la notification et « Talk to Mo » dans l'accueil web. Le repli du téléphone suit sa nouvelle API de voix (`say()` rend `{ finished, stop }`).
 - **Vérifié** : typage, lint de tout `src`, 42 tests de l'appli, 3 du serveur, la suite du moteur ; un appel parlé complet sur la version fusionnée (notification, bonjour, humeur, recommandation, « Yes, let's go », `/map`).
 
-### Mo au téléphone : l'agent vocal qui t'appelle et t'envoie sur un des deux chemins (1 h 50 – 2 h 25)
+### Mo au téléphone : l'agent vocal qui t'appelle et t'envoie sur un des deux chemins (1 h 47 – 2 h 17)
 
 - **Demande d'Aurian** : « un agent vocal taupe qui arrive par notification, avec qui une conversation se déclenche comme dans BeeDone, en temps réel, avec ElevenLabs ; le but : orienter vers un des deux chemins ; un dialogue orienté presque type RAG ; il doit être animé, avoir une voix qui change en fonction des émotions ; tout doit bien s'emboîter ». (BeeDone : son coach, Dopa, change de personnalité selon l'humeur.) J'ai compris « l'artiste » comme l'auditeur : les deux chemins sont les siens.
 - **Vérifié avant de coder**, dans la documentation d'ElevenLabs : le mode expressif des agents (modèle `eleven_v3_conversational`, balises [excited], [whispers]…), les outils côté appli, le savoir avec RAG, les variables dynamiques, l'adresse signée pour un agent privé, le SDK `@elevenlabs/react`.
