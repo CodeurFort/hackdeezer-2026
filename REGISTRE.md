@@ -4,6 +4,14 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Le t de Keymotion redevient une lettre ; la Spyglass vérifiée sur l'iPhone lui-même (6 h 57 – 7 h 26)
+
+- **Retours d'Aurian** : « en vrai le t d'avant était mieux, plus "pro", remets-le » ; « la Spyglass n'a pas changé, je t'ai laissé juger par toi-même en restant dessus sur le téléphone » ; « la Treasure map, c'était déjà bon ; la connexion Deezer, je la testerai en dernier ».
+- **Fait** : le t de Keymotion est de nouveau la lettre de la police, sa barre remplacée par une lame de pioche courbe ; la gemme reste le point du i, sans éclats. En regardant le mot en grand, deux défauts corrigés : un trait d'un pixel sous la barre retirée (la découpe s'arrêtait pile sur le bord de la barre ; mesuré dans le fichier de la police, ce bord est à 397 unités à droite de la tige, et non 403 comme je l'avais noté), et les arêtes de la gemme qui dépassaient de la pierre, grises sur le fond sombre (elles sont maintenant coupées à sa forme). La mise à jour est publiée (groupe `893cb42c`) : Expo la sert à Android comme à l'iPhone.
+- **Vérifié sur l'iPhone d'Aurian**, par la connexion de débogage d'Expo : je ne vois pas l'écran, mais l'appli donne la place exacte de chaque texte, bouton et image. Le téléphone fait tourner le code du jour. La Spyglass est une seule colonne à 16 px des bords (titre, texte et boutons sur 358 px de large) ; après une vraie fouille (« Dig from these 10 songs », 29 s), les cinq cartes gemmes aussi (pochettes de 323 px, raisons, Support, cœur) : rien ne sort de l'écran. L'accueil non plus. Le nom y était 47 px trop bas : le défilement d'avant le rechargement à chaud était resté ; remis à zéro, le nom est juste sous la barre d'état, comme au lancement. L'iPhone est ensuite revenu sur l'accueil.
+- **Vérifié aussi** : le mot dessiné par l'appli, capturé 8 fois plus grand ; l'ouverture et l'accueil dans Chrome à 390, 360 et 1280 px ; le code iOS et Android se construit ; 48 tests, typage, lint.
+- **Pas vérifié** : la connexion Deezer sur le téléphone, qu'Aurian testera en dernier.
+
 ### Keymotion dessiné, une pioche qui frappe la gemme ; l'accueil sans barre ; la Spyglass réparée sur téléphone (6 h 35 – 6 h 57)
 
 - **Retours d'Aurian** : « transformer le point du i de Keymotion en gemme et le t en pioche » ; « il ne faut pas utiliser le logo » ; « garde exactement la même police en changeant des petits détails » ; « le t doit être une vraie pioche qui tape sur le diamant, oublie le côté lettre » ; « je ne sais pas si avant Keymotion était opaque au point d'être au-dessus de tout » ; « quand j'appuie sur Spyglass c'est toujours fucked up » (capture : les mots écrasés dans une colonne de 110 px qui sort de l'écran).
