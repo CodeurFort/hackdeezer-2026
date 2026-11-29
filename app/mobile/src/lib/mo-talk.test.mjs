@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { callContext, isMood, moodOf, withoutTags } from './mo-talk.ts';
+import { bestSong, callContext, isMood, moodOf, songQueries, withoutTags } from './mo-talk.ts';
 
 test('mood: the last tag that means one wins; unknown tags and plain words give nothing', () => {
   assert.equal(moodOf("[excited] Hey, it's Mo! [curious] So, what do you feel like?"), 'curious');
@@ -37,4 +37,22 @@ test('context: a new listener gets a greeting about his ears, and nothing invent
   const c = callContext({ picks: [], liked: {}, kept: [], ear: [], deezer: true });
   assert.equal(c.hook, "I'm all ears, and that's all I've got.");
   assert.equal(c.listener, 'No song picked on the map yet. Has not liked anything in the app yet. Their Deezer account is connected.');
+});
+
+test('a song heard by Mo: Deezer is asked precisely first, then with the words as said', () => {
+  assert.deepEqual(songQueries('Love Me by Lil Wayne'), ['track:"Love Me" artist:"Lil Wayne"', 'Love Me by Lil Wayne']);
+  assert.deepEqual(songQueries('"Phone, Keys, Wallet" by Lainey Wilson'), ['track:"Phone, Keys, Wallet" artist:"Lainey Wilson"', 'Phone, Keys, Wallet by Lainey Wilson']);
+  assert.deepEqual(songQueries('Midnight Rendezvous'), ['Midnight Rendezvous']);
+});
+
+test('the song meant: no karaoke or backing track, the exact title and the right artist first', () => {
+  const r = [
+    { title: 'Someone To Love Me (Naked) [made popular by Mary J. Blige ft. Diddy & Lil Wayne] [backing version]', artist: { name: 'Party Tyme' }, preview: 'x', rank: 1000 },
+    { title: 'Love Me (Karaoke Version)', artist: { name: 'Sing Along' }, preview: 'x', rank: 5000 },
+    { title: 'Love Me', artist: { name: 'Lil Wayne' }, preview: 'x', rank: 700000 },
+    { title: 'Love Me Harder', artist: { name: 'Ariana Grande' }, preview: 'x', rank: 900000 },
+    { title: 'Love Me', artist: { name: 'Lil Wayne' }, preview: '', rank: 800000 },
+  ];
+  assert.equal(bestSong(r, 'Love Me by Lil Wayne'), r[2]);
+  assert.equal(bestSong([r[0], r[1]], 'Love Me by Lil Wayne'), undefined);
 });

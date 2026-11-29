@@ -6,6 +6,8 @@ import type { Track } from './deezer';
 
 export type Mood = 'curious' | 'excited' | 'warm' | 'playful' | 'proud' | 'calm';
 export type Path = 'treasure_map' | 'spyglass';
+/** Where a call can end: a path, the mix Mo dug, or the song he plays. */
+export type Target = Path | 'mix' | 'player';
 
 /** Mo's moods, each lit in one of the skeleton's colours (lib/priorities.ts), named for the caption under him. */
 export const MOODS: Record<Mood, { color: string; label: string }> = {
@@ -90,3 +92,34 @@ export function callContext({
       : "I'm all ears, and that's all I've got.";
   return { hook, listener };
 }
+
+/**
+ * The Deezer searches for a song Mo heard ("Love Me by Lil Wayne"): the precise one first (title and artist apart, in
+ * Deezer's syntax), then the words as they were said.
+ */
+export function songQueries(heard: string): string[] {
+  // Quote marks are only how the title was written down: never sent unbalanced to Deezer.
+  const q = heard.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+  const m = q.match(/^(.+?)\s+(?:by|from|de|par)\s+(.+)$/i);
+  return m ? [`track:"${m[1].trim()}" artist:"${m[2].trim()}"`, q] : [q];
+}
+
+// Versions nobody means when they name a song: karaoke, backing tracks, tributes.
+const NOT_THE_SONG = /karaoke|backing|made popular|in the style of|tribute|originally performed|instrumental version/i;
+
+type Found = { title: string; preview?: string; artist: { name: string }; rank?: number };
+
+/** The song the listener meant among Deezer's results: a playable original, the exact title and the right artist first. */
+export function bestSong<T extends Found>(results: T[], heard: string): T | undefined {
+  const m = heard.trim().match(/^(.+?)\s+(?:by|from|de|par)\s+(.+)$/i);
+  const title = (m ? m[1] : heard).replace(/["“”]/g, '').trim().toLowerCase();
+  const artist = (m ? m[2] : '').replace(/["“”]/g, '').trim().toLowerCase();
+  const score = (t: T) =>
+    (t.title.toLowerCase() === title ? 4 : t.title.toLowerCase().includes(title) ? 2 : 0) +
+    (artist && t.artist.name.toLowerCase().includes(artist) ? 4 : 0) +
+    Math.min(1, (t.rank ?? 0) / 1_000_000);
+  return results
+    .filter((t) => t.preview && !NOT_THE_SONG.test(`${t.title} ${t.artist.name}`))
+    .sort((a, b) => score(b) - score(a))[0];
+}
+

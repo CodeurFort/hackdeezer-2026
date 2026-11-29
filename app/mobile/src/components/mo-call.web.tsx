@@ -1,4 +1,5 @@
 import { ConversationProvider, useConversation } from '@elevenlabs/react';
+import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextStyle } from 'react-native';
 import Animated, {
@@ -9,12 +10,14 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withTiming,
+  ZoomIn,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { account } from '@/lib/account';
-import { callContext, earOf, isMood, MOODS, moodOf, signedUrl, withoutTags, type Mood, type Path } from '@/lib/mo-call';
-import { useStore } from '@/lib/store';
+import { searchTracks, type Track } from '@/lib/deezer';
+import { bestSong, callContext, earOf, MOODS, moodOf, signedUrl, songQueries, withoutTags, type Mood, type Path, type Target } from '@/lib/mo-call';
+import { MAX_PICKS, useStore } from '@/lib/store';
 
 import { Icon } from './icon';
 import { MINE, MoLoop } from './mo';
@@ -26,7 +29,7 @@ import { Button, Fonts, T } from './ui';
 // expressive tags of Eleven v3, read back from what he says, and his set_mood tool). Captions show what he says.
 // Web only: ElevenLabs' native SDK needs a development build; the phone has mo-call.tsx.
 
-type Props = { onPath: (p: Path) => void; onClose: () => void };
+type Props = { onGo: (to: Target) => void; onClose: () => void };
 type Failure = 'mic' | 'not-installed' | 'unreachable' | 'dropped';
 
 const PATH_NAME: Record<Path, string> = { treasure_map: 'the Treasure map', spyglass: 'the Spyglass' };
@@ -63,8 +66,13 @@ function Glow({ mood, on }: { mood: Mood; on: boolean }) {
   );
 }
 
-function Call({ onPath, onClose }: Props) {
-  const { picks, liked, kept, learned } = useStore();
+function Call({ onGo, onClose }: Props) {
+  const { picks, liked, kept, learned, togglePick, play } = useStore();
+  // Mo's tools act on the app as it is when he calls them, not as it was when the call started.
+  const app = useRef({ picks, togglePick, play });
+  useEffect(() => {
+    app.current = { picks, togglePick, play };
+  });
   const reduced = useReducedMotion();
   const [phase, setPhase] = useState<'dialing' | 'live' | 'leaving' | 'ended'>('dialing');
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -73,7 +81,8 @@ function Call({ onPath, onClose }: Props) {
   const [heard, setHeard] = useState('');
   const [typed, setTyped] = useState('');
   const [seconds, setSeconds] = useState(0);
-  const [leaving, setLeaving] = useState<Path | null>(null);
+  const [leaving, setLeaving] = useState<{ to: Target; label: string } | null>(null);
+  const toPlay = useRef<Track | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   const conv = useConversation({
@@ -113,13 +122,37 @@ function Call({ onPath, onClose }: Props) {
           signedUrl: url,
           connectionType: 'websocket',
           dynamicVariables: callContext({ picks, liked, kept, ear: earOf(learned), deezer: !!acct?.connecte }),
+          // What Mo can do in the app (engine/keymotion/mo.py, OUTILS). Each answer goes back to him, so he says what
+          // actually happened: the song found, or why it could not be done.
           clientTools: {
-            set_mood: ({ mood: m }: { mood?: unknown }) => {
-              if (isMood(m)) setMood(m);
+            add_song: async ({ query }: { query?: unknown }) => {
+              const found = await findSong(query);
+              if (typeof found === 'string') return found;
+              const { picks: now, togglePick: pick } = app.current;
+              const name = `"${found.title}" by ${found.artist.name}`;
+              if (now.some((p) => p.id === found.id)) return `${name} is already on the map.`;
+              if (now.length >= MAX_PICKS) return `The map already holds ${MAX_PICKS} songs (${now.map((p) => p.title).join(', ')}): ask which one to take off.`;
+              pick(found);
+              return `Added ${name} to the treasure map (${now.length + 1} of ${MAX_PICKS}).`;
+            },
+            start_mix: () => {
+              const n = app.current.picks.length;
+              if (n === 0) return 'There is no song on the map yet: ask for one first.';
+              setLeaving({ to: 'mix', label: 'Digging your mix' });
+              setPhase('leaving');
+              return `Digging from the ${n === 1 ? 'song' : `${n} songs`} on the map: the mix opens after your goodbye.`;
+            },
+            play_song: async ({ query }: { query?: unknown }) => {
+              const found = await findSong(query);
+              if (typeof found === 'string') return found;
+              toPlay.current = found;
+              setLeaving({ to: 'player', label: `Playing ${found.title}` });
+              setPhase('leaving');
+              return `Found "${found.title}" by ${found.artist.name}: it plays after your goodbye.`;
             },
             open_path: ({ path }: { path?: unknown }) => {
               if (path !== 'treasure_map' && path !== 'spyglass') return;
-              setLeaving(path);
+              setLeaving({ to: path, label: `Taking you to ${PATH_NAME[path]}` });
               setPhase('leaving');
             },
           },
@@ -143,17 +176,25 @@ function Call({ onPath, onClose }: Props) {
     if (went.current || !leaving) return;
     went.current = true;
     live.current.endSession();
-    onPath(leaving);
-  }, [leaving, onPath]);
+    if (leaving.to === 'player' && toPlay.current) app.current.play(toPlay.current, [toPlay.current]);
+    onGo(leaving.to);
+  }, [leaving, onGo]);
+  // His goodbye comes after the tool's answer: wait for him to start it (up to 3 s), let him finish, then go; 9 s at most.
+  const goodbye = useRef<'waiting' | 'speaking'>('waiting');
   useEffect(() => {
     if (phase !== 'leaving') return;
-    const cap = setTimeout(go, 6000);
+    goodbye.current = 'waiting';
+    const cap = setTimeout(go, 9000);
     return () => clearTimeout(cap);
   }, [phase, go]);
   useEffect(() => {
-    if (phase !== 'leaving' || conv.isSpeaking) return;
-    const done = setTimeout(go, 700);
-    return () => clearTimeout(done);
+    if (phase !== 'leaving') return;
+    if (conv.isSpeaking) {
+      goodbye.current = 'speaking';
+      return;
+    }
+    const t = setTimeout(go, goodbye.current === 'speaking' ? 400 : 3000);
+    return () => clearTimeout(t);
   }, [phase, conv.isSpeaking, go]);
 
   // The call's clock.
@@ -212,7 +253,7 @@ function Call({ onPath, onClose }: Props) {
     : phase === 'dialing'
       ? 'Calling Mo…'
       : phase === 'leaving' && leaving
-        ? `Taking you to ${PATH_NAME[leaving]}`
+        ? leaving.label
         : phase === 'ended'
           ? 'Mo hung up'
           : conv.isSpeaking
@@ -301,8 +342,8 @@ function Call({ onPath, onClose }: Props) {
               Where should Mo dig?
             </T>
             <View style={styles.row}>
-              <Button label="Treasure map" onPress={() => onPath('treasure_map')} style={styles.grow} />
-              <Button label="Spyglass" onPress={() => onPath('spyglass')} style={styles.grow} />
+              <Button label="Treasure map" onPress={() => onGo('treasure_map')} style={styles.grow} />
+              <Button label="Spyglass" onPress={() => onGo('spyglass')} style={styles.grow} />
             </View>
             <Button secondary label="Close" onPress={onClose} />
           </View>
@@ -315,6 +356,22 @@ function Call({ onPath, onClose }: Props) {
               <T type="small" color="textSecondary" style={styles.center} numberOfLines={2}>
                 You: {heard}
               </T>
+            )}
+            {/* What Mo has put on the map, as he does it: the action is seen, not only heard. */}
+            {picks.length > 0 && (
+              <View style={styles.map} accessibilityLabel={`On your map: ${picks.map((p) => p.title).join(', ')}`}>
+                <T type="small" style={styles.mapLabel}>
+                  On your map
+                </T>
+                {picks.map((p) => (
+                  <Animated.View key={p.id} entering={ZoomIn.duration(260)} style={styles.chip}>
+                    <Image source={p.album.cover_medium} style={styles.chipCover} />
+                    <T type="small" numberOfLines={1} style={styles.chipTitle}>
+                      {p.title}
+                    </T>
+                  </Animated.View>
+                ))}
+              </View>
             )}
           </>
         )}
@@ -358,6 +415,17 @@ function Call({ onPath, onClose }: Props) {
   );
 }
 
+/** The song the listener named, found on Deezer (the first with a preview), or why there is none: said back to Mo. */
+async function findSong(query: unknown): Promise<Track | string> {
+  const q = String(query ?? '').trim();
+  if (!q) return 'No song name was heard.';
+  for (const search of songQueries(q)) {
+    const found = bestSong(await searchTracks(search).catch(() => [] as Track[]), q);
+    if (found) return found;
+  }
+  return `Nothing on Deezer for "${q}".`;
+}
+
 const FACE = 300;
 const styles = StyleSheet.create({
   // Everything holds in 800 px of height (a laptop): measured 849 px with the first spacing.
@@ -378,6 +446,11 @@ const styles = StyleSheet.create({
   words: { width: '100%', maxWidth: 640, minHeight: 104, alignItems: 'center', justifyContent: 'center', gap: 8 },
   caption: { fontFamily: Fonts.heading, fontSize: 22, lineHeight: 29, color: '#FDFCFE', textAlign: 'center' },
   center: { textAlign: 'center' },
+  map: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 4 },
+  mapLabel: { color: '#B9B4C2', fontFamily: Fonts.strong },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 200, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(253,252,254,0.08)' },
+  chipCover: { width: 28, height: 28, borderRadius: 14 },
+  chipTitle: { flexShrink: 1, color: '#FDFCFE' },
   failure: { width: '100%', alignItems: 'center', gap: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, width: '100%', maxWidth: 460, justifyContent: 'center' },
   grow: { flexGrow: 1, flexBasis: 180 },

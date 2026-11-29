@@ -2,11 +2,14 @@ import { router } from 'expo-router';
 
 import { MoCall } from '@/components/mo-call';
 
-/** Mo on the phone: the call, then the path he and the listener chose. */
+// Where a call ends: the path chosen, the mix Mo dug from the songs he put on the map, or the song he plays.
+const ROUTE = { treasure_map: '/map', spyglass: '/explore', mix: '/mix', player: '/player' } as const;
+
+/** Mo on the phone: the call, then what he and the listener decided. */
 export default function Call() {
   return (
     <MoCall
-      onPath={(p) => router.replace(p === 'spyglass' ? '/explore' : '/map')}
+      onGo={(to) => router.replace(ROUTE[to])}
       onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
     />
   );

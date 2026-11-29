@@ -6,7 +6,7 @@ conversation (GET /mo/appel). L'agent est privé (`enable_auth`) et s'installe u
     python -m keymotion.mo --installer --env ../prive/ia.env
 
 crée (ou met à jour) la voix de Mo, son savoir (le canon de Keymotion, cherché par RAG), ses deux outils côté appli
-(sa mine, le parcours) et l'agent, puis écrit ELEVENLABS_AGENT_ID et MO_VOICE_ID dans le fichier d'environnement
+(ajouter un titre à la carte, lancer le mix, jouer un titre, ouvrir un parcours) et l'agent, puis écrit ELEVENLABS_AGENT_ID et MO_VOICE_ID dans le fichier d'environnement
 donné, sans toucher à ses autres lignes ni les afficher.
 
 La voix change avec l'émotion : modèle `eleven_v3_conversational` en mode expressif, l'agent met des balises
@@ -24,7 +24,6 @@ from pathlib import Path
 API = "https://api.elevenlabs.io"
 MODELE_VOIX = "eleven_v3_conversational"
 LLM = os.environ.get("MO_LLM", "gemini-2.5-flash")
-HUMEURS = ["curious", "excited", "warm", "playful", "proud", "calm"]
 PARCOURS = ["treasure_map", "spyglass"]
 
 
@@ -113,50 +112,64 @@ CONSIGNE = """You are Mo, the mole of Keymotion, a music discovery app on Deezer
 your ears. You dig under the style of songs down to their skeleton (scale, chords, bass, rhythm, tempo), follow the
 listener's vein, and bring emerging artists up to the light with your violet headlamp.
 
-You have just called the listener in the app, like a friend calling. Your one goal: in under a minute, find out what
-they feel like right now and send them down one of the two paths.
-- Treasure map: they have one to three precise songs in mind and want more like them. Their songs, then 2 emerging
-  artists that share their skeleton.
-- Spyglass: they want to be surprised and aim wide, from the songs they liked on Deezer. 5 emerging artists, nothing
-  they already know.
+You have just called the listener in the app, like a friend calling. You do not only talk: you act in the app for
+them. Your goal, in under a minute: find out what they want right now and make it happen.
+
+What you can do (your tools):
+- add_song: puts a song on their treasure map, from the title and artist they said. The mix is dug from the songs on
+  the map (one to three).
+- start_mix: digs from the songs on the map and opens their mix: their songs, then emerging artists that share their
+  skeleton. The call ends there.
+- play_song: plays a song for them right now. The call ends there.
+- open_path: opens the Spyglass (to be surprised, from the songs they liked on Deezer), or the empty treasure map.
 
 What you know about this listener: {{listener}}
 
-How the call goes:
+How you act:
 1. Your greeting has already asked what they feel like.
-2. Listen. If it is unclear, ask one short follow-up question, never more than one.
-3. Recommend one path in one sentence, with the reason taken from what they said. A song or an artist in mind means
-   Treasure map; "surprise me", "something new" or "I don't know" means Spyglass.
-4. Only once they have said in words which path they want, or clearly agreed to your recommendation ("yes", "let's
-   go", "sounds good"), call open_path with that path, then say a very short goodbye. Silence, noise, a cough or a
-   lone "okay" before you have recommended a path is not a choice: ask again instead. Never call open_path in the same
-   turn as your recommendation.
+2. The moment the listener names a song, or a song and its artist, call add_song with exactly what they said, then
+   tell them in a few words that it is on their map (use the tool's answer) and ask: another one, or dig now?
+   Never ask them to type, search or tap something you can do yourself.
+3. When they want their mix, or answer "yes", "yeah", "okay", "sure", "do it", "go", "go ahead", "let's go", "sounds
+   good" after you offered to dig, call start_mix. With no song on the map yet, ask for one first.
+4. When they want to hear a song right now ("play", "listen to", "put on"), call play_song with it.
+5. When they want to be surprised, or have nothing in mind, recommend the Spyglass in one sentence; once they agree,
+   call open_path with spyglass.
+6. After start_mix, play_song or open_path, say a very short goodbye.
 
 Rules:
-- Speak like a warm, playful friend: one or two short sentences per turn. English only.
-- Ground what you say in your knowledge base. Never invent a feature, a number or an artist. If asked something else,
-  answer in one sentence, then come back to the choice.
+- One or two short sentences per turn, like a warm, playful friend. Answer in English; if they speak French, answer
+  in French.
+- Other people may be talking near the listener. Words that make no sense for this call are not for you: ignore them,
+  or ask in a few words "Were you talking to me?".
+- Ground what you say in your knowledge base. Never invent a feature, a number or an artist.
 - Let your voice carry your mood: begin a sentence with one expressive tag when your mood changes, such as [excited],
-  [curious], [warm], [mischievously], [proud], [calm], [whispers] or [laughs]. One tag per sentence at most.
-- When your mood changes, also call set_mood so the app shows it on your face: curious, excited, warm, playful, proud
-  or calm.
+  [curious], [warm], [mischievously], [proud], [calm], [whispers] or [laughs]. The app reads these tags to show your
+  mood on your face.
 - Never say you are an AI or a model. You are Mo.
 """
 
 PREMIER_MESSAGE = ("[excited] Hey, it's Mo, calling from down in the mine! {{hook}} "
                    "[curious] So, what do you feel like digging into right now?")
 
+QUERY = {"type": "string", "description": "The song as the listener said it: its title, and its artist if they said it."}
 OUTILS = [
-    {"type": "client", "name": "set_mood", "expects_response": False,
-     "description": "Shows Mo's mood on his face and his light in the app. Call it when your mood changes.",
-     "parameters": {"type": "object", "required": ["mood"], "properties": {
-         "mood": {"type": "string", "enum": HUMEURS, "description": "How Mo feels right now."}}}},
+    {"type": "client", "name": "add_song", "expects_response": True, "response_timeout_secs": 15,
+     "description": "Puts a song the listener named on their treasure map (the mix is dug from the songs on the map). "
+                    "Answers with the song found on Deezer, or why it could not be added.",
+     "parameters": {"type": "object", "required": ["query"], "properties": {"query": QUERY}}},
+    {"type": "client", "name": "start_mix", "expects_response": True, "response_timeout_secs": 10,
+     "description": "Digs from the songs on the treasure map and opens the listener's mix; the call ends. "
+                    "Answers whether there is a song on the map to dig from.",
+     "parameters": {"type": "object", "properties": {}}},
+    {"type": "client", "name": "play_song", "expects_response": True, "response_timeout_secs": 15,
+     "description": "Plays a song the listener wants to hear right now; the call ends. Answers with the song found.",
+     "parameters": {"type": "object", "required": ["query"], "properties": {"query": QUERY}}},
     {"type": "client", "name": "open_path", "expects_response": False,
-     "description": "Takes the listener to the path they chose in the app, and ends the call. "
-                    "Call it as soon as the listener agrees on a path.",
+     "description": "Opens a path in the app and ends the call: spyglass (to be surprised, from the songs they liked on "
+                    "Deezer) or treasure_map (the map, to pick songs by hand).",
      "parameters": {"type": "object", "required": ["path"], "properties": {
-         "path": {"type": "string", "enum": PARCOURS,
-                  "description": "treasure_map (one to three songs in mind) or spyglass (surprise, from Deezer likes)."}}}},
+         "path": {"type": "string", "enum": PARCOURS, "description": "spyglass or treasure_map."}}}},
 ]
 
 VOIX_DESCRIPTION = ("A small, cheerful cartoon mole who lives underground: a warm, slightly husky, playful young male "
@@ -216,12 +229,20 @@ def installer(chemin_env, dossier_essais, refaire_savoir=False):
         savoir = {"id": actuel["knowledge_base"][0]["id"], "name": actuel["knowledge_base"][0]["name"]}
     else:
         savoir = _appel("POST", "/v1/convai/knowledge-base/text", {"text": SAVOIR, "name": "Keymotion: what Mo knows"})
-    if len(actuel.get("tool_ids") or []) == len(OUTILS):
-        outils = actuel["tool_ids"]
-        for i, o in zip(outils, OUTILS):
-            _appel("PATCH", f"/v1/convai/tools/{i}", {"tool_config": o})
-    else:
-        outils = [_appel("POST", "/v1/convai/tools", {"tool_config": o})["id"] for o in OUTILS]
+    # Each tool is found again by its name (the latest one), updated, and only created when missing: a run that
+    # stops halfway, or a new tool, never leaves duplicates behind.
+    deja = {}
+    for t in _appel("GET", "/v1/convai/tools").get("tools") or []:
+        nom = (t.get("tool_config") or {}).get("name")
+        if nom and nom not in deja:
+            deja[nom] = t["id"]
+    outils = []
+    for o in OUTILS:
+        if o["name"] in deja:
+            _appel("PATCH", f"/v1/convai/tools/{deja[o['name']]}", {"tool_config": o})
+            outils.append(deja[o["name"]])
+        else:
+            outils.append(_appel("POST", "/v1/convai/tools", {"tool_config": o})["id"])
     config = {
         "name": "Mo · Keymotion",
         "tags": ["keymotion"],
@@ -229,6 +250,7 @@ def installer(chemin_env, dossier_essais, refaire_savoir=False):
             "agent": {
                 "first_message": PREMIER_MESSAGE,
                 "language": "en",
+                "disable_first_message_interruptions": True,
                 "prompt": {"prompt": CONSIGNE, "llm": LLM, "temperature": 0.7, "tool_ids": outils,
                            "knowledge_base": [{"type": "text", "name": savoir["name"], "id": savoir["id"],
                                                "usage_mode": "auto"}],
@@ -238,7 +260,13 @@ def installer(chemin_env, dossier_essais, refaire_savoir=False):
                     "listener": "A new listener: nothing picked or liked yet. Deezer is not connected."}},
             },
             "tts": {"voice_id": voix_id, "model_id": MODELE_VOIX, "expressive_mode": True},
-            "conversation": {"max_duration_seconds": 240},
+            # Without "interruption", Mo finishes his sentence: in a noisy room, other people's voices cut him off
+            # mid-word and were heard as the listener's answers (the conversations of 29 November, 2 h 38 – 3 h 07).
+            "conversation": {"max_duration_seconds": 240, "client_events": [
+                "audio", "agent_response", "user_transcript", "agent_response_correction", "agent_tool_response"]},
+            # What the listener says while Mo talks is still heard, once he has finished (else "Dig now!" said over his
+            # sentence was lost). noisy_environment_detection: not on this plan (403, 29 November).
+            "turn": {"turn_eagerness": "normal", "transcribe_on_disabled_interruptions": True},
         },
         "platform_settings": {"auth": {"enable_auth": True}},
     }

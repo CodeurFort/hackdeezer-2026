@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { Path } from '@/lib/mo-call';
+import type { Target } from '@/lib/mo-call';
 import { say } from '@/lib/voice';
 
 import { MINE, MoLoop } from './mo';
@@ -13,7 +13,7 @@ import { Button, Fonts, T } from './ui';
 
 const LINE = "Hey, it's Mo, calling from down in the mine! What do you feel like digging into: something close to a song you love, or a surprise?";
 
-export function MoCall({ onPath, onClose }: { onPath: (p: Path) => void; onClose: () => void }) {
+export function MoCall({ onGo, onClose }: { onGo: (to: Target) => void; onClose: () => void }) {
   const [talking, setTalking] = useState(true);
   useEffect(() => {
     // Eugene's voice API: a clip that says when it is over (ended, unavailable or stopped), and how to stop it.
@@ -29,8 +29,8 @@ export function MoCall({ onPath, onClose }: { onPath: (p: Path) => void; onClose
       </View>
       <T style={styles.caption}>{LINE}</T>
       <View style={styles.row}>
-        <Button label="Something close" onPress={() => onPath('treasure_map')} style={styles.grow} />
-        <Button label="Surprise me" onPress={() => onPath('spyglass')} style={styles.grow} />
+        <Button label="Something close" onPress={() => onGo('treasure_map')} style={styles.grow} />
+        <Button label="Surprise me" onPress={() => onGo('spyglass')} style={styles.grow} />
       </View>
       <Button secondary label="Hang up" onPress={onClose} />
     </View>

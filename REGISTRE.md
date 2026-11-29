@@ -4,6 +4,14 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Mo agit au lieu de parler, et ne se coupe plus (2 h 50 – 3 h 35)
+
+- **Retours d'Aurian** : « l'agent bugge, se coupe, et ne met pas en place des actions en autonomie, par exemple ajouter un son que l'user lui dit : il parle seulement » ; « il faut que l'agent fasse réellement l'action : l'user ne doit pas avoir à écrire encore alors qu'il l'a déjà donné ».
+- **Ce que disaient les vraies conversations** (journaux d'ElevenLabs, ses quatre appels de 2 h 38 à 3 h 07) : des voix autour de lui (en français) coupaient Mo au milieu d'un mot et étaient prises pour ses réponses (son bonjour coupé 3 fois sur 4) ; Aurian demandait « Love Me de Lil Wayne », puis « do it », et Mo répondait sans rien faire : il n'avait aucun outil pour agir ; « une carte à partir de Midnight Rendezvous » ouvrait une carte vide, où il aurait fallu rechercher le titre. Les fins étaient normales (« Client disconnected: 1000 »).
+- **Fait** : Mo a de vrais outils, `add_song` (le titre dit est cherché sur Deezer et posé sur la carte au trésor ; Mo reçoit le titre trouvé ou la raison), `start_mix` (il creuse et ouvre le mix), `play_song` (il le joue) et `open_path` ; sa consigne : agir tout de suite, ne jamais faire retaper, « do it / go / okay » valent un oui, ignorer les paroles qui ne lui sont pas adressées. Les interruptions sont coupées et son bonjour protégé ; ce qu'on dit pendant qu'il parle est entendu après sa phrase ; l'appli attend son au revoir avant d'ouvrir le mix ou le titre ; une bande « On your map » montre ce qu'il ajoute.
+- **Trouvé en vérifiant** : le premier « Love Me de Lil Wayne » trouvé était une version karaoké : la recherche demande maintenant le titre et l'artiste séparément et écarte karaoké, versions d'accompagnement et hommages (2 tests). La détection de pièce bruyante n'est pas dans notre offre ElevenLabs (refusée, 403). L'installateur retrouve les outils par leur nom : relancé, il ne crée plus de doublons.
+- **Vérifié** : trois appels parlés (fichiers joués comme micro) : avec des paroles en français pendant le bonjour, Mo finit sa phrase, demande « Were you talking to me? », pose « Love Me » de Lil Wayne sur la carte, entend « Dig now » et ouvre le mix ; « Play Phone, Keys, Wallet » : il dit au revoir et le lecteur joue le titre. 44 tests de l'appli, typage, lint.
+
 ### Le mix, c'est le défilement d'Eugene, partout (2 h 40 – 2 h 50)
 
 - **Décision d'Aurian** : « quand on clique sur le mix, on part sur l'interface d'Eugene avec le scrolling : un testeur l'a beaucoup apprécié ». Sur le web, seul Play y menait.
