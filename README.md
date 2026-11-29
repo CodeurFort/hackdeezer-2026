@@ -4,6 +4,9 @@
 
 Notre projet pour le hackathon Unaite × Deezer 2026. Équipe : Aurian ([CodeurFort](https://github.com/CodeurFort)), Eugene Kniazev ([kniazevgeny](https://github.com/kniazevgeny)), [vdmradj06](https://github.com/vdmradj06) et [Maxence-hzx](https://github.com/Maxence-hzx). Track 1 « GenAI, applicatif : hyper-personnalisation », chez Deezer à Paris, du samedi 28 novembre (10 h) au dimanche 29 novembre (12 h). Le jury juge un pitch de 6 minutes et la démo.
 
+- **La démo en vidéo** : [l'enregistrement](https://drive.google.com/file/d/1tn5pt0VTk90xpoeCNjSExpwHIPRhTvRt/view?usp=drivesdk) (Google Drive).
+- **Les slides du pitch** : [la v18, en PDF](https://github.com/CodeurFort/hackdeezer-2026/blob/5d45f52e707ab21297c9bb1dd347beebffae5183/presentation/Keymotion-Hackathon-Pitch.pdf).
+
 ## L'idée en une minute
 
 Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq couches : la mélodie et sa gamme, l'harmonie (les accords), la basse, le rythme et le tempo. Les morceaux que tu aimes partagent souvent quelque chose dans ce squelette sans que tu le saches, par exemple une basse qui descend marche par marche. Ce point commun, c'est **ta veine**.
