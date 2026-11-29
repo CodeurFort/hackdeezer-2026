@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { atMostOneKnown, drawEmerging, EMERGING_POOL, EMERGING_SHOWN, redraw } from './emerging.ts';
+import { atMostOneKnown, bassIsAReason, drawEmerging, EMERGING_POOL, EMERGING_SHOWN, redraw } from './emerging.ts';
 
 const known = [1, 2, 3].map((id) => ({ id, emerging: false }));
 const pool = [10, 11, 12, 13, 14].map((id) => ({ id, emerging: true }));
@@ -71,4 +71,11 @@ test('drawn from a pool with at most one liked, the 5 shown hold at most one lik
     const shown = drawEmerging(atMostOneKnown(tracks, (t) => t.deja_aime), 5, seeded(s));
     assert.ok(shown.filter((t) => t.deja_aime).length <= 1);
   }
+});
+
+test('Compare bass is offered only when the bass is one of the reasons', () => {
+  assert.equal(bassIsAReason({ raisons: ['The same tempo as your song (97%)', 'A bass line that moves like yours (96%)'] }), true);
+  assert.equal(bassIsAReason({ raisons: ['La basse descend marche après marche'] }), true);
+  assert.equal(bassIsAReason({ raisons: ['The same colour, major or minor, as your song (100%)', 'Chords like yours (99%)'] }), false);
+  assert.equal(bassIsAReason({}), false);
 });

@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { bassIsAReason } from '@/lib/emerging';
 import { useStore } from '@/lib/store';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -105,7 +106,8 @@ export default function Player() {
         </View>
       )}
 
-      {track.emerging && mine && (
+      {/* Only when the bass is one of the reasons for this track (lib/emerging.ts): otherwise a button for nothing. */}
+      {track.emerging && mine && (bassIsAReason(track) || hearing) && (
         <View style={{ gap: Spacing.two }}>
           <Button secondary label={hearing ? 'Stop' : 'Compare the bass lines'} onPress={() => (hearing ? togglePlay() : compareBass(track))} />
           <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>

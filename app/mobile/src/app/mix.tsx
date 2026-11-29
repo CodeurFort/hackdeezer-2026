@@ -14,6 +14,7 @@ import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { formatFans, type Track } from '@/lib/deezer';
 import { agentRecap, buildRecap } from '@/lib/recap';
+import { bassIsAReason } from '@/lib/emerging';
 import { recommendMix } from '@/lib/recommend';
 import { DISCOVERY_LINE, mixPages, sharedVein, showArtistGoal } from '@/lib/signals';
 import { MIN_PICKS, useStore } from '@/lib/store';
@@ -240,6 +241,8 @@ function Feed({ tracks }: { tracks: Track[] }) {
               const { artist } = track;
               const active = page.key === playingKey;
               const comparing = active && hearing;
+              const bassReason = bassIsAReason(track);
+              const showGoal = showArtistGoal(track.emerging, liked[track.id], !!supports[artist.id]);
               // On one of the listener's own songs: what it shares with the others, in the engine's words.
               const vein = (playlist?.veine ?? []).filter((v) => v.phrase && v.chez.includes(track.id)).slice(0, 2).map((v) => v.phrase[0].toUpperCase() + v.phrase.slice(1));
               const mine = playlist?.seeds.find((s) => s.id === track.viaId) ?? playlist?.seeds[0];
@@ -301,19 +304,23 @@ function Feed({ tracks }: { tracks: Track[] }) {
                         </T>
                       </View>
                     )}
-                    {track.emerging && (
+                    {track.emerging && (bassReason || comparing || showGoal) && (
                       <View pointerEvents="box-none" style={styles.actions}>
-                        <Button
-                          glass secondary
-                          label={comparing ? 'Stop' : 'Compare bass'}
-                          style={{ flex: 1 }}
-                          onPress={() => {
-                            if (comparing) togglePlay();
-                            else compareBass(track);
-                            setPausedKey(page.key);
-                          }}
-                        />
-                        {showArtistGoal(track.emerging, liked[track.id], !!supports[artist.id]) && (
+                        {/* Only when the bass is one of Mo's reasons for this track ("a bass line that moves like yours"): then
+                            hearing both bass lines shows it. Shown on every discovery, it was a button for nothing. */}
+                        {(bassReason || comparing) && (
+                          <Button
+                            glass secondary
+                            label={comparing ? 'Stop' : 'Compare bass'}
+                            style={{ flex: 1 }}
+                            onPress={() => {
+                              if (comparing) togglePlay();
+                              else compareBass(track);
+                              setPausedKey(page.key);
+                            }}
+                          />
+                        )}
+                        {showGoal && (
                           <Pressable
                             accessibilityRole="link"
                             style={styles.goalLink}
