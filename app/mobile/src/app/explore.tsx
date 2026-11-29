@@ -71,23 +71,31 @@ export default function Explore() {
 
   // "Write down the mix": the 5 songs Mo found, into a new playlist of the listener's Deezer account.
   // Once per mix (each write creates a playlist); a new tunnel can be written again.
+  // From the exploration (no account yet), the tap first opens Deezer's login; the songs on screen stay as they are.
   const [written, setWritten] = useState<{ key: string | null; state: 'writing' | 'done' | 'failed'; link?: string; error?: string }>();
   const write = written?.key === key ? written : undefined;
   const writeMix = () => {
     if ((write && write.state !== 'failed') || found.length === 0) return;
     setWritten({ key, state: 'writing' });
     const vein = dig.data?.vein;
-    writePlaylist(
-      vein ? `Keymotion · ${vein}` : 'Keymotion · Spyglass',
-      'Emerging artists Mo found along your vein, by Keymotion.',
-      found.map((t) => t.id),
-    ).then(
-      (r) => setWritten({ key, state: 'done', link: r.lien }),
-      (e) => {
-        if (e instanceof AccountError && e.reconnect) setDeezer('off');
-        setWritten({ key, state: 'failed', error: e instanceof Error ? e.message : String(e) });
-      },
-    );
+    const ids = found.map((t) => t.id);
+    // The login popup must open straight from the tap, so it is the first thing done.
+    (fromDeezer ? Promise.resolve(true) : connectDeezer())
+      .then((ok) => {
+        if (!ok) throw new Error('connect Deezer first, then try again.');
+        return writePlaylist(
+          vein ? `Keymotion · ${vein}` : fromDeezer ? 'Keymotion · Spyglass' : 'Keymotion · Exploration',
+          fromDeezer ? 'Emerging artists Mo found along your vein, by Keymotion.' : 'Emerging artists Mo found from the songs you loved, by Keymotion.',
+          ids,
+        );
+      })
+      .then(
+        (r) => setWritten({ key, state: 'done', link: r.lien }),
+        (e) => {
+          if (e instanceof AccountError && e.reconnect) setDeezer('off');
+          setWritten({ key, state: 'failed', error: e instanceof Error ? e.message : String(e) });
+        },
+      );
   };
 
   return (
@@ -138,7 +146,7 @@ export default function Explore() {
                 {fromDeezer ? ' Found in your liked songs on Deezer.' : ''} Nothing you already know.
               </T>
               <Button label="Play" onPress={() => play(found[0], found)} style={{ alignSelf: 'stretch' }} />
-              {fromDeezer && write?.state !== 'done' && (
+              {deezer !== 'unset' && write?.state !== 'done' && (
                 <Button
                   secondary
                   label={write?.state === 'writing' ? 'Writing the mix…' : 'Write down the mix on a Deezer playlist'}
