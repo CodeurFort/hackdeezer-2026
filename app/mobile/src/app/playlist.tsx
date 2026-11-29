@@ -90,7 +90,7 @@ export default function Playlist() {
       {playlist?.pool && playlist.pool.filter((t) => t.emerging).length > EMERGING_SHOWN && (
         <Button
           secondary
-          label="Other artists"
+          label={emerging.length === 1 ? 'Another artist' : `${['No', 'One', 'Two', 'Three', 'Four', 'Five'][emerging.length] ?? emerging.length} other artists`}
           onPress={() => setPlaylist({ ...playlist, tracks: redraw(playlist.pool!, tracks) })}
           style={styles.others}
         />
