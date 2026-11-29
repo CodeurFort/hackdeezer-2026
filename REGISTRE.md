@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Les photos des objectifs de Verynext, reprises d'Eugene (9 h 55 – 10 h 04)
+
+- **Demande d'Aurian** : « au niveau d'Eugene, il y avait aussi les photos dans Verynext à implémenter ».
+- **Repris de sa branche** : six projets de démo à la place des cinq objectifs (enregistrer un EP, presser des 45 tours, jouer dans quatre clubs, louer un van, tourner un clip, monter une cabine de voix), chacun avec sa photo (six illustrations IA, 480 px, leur provenance dans `assets/verynext/PROVENANCE.md`), ce que l'argent paierait et les deux étapes d'avant. La photo ouvre la carte de l'objectif sur la page de l'artiste, et accompagne l'objectif dans la feuille de soutien ; dessous, « AI illustration ». Repris aussi : la valeur lue par les lecteurs d'écran sur la barre de l'objectif, et une feuille de soutien ouverte sans artiste qui dit « No artist selected. » au lieu de planter (avec les projets, un identifiant inconnu la faisait tomber).
+- **Pas repris** : sa réécriture des mots en « demo » partout (« Try a demo pledge » au lieu de « Support Stomy Bugsy », « Pledge 7 € / month in demo », « View demo » dans le lecteur) : l'écran dit déjà que les chiffres sont inventés, et « Support » est le mot du canon. Mais une phrase juste de sa version : Deezer paie double à **1 000 écoutes par 500 personnes** dans le mois ; notre texte oubliait les 1 000, corrigé. Les étapes passées disent « Done » et non plus « Funded by supporters », puisque ce sont maintenant des choses que l'artiste a faites.
+- **Vérifié** : les six photos chargées dans les six cartes (Chrome, 390 px), la page d'un artiste et la feuille de soutien regardées à 390 et 1280 px, le `/support` sans artiste ; sur l'iPhone d'Aurian, la page de Stomy Bugsy avec sa photo (capture de l'écran), puis le téléphone remis sur l'accueil ; typage, lint, 52 tests (dont celui d'Eugene sur les profils).
+
 ### Le T7 revenu, le moteur relancé ; le mix plus rapide, mesuré ; une attente sans fin corrigée (8 h 47 – 9 h 48)
 
 - **Le moteur** est relancé dès le retour du disque T7, avec la limite de 8 s du mix ; il répond aussi depuis le Wi-Fi (le téléphone), et l'appel de Mo répond.

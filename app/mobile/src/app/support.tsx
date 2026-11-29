@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GoalPhoto } from "@/components/goal-photo";
 import { Button, Fonts, T } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
@@ -33,6 +34,11 @@ export default function SupportSheet() {
   };
   const setAmount = (n: number) =>
     set({ amount: Math.min(MAX_AMOUNT, Math.max(1, Math.round(n) || 1)) });
+
+  // Opened without an artist (a bare /support link), there is no project to show.
+  if (!Number.isSafeInteger(artistId) || artistId <= 0) {
+    return <T style={styles.sheet}>No artist selected.</T>;
+  }
 
   const { goal } = verynextProfile(artistId);
   const tier = tierFor(choice);
@@ -86,6 +92,13 @@ export default function SupportSheet() {
   return (
     <View style={[styles.sheet, { paddingBottom: bottom + Spacing.three }]}>
       <T type="heading">Support {params.name}</T>
+      <View style={styles.project}>
+        <GoalPhoto photo={goal.photo} style={styles.projectPhoto} />
+        <View style={styles.projectCopy}>
+          <T type="small" color="textSecondary">Current goal · AI illustration</T>
+          <T>{goal.title}</T>
+        </View>
+      </View>
 
       <View accessibilityRole="radiogroup" style={styles.row}>
         {chip("Every month", choice.monthly, () => set({ monthly: true }))}
@@ -166,6 +179,9 @@ export default function SupportSheet() {
 
 const styles = StyleSheet.create({
   sheet: { padding: Spacing.four, gap: Spacing.three },
+  project: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  projectPhoto: { width: 56, height: 56, borderRadius: 8 },
+  projectCopy: { flex: 1, gap: Spacing.half },
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   chip: {
     flex: 1,

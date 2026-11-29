@@ -153,7 +153,7 @@ Dans l'appli d'Eugene, cette pub prend deux formes : la petite pub après le tit
 
 ## La page de soutien
 
-C'est la page où tu peux aider l'artiste qu'on vient de te présenter. Dans l'appli, elle s'appelle **Verynext** ; Aurian l'appelle aussi la « plateforme de rémunération ». Pour la démo, elle utilise des **données fictives**, annoncées comme telles à l'écran. On pourra y voir par exemple :
+C'est la page où tu peux aider l'artiste qu'on vient de te présenter. Dans l'appli, elle s'appelle **Verynext** ; Aurian l'appelle aussi la « plateforme de rémunération ». Pour la démo, elle utilise des **données fictives**, annoncées comme telles à l'écran. Chaque objectif a sa photo (un studio, des vinyles, une scène de club, un van, un tournage, un coin d'enregistrement) : des illustrations fabriquées par IA, et c'est écrit dessous (Eugene, le 29 novembre). On pourra y voir par exemple :
 
 - s'abonner pour soutenir l'artiste chaque mois, comme sur Patreon ;
 - le suivre sur Deezer et ajouter ses titres à ses favoris ;

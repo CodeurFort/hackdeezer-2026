@@ -64,7 +64,7 @@ Then, as before:
 1. Tap the bar at the bottom to open the **full player**: cover, seek bar, previous / next, **add to your playlist**, like, why the track is in the mix, and for an emerging artist "Compare the bass lines" (your pick, then this track) and a support card.
 2. Play the whole mix and let a liked discovery finish: one short Gradium reminder can follow. Skipping does not trigger it.
 3. **Watch the recap** at the end of the playlist: slides about what you did, reworded by the agent when its result is in. Only the top discovery is voiced.
-4. The **Verynext artist page**: your place among the 500 monthly listeners that double the artist's Deezer royalties, the current goal, your support and rank, top tracks, and the journey of past goals.
+4. The **Verynext artist page**: your place among the 500 monthly listeners (with 1,000 streams) that double the artist's Deezer royalties, the current goal with its photo (one of six demo projects, AI illustrations said on screen, `assets/verynext/`; Eugene, 29 November), what it would pay for, your support and rank, top tracks, and the two steps before the goal.
 5. **Support** opens a sheet: any amount, monthly or once. It shows the tier it unlocks and where it puts you among the supporters.
 
 Mo's scenes are in `mobile/assets/mo/` (5 s loops, H.264 720 px, and their first frames); `mobile/src/components/mo.tsx` plays a loop only while its screen is in front and the app is active, and shows the still alone when motion is reduced. The stills and loops were made with Higgsfield (GPT Image 2.6, Seedance 2.5) from Mo's reference render; the exploration loop was redone once, its gems were dark at the start.
