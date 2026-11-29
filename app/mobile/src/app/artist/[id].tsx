@@ -7,7 +7,7 @@ import { MiniPlayer } from '@/components/mini-player';
 import { Status } from '@/components/status';
 import { GoalBar } from '@/components/goal-bar';
 import { TrackRow } from '@/components/track-row';
-import { Button, T } from '@/components/ui';
+import { Button, Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   photo: { width: '100%', aspectRatio: 1 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 220 },
   name: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.two, gap: Spacing.one },
-  kicker: { fontWeight: '800', letterSpacing: 0.8 },
+  kicker: { fontFamily: Fonts.strong, letterSpacing: 0.8 },
   body: { padding: Spacing.three, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: 16, gap: Spacing.two },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },

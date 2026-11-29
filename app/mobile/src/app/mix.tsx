@@ -409,7 +409,7 @@ function Feed({ tracks }: { tracks: Track[] }) {
         style={[styles.pill, { bottom: insets.bottom + 12, backgroundColor: theme.backgroundSelected }]}
         onPress={() => router.push('/playlist')}>
         <Icon name="list" size={20} />
-        <T type="small" style={{ fontWeight: '700' }}>Your mix</T>
+        <T type="small" style={{ fontFamily: Fonts.strong }}>Your mix</T>
         <T type="small" color="textSecondary">{position}</T>
         <Icon name="up" size={18} color={theme.textSecondary} />
       </Pressable>
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
   coverSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   playIcon: { position: 'absolute', width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  kicker: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  kicker: { fontSize: 10, fontFamily: Fonts.strong, letterSpacing: 0.5 },
   panel: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 12, gap: Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two },
   progress: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)' },

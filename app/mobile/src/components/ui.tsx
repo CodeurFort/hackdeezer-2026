@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentRef, RefObject } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type PressableProps, type TextProps, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type PressableProps, type TextProps, type ViewStyle } from 'react-native';
 
 import { Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,11 +13,12 @@ export const Fonts = {
   strong: 'Onest_700Bold',
 } as const;
 
+// The brand's two faces on the phone as in the browser (loaded in app/_layout.tsx).
 const text = StyleSheet.create({
-  title: Platform.select({ web: { fontSize: 30, lineHeight: 34, fontFamily: Fonts.display, letterSpacing: -0.6 }, default: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.4 } }),
-  heading: Platform.select({ web: { fontSize: 21, lineHeight: 26, fontFamily: Fonts.heading, letterSpacing: -0.2 }, default: { fontSize: 20, lineHeight: 26, fontWeight: '700' } }),
-  body: Platform.select({ web: { fontSize: 16, lineHeight: 23, fontFamily: Fonts.text }, default: { fontSize: 16, lineHeight: 22, fontWeight: '500' } }),
-  small: Platform.select({ web: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.text }, default: { fontSize: 13, lineHeight: 18, fontWeight: '500' } }),
+  title: { fontSize: 30, lineHeight: 34, fontFamily: Fonts.display, letterSpacing: -0.6 },
+  heading: { fontSize: 21, lineHeight: 26, fontFamily: Fonts.heading, letterSpacing: -0.2 },
+  body: { fontSize: 16, lineHeight: 23, fontFamily: Fonts.text },
+  small: { fontSize: 13, lineHeight: 18, fontFamily: Fonts.text },
 });
 
 export function T({
@@ -96,7 +97,7 @@ export function Button({
       ]}
       {...rest}>
       {glass && <GlassFill tint={secondary ? undefined : 'rgba(162,56,255,0.55)'} />}
-      <Text style={[text.body, Platform.OS === 'web' ? { fontFamily: Fonts.strong } : { fontWeight: '700' }, { color: secondary && !glass ? theme.text : '#FFFFFF' }]}>{label}</Text>
+      <Text style={[text.body, { fontFamily: Fonts.strong }, { color: secondary && !glass ? theme.text : '#FFFFFF' }]}>{label}</Text>
     </Pressable>
   );
 }

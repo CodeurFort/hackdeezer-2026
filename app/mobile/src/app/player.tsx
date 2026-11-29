@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
+import { SupportBlock } from '@/components/support-block';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,12 +14,14 @@ import { useStore } from '@/lib/store';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/** Full-screen player: cover, why the track is here, and transport. */
+/** Full-screen player: cover, why the track is here, transport, and for an emerging artist the way to back them. */
 export default function Player() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { current, promo, playing, liked, kept, playlist, hearing, togglePlay, toggleLike, toggleKeep, skip, progress, seek, compareBass } =
+    useStore();
+  const track = promo?.track ?? current;
   const focused = useIsFocused();
-  const { current: track, playing, promo, liked, kept, playlist, hearing, togglePlay, toggleLike, toggleKeep, skip, progress, seek, compareBass } = useStore();
   const [{ time, duration }, setProgress] = useState({ time: 0, duration: 0 });
   const [barWidth, setBarWidth] = useState(1);
 
@@ -28,12 +31,13 @@ export default function Player() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progress only reads the player
   }, []);
 
+  // Nothing left to play (the queue ended, or the track was taken away): the player puts itself away.
   useEffect(() => {
     if (!track && focused && router.canGoBack()) router.back();
   }, [track, focused]);
 
   if (!track) return null;
-  const added = kept.some((t) => t.id === track.id);
+  const isKept = kept.some((t) => t.id === track.id);
   const mine = playlist?.seeds.find((s) => s.id === track.viaId) ?? playlist?.seeds[0];
 
   const control = (icon: IconName, label: string, onPress: () => void, size = 28) => (
@@ -59,6 +63,13 @@ export default function Player() {
             {track.artist.name}
           </T>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={isKept ? 'Remove from your playlist' : 'Add to your playlist'}
+          hitSlop={16}
+          onPress={() => toggleKeep(track)}>
+          <Icon name={isKept ? 'added' : 'add'} size={28} color={isKept ? theme.accent : undefined} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={liked[track.id] ? 'Unlike' : 'Like'}
@@ -90,9 +101,8 @@ export default function Player() {
 
       <View style={styles.transport}>
         {control('previous', 'Previous track', () => skip(-1))}
-        {control(promo ? 'next' : playing ? 'pause' : 'play', promo ? 'Skip message' : playing ? 'Pause' : 'Play', togglePlay, 44)}
+        {control(promo ? 'next' : playing ? 'pause' : 'play', promo ? 'Skip' : playing ? 'Pause' : 'Play', togglePlay, 44)}
         {control('next', 'Next track', () => skip(1))}
-        {control(added ? 'added' : 'add', added ? 'Remove from your playlist' : 'Add to your playlist', () => toggleKeep(track))}
       </View>
 
       {track.raisons?.[0] && (
@@ -120,6 +130,7 @@ export default function Player() {
         </View>
       )}
 
+      {track.emerging && <SupportBlock artist={track.artist} text={promo?.text} />}
     </ScrollView>
   );
 }

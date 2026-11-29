@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useStore } from '@/lib/store';
 
 import { Icon } from './icon';
-import { Backdrop, T } from './ui';
+import { Backdrop, Fonts, T } from './ui';
 
 export const MINI_PLAYER_HEIGHT = 60;
 
@@ -38,7 +38,7 @@ export function MiniPlayer({ floating, above = 0, target }: { floating?: boolean
       <Pressable accessibilityRole="button" accessibilityLabel="Open player" onPress={() => router.push('/player')} style={styles.info}>
         <Image source={current.album.cover_medium} style={styles.cover} />
         <View style={{ flex: 1 }}>
-          <T type="small" numberOfLines={1} style={{ fontWeight: '700' }}>
+          <T type="small" numberOfLines={1} style={{ fontFamily: Fonts.strong }}>
             {current.title}
           </T>
           <T type="small" color="textSecondary" numberOfLines={1}>

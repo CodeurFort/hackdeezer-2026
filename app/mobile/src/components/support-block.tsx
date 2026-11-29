@@ -9,7 +9,7 @@ import { useStore } from '@/lib/store';
 import { verynextProfile } from '@/lib/verynext';
 
 import { GoalBar } from './goal-bar';
-import { T } from './ui';
+import { Fonts, T } from './ui';
 
 export { GoalBar };
 
@@ -31,7 +31,7 @@ export function SupportBlock({ artist, text }: { artist: Artist; text?: string }
             {text ?? `${artist.name} is raising money to: ${goal.title.toLowerCase()}.`}
           </T>
         </View>
-        <T type="small" color="accent" style={{ fontWeight: '700' }}>{mine ? 'Backed' : 'Support'}</T>
+        <T type="small" color="accent" style={{ fontFamily: Fonts.strong }}>{mine ? 'Backed' : 'Support'}</T>
       </View>
       <GoalBar artistId={artist.id} />
     </Pressable>
@@ -42,5 +42,5 @@ const styles = StyleSheet.create({
   card: { padding: Spacing.three, borderRadius: 16, gap: Spacing.three },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   avatar: { width: 40, height: 40, borderRadius: 20 },
-  kicker: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  kicker: { fontSize: 10, fontFamily: Fonts.strong, letterSpacing: 0.5 },
 });

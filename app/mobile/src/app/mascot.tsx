@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Mascot } from '@/components/mascot';
-import { T } from '@/components/ui';
+import { Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ACCESSORIES, SKINS, type Accessory, type Pose, type Skin, type Slot } from '@/lib/mascot';
@@ -78,7 +78,7 @@ export default function MascotSheet() {
 const styles = StyleSheet.create({
   header: { paddingHorizontal: Spacing.three, gap: Spacing.one },
   preview: { alignSelf: 'center' },
-  label: { paddingHorizontal: Spacing.three, fontWeight: '700', letterSpacing: 0.5 },
+  label: { paddingHorizontal: Spacing.three, fontFamily: Fonts.strong, letterSpacing: 0.5 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.three },
   chip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: 12, minHeight: 44, borderRadius: 22, borderWidth: 2 },
   chipImage: { width: 28, height: 28 },

@@ -6,7 +6,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Stop } from
 import type { Track } from '@/lib/deezer';
 
 import { Icon } from './icon';
-import { T } from './ui';
+import { Fonts, T } from './ui';
 
 // The Treasure map from the web app (app/web/src/components/Parchment.tsx), drawn the same way: ink on parchment.
 // The listener's songs (1 to 3) land on its crosses in turn, and the dashed path runs from the last of them to the
@@ -147,5 +147,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { color: INK, fontWeight: '700', textAlign: 'center' },
+  label: { color: INK, fontFamily: Fonts.strong, textAlign: 'center' },
 });

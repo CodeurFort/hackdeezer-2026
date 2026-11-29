@@ -1,59 +1,77 @@
-import { BlurTargetView } from "expo-blur";
-import { NativeTabs } from "expo-router/native-tabs";
-import { useRef, type ComponentRef } from "react";
-import { Platform, View } from "react-native";
+import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
+import type { ComponentRef, Ref } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTheme } from "@/hooks/use-theme";
-import { useStore } from "@/lib/store";
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useStore } from '@/lib/store';
 
-import { MiniPlayer } from "./mini-player";
+import { Icon, type IconName } from './icon';
+import { MiniPlayer } from './mini-player';
+import { Fonts, T } from './ui';
+
+// The web app's bottom bar, on the phone too (one look everywhere): the four tabs with their icons (SF Symbols on an
+// iPhone, Material Symbols elsewhere) and the tab you are on marked: its icon lit in Mo's violet on a soft pill, its name
+// in bold. On a large screen the four tabs stay together in the middle rather than spread across the whole width; on a
+// phone the bar keeps clear of the home indicator.
+
+function TabButton({ icon, label, isFocused, ref, ...props }: TabTriggerSlotProps & { icon: IconName; label: string }) {
+  const theme = useTheme();
+  return (
+    // expo-router types the slot's ref as a ref to the View component itself; at run time it is the element's ref.
+    <Pressable ref={ref as unknown as Ref<ComponentRef<typeof View>>} {...props} accessibilityRole="tab" accessibilityState={{ selected: !!isFocused }} style={styles.tab}>
+      <View style={[styles.pill, isFocused && styles.pillOn]}>
+        <Icon name={icon} size={22} color={isFocused ? theme.accent : theme.textSecondary} />
+      </View>
+      <T type="small" style={{ color: isFocused ? theme.text : theme.textSecondary, fontFamily: isFocused ? Fonts.strong : Fonts.text }}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
 
 export default function AppTabs() {
   const theme = useTheme();
-  const { current } = useStore();
-  // The floating player blurs the tab screens; on Android only what is inside this target can be blurred.
-  const screens = useRef<ComponentRef<typeof View>>(null);
-
+  const { current, promo } = useStore();
+  const insets = useSafeAreaInsets();
   return (
-    <>
-      <BlurTargetView ref={screens} style={{ flex: 1 }}>
-        {/* Same color as the screens, which fade into it (BottomFade): no band between content and tabs. */}
-        <NativeTabs tintColor={theme.accent} backgroundColor={theme.background} minimizeBehavior="onScrollDown">
-          {/* iOS 26+ only; older systems show the floating player on the playlist and artist screens. */}
-          {current && (
-            <NativeTabs.BottomAccessory>
-              <MiniPlayer />
-            </NativeTabs.BottomAccessory>
-          )}
-          <NativeTabs.Trigger name="(home)">
-            <NativeTabs.Trigger.Label>Music</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon
-              sf={{
-                default: "music.note.house",
-                selected: "music.note.house.fill",
-              }}
-              md="home"
-            />
-          </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="search" role="search">
-            <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
-          </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="verynext">
-            <NativeTabs.Trigger.Label>Verynext</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon
-              sf={{ default: "heart.circle", selected: "heart.circle.fill" }}
-              md="volunteer_activism"
-            />
-          </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="settings">
-            <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf="slider.horizontal.3" md="tune" />
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      </BlurTargetView>
-      {/* Android has no tab bar accessory, so the player floats just above the tab bar. */}
-      {Platform.OS === "android" && <MiniPlayer floating above={80} target={screens} />}
-    </>
+    <Tabs>
+      <TabSlot style={{ flex: 1 }} />
+      {(current || promo) && (
+        <View style={{ height: 56, backgroundColor: theme.backgroundElement }}>
+          <MiniPlayer />
+        </View>
+      )}
+      <TabList style={[styles.list, { backgroundColor: theme.backgroundElement, paddingBottom: Math.max(Spacing.three, insets.bottom) }]}>
+        <TabTrigger name="home" href="/" asChild>
+          <TabButton icon="music" label="Music" />
+        </TabTrigger>
+        <TabTrigger name="search" href="/search" asChild>
+          <TabButton icon="search" label="Search" />
+        </TabTrigger>
+        <TabTrigger name="verynext" href="/verynext" asChild>
+          <TabButton icon="backing" label="Verynext" />
+        </TabTrigger>
+        <TabTrigger name="settings" href="/settings" asChild>
+          <TabButton icon="tune" label="Settings" />
+        </TabTrigger>
+      </TabList>
+    </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  list: {
+    justifyContent: 'center',
+    gap: Spacing.two,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#2A2234',
+  },
+  tab: { flexGrow: 1, flexBasis: 0, maxWidth: 132, alignItems: 'center', gap: 2, paddingVertical: Spacing.one },
+  // The lit tab: a soft violet pill behind its icon (Material's active indicator, in Mo's colour).
+  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  pillOn: { backgroundColor: 'rgba(162, 56, 255, 0.18)' },
+});

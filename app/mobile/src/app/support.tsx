@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button, T } from "@/components/ui";
+import { Button, Fonts, T } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { haptic, useStore } from "@/lib/store";
@@ -63,7 +63,7 @@ export default function SupportSheet() {
         },
       ]}
     >
-      <T style={{ fontWeight: "700" }}>{label}</T>
+      <T style={{ fontFamily: Fonts.strong }}>{label}</T>
       {!!sub && (
         <T type="small" color="textSecondary">
           {sub}
@@ -188,6 +188,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  input: { fontSize: 44, fontWeight: "800", textAlign: "right", padding: 0 },
+  input: { fontSize: 44, fontFamily: Fonts.display, textAlign: "right", padding: 0 },
   effect: { padding: Spacing.three, borderRadius: 14, gap: Spacing.one },
 });
