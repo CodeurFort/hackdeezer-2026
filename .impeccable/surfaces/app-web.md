@@ -25,4 +25,4 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Unresolved
 
-- Whether the web app gets Verynext (support page) and the audio promo.
+- Resolved on 28 November (21:35): the web app has Verynext, up to backing, and Mo's spoken introduction before each emerging artist. Since 23:20 the demo is the Expo app (`app/mobile`), and this surface keeps the browser's Deezer login on `localhost:3000`.
