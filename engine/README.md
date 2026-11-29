@@ -163,6 +163,8 @@ Pour la web app (`app/web`), demandée par Aurian le 28 novembre. Le moteur fait
 
 Pas encore essayée avec un vrai compte Deezer, le 28 novembre à 20 h 38 : il faut s'y connecter dans un navigateur, sur `http://localhost:3000/spyglass`.
 
+Pour la connexion sur téléphone, enregistrer `https://abracadabra.whimbean.com/deezer/callback` auprès de Deezer, puis affecter exactement cette URL à `DEEZER_MOBILE_REDIRECT_URI` et inclure `deploy/deezer-account.caddy` dans le site Caddy. Le retour HTTPS et les routes de compte doivent pointer vers la même instance du moteur (sessions en mémoire). Le téléphone revient par `keymotion://deezer-return` avec un code à usage unique ; seul le téléphone qui a lancé la connexion peut l'échanger contre une session. Le navigateur local garde son retour actuel.
+
 ## Le test d'écoute
 
 La page `http://localhost:8787/test` fait passer le test proposé par Codex : est-ce que les gens gardent le titre qui partage leur veine ?

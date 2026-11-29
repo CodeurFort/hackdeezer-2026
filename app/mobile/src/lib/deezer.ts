@@ -29,10 +29,15 @@ export type Track = {
   similarites?: Partial<Record<'gamme' | 'harmonie' | 'basse' | 'rythme' | 'tempo', number | null>>;
 };
 
-async function dz<T>(path: string): Promise<T> {
+async function dz<T>(path: string, waits = [700, 1500, 3000]): Promise<T> {
   const res = await fetch(BASE + path);
   if (!res.ok) throw new Error(`Deezer API ${res.status}`);
   const json = await res.json();
+  // Code 4 is Deezer's quota: 50 calls per 5 s, counted per network address, so a shared Wi-Fi uses it up together. It clears in seconds.
+  if (json.error?.code === 4 && waits.length) {
+    await new Promise((r) => setTimeout(r, waits[0] + Math.random() * 300));
+    return dz(path, waits.slice(1));
+  }
   if (json.error) throw new Error(json.error.message ?? 'Deezer API error');
   return json;
 }

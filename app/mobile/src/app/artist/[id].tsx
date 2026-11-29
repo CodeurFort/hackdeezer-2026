@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { MiniPlayer } from '@/components/mini-player';
 import { Status } from '@/components/status';
-import { GoalBar } from '@/components/support-block';
+import { GoalBar } from '@/components/goal-bar';
 import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';

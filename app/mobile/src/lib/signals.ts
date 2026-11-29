@@ -6,11 +6,9 @@ export type Play = 'started' | 'finished';
 export type Signals = {
   liked: Record<number, true>;
   plays: Record<number, Play>;
-  /** Keyed by artist id. */
-  supports: Record<number, unknown>;
 };
 
-export type RecapKind = 'backed' | 'likedPlayed' | 'finished' | 'liked' | 'started';
+export type RecapKind = 'likedPlayed' | 'finished' | 'liked' | 'started';
 
 const ORDER: RecapKind[] = ['likedPlayed', 'finished', 'liked', 'started'];
 
@@ -29,18 +27,47 @@ export function recapPicks<T extends { id: number; artist: { id: number } }>(eme
     .filter((p): p is { track: T; signal: RecapKind } => p.signal !== null)
     .sort((a, b) => ORDER.indexOf(a.signal) - ORDER.indexOf(b.signal))
     .slice(0, max)
-    // Someone already backing the artist is thanked, not asked again.
-    .map(({ track, signal }) => ({ track, kind: s.supports[track.artist.id] ? ('backed' as const) : signal }));
+    .map(({ track, signal }) => ({ track, kind: signal }));
 }
 
-/** How many spoken promos use the long, explanatory format before switching to one-liners. */
-export const INTRO_PROMOS = 3;
+export const DISCOVERY_LINE = 'Familiar sounds. Now, meet the artists I dug up.';
+export const ARTIST_GOAL_LINE = 'Liked that? See what this artist is working toward.';
+
+/** A full recap has 3–5 cards. Voice only the top discovery, never the opening or closing card. */
+export const recapVoiceIndex = (count: number) => count >= 3 ? 1 : -1;
+
+/** A like reveals a link, never an automatic prompt or pledge. */
+export const showArtistGoal = (emerging?: boolean, liked?: boolean, backed?: boolean) =>
+  !!emerging && !!liked && !backed;
+
+// A swipe or tap may reveal the goal, but cannot trigger a spoken reminder.
+export const canSpeakArtistGoal = (finishedInMix: boolean, alreadySpoken: boolean, emerging?: boolean, liked?: boolean, backed?: boolean) =>
+  finishedInMix && !alreadySpoken && showArtistGoal(emerging, liked, backed);
+
+/** Only use measured traits shared by at least two distinct picks. */
+export const sharedVein = (veine: { phrase: string; chez: number[] }[] = []) =>
+  veine.find((trait) => trait.phrase.trim() && new Set(trait.chez).size >= 2);
 
 /**
- * Whether a spoken promo follows a track that just played to the end, and in which format.
- * Only for an emerging artist the listener liked and does not back yet; anything more would be nagging.
+ * What the voice reads of a block's text: its whole sentences, as many as fit in `maxWords`.
+ * Null when even the first sentence is longer, so the caller can read something shorter instead of half a sentence.
  */
-export function promoKind(t: { emerging: boolean; liked: boolean; supported: boolean }, promosHeard: number) {
-  if (!t.emerging || !t.liked || t.supported) return null;
-  return promosHeard < INTRO_PROMOS ? 'intro' : 'short';
+export function spokenLine(text: string, maxWords = 20) {
+  // A sentence ends at . ! or ? followed by a space, so "12.3K fans" stays in one piece.
+  const sentences = text.match(/\S.*?[.!?]["”')]?(?=\s|$)|\S.+$/g) ?? [];
+  let line = '';
+  for (const sentence of sentences) {
+    const longer = line ? `${line} ${sentence}` : sentence;
+    if (longer.split(/\s+/).length > maxWords) break;
+    line = longer;
+  }
+  return line || null;
+}
+
+/** The listening flow stays the same when tracks are liked or unliked. */
+export function mixPages<T extends { id: number; emerging?: boolean }>(tracks: T[]) {
+  const firstDiscovery = tracks.findIndex((track) => track.emerging);
+  const cards = tracks.map((track) => ({ key: `t${track.id}`, kind: 'track' as const, track }));
+  if (firstDiscovery <= 0) return cards;
+  return [...cards.slice(0, firstDiscovery), { key: 'discovery', kind: 'discovery' as const, next: tracks[firstDiscovery] }, ...cards.slice(firstDiscovery)];
 }

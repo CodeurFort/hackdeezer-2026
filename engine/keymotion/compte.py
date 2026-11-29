@@ -1,8 +1,7 @@
 """Le compte Deezer de l'auditeur, pour la Spyglass : la connexion, les jetons, et ses titres favoris.
 
-La connexion suit le kit de l'événement : Authorization Code + PKCE, scope `all`, retour sur
-http://localhost:3000/callback, la seule adresse que Deezer accepte. Aucun secret dans le navigateur :
-le navigateur parle au moteur (par le serveur de Vite, sur le port 3000), et le moteur parle à Deezer.
+La connexion suit le kit de l'événement : Authorization Code + PKCE, scope `all`. Vite garde le retour
+local ; le téléphone nécessite un retour HTTPS enregistré chez Deezer. Le moteur seul parle à Deezer.
 L'identifiant de l'appli Deezer est lu dans l'environnement (DEEZER_CLIENT_ID), jamais écrit dans le dépôt.
 """
 import base64
@@ -10,6 +9,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -21,6 +21,7 @@ AUTORISATION = "https://oauth.deezer.com/authorize"
 JETON = "https://oauth.deezer.com/token"
 PIPE = "https://pipe.deezer.com/api"
 RETOUR = "http://localhost:3000/callback"
+RETOUR_MOBILE = "keymotion://deezer-return"
 COOKIE = "keymotion_session"
 DUREE_S = 12 * 3600  # une session vit une demi-journée : le temps d'une démo
 
@@ -66,6 +67,17 @@ def defi(verificateur):
     return base64.urlsafe_b64encode(hashlib.sha256(verificateur.encode()).digest()).rstrip(b"=").decode()
 
 
+def redirect_mobile():
+    adresse = os.environ.get("DEEZER_MOBILE_REDIRECT_URI", "")
+    try:
+        u = urllib.parse.urlsplit(adresse)
+    except ValueError:
+        return None
+    if u.scheme == "https" and u.hostname and not u.username and not u.query and not u.fragment:
+        return adresse
+    return None
+
+
 def retour_permis(adresse):
     """L'appli mobile (Expo) demande à revenir chez elle après la connexion, avec l'identifiant de session dans l'adresse :
     seulement vers l'appli elle-même (keymotion://, exp://) ou cet ordinateur (Expo dans le navigateur), jamais ailleurs."""
@@ -75,16 +87,26 @@ def retour_permis(adresse):
     return u.scheme in ("http", "https") and u.hostname in ("localhost", "127.0.0.1")
 
 
-def url_connexion(id_session, retour=None):
+def url_connexion(id_session, retour=None, defi_mobile=None):
     """Ouvre ou reprend la session, et renvoie (son identifiant, l'adresse de connexion Deezer).
     `retour` : où renvoyer l'auditeur une fois connecté, avec sa session (l'appli mobile) ; sinon la page Spyglass."""
-    if retour is not None and not retour_permis(retour):
+    if defi_mobile is not None:
+        rappel_mobile = redirect_mobile()
+        if not rappel_mobile:
+            raise ErreurCompte("le retour Deezer mobile n'est pas configuré")
+        if retour != RETOUR_MOBILE or not re.fullmatch(r"[A-Za-z0-9_-]{43}", defi_mobile):
+            raise ErreurCompte("demande mobile invalide")
+        id_session = None  # Never promote a browser session into a phone session.
+    elif retour == RETOUR_MOBILE or (retour is not None and not retour_permis(retour)):
         raise ErreurCompte("adresse de retour refusée")
+    client_id = _identifiant()
     s = _session(id_session, creer=True)
     s["retour"] = retour
+    s["redirect_uri"] = rappel_mobile if defi_mobile is not None else RETOUR
+    s["defi_mobile"] = defi_mobile
     s["verificateur"], s["etat"], s["attente_jusqua"] = secrets.token_urlsafe(48), secrets.token_urlsafe(16), time.time() + 600
     s.pop("jetons", None)
-    q = {"client_id": _identifiant(), "response_type": "code", "scope": "all", "redirect_uri": RETOUR,
+    q = {"client_id": client_id, "response_type": "code", "scope": "all", "redirect_uri": s["redirect_uri"],
          "state": s["etat"], "code_challenge": defi(s["verificateur"]), "code_challenge_method": "S256"}
     return s["id"], AUTORISATION + "?" + urllib.parse.urlencode(q)
 
@@ -131,7 +153,7 @@ def rappel(id_session, code, etat):
     if not secrets.compare_digest(etat, attendu) or limite < time.time():
         raise ErreurCompte("retour de connexion invalide ou expiré")
     statut, d = _poster(JETON, {"grant_type": "authorization_code", "client_id": _identifiant(), "code": code,
-                                "code_verifier": verificateur, "redirect_uri": RETOUR})
+                                "code_verifier": verificateur, "redirect_uri": s["redirect_uri"]})
     _accepter(s, statut, d)
 
 
@@ -141,12 +163,38 @@ def retour_apres(id_session):
     retour = s.pop("retour", None) if s else None
     if not retour:
         return None
+    if s.get("defi_mobile"):
+        code = secrets.token_urlsafe(24)
+        s["remise_mobile"] = (code, time.time() + 60)
+        return RETOUR_MOBILE + "?" + urllib.parse.urlencode({"code": code})
     return retour + ("&" if "?" in retour else "?") + urllib.parse.urlencode({"session": s["id"]})
+
+
+def session_mobile(code, verificateur):
+    """The app must prove it started this login before it receives the session."""
+    if not (isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_-]{32}", code)
+            and isinstance(verificateur, str) and re.fullmatch(r"[a-f0-9]{64}", verificateur)):
+        raise ErreurCompte("remise de session invalide")
+    preuve = defi(verificateur)
+    with _verrou:
+        maintenant = time.time()
+        for s in _sessions.values():
+            remise = s.get("remise_mobile")
+            if (remise and remise[1] > maintenant and s["echeance"] > maintenant and s.get("jetons")
+                    and secrets.compare_digest(remise[0], code) and secrets.compare_digest(s["defi_mobile"], preuve)):
+                del s["remise_mobile"]
+                return {"session": s["id"]}
+    raise ErreurCompte("remise de session invalide ou expirée")
 
 
 def connecte(id_session):
     s = _session(id_session)
     return bool(s and s.get("jetons"))
+
+
+def retour_mobile_en_attente(id_session):
+    s = _session(id_session)
+    return bool(s and s.get("retour") == RETOUR_MOBILE)
 
 
 def _jeton(s):

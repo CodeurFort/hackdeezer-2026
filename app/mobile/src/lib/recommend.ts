@@ -24,13 +24,17 @@ export function warm(ids: number[]) {
 const EXPLORE_BUDGET_S = 8;
 
 // One request per mix asked for, shared by the head start the store gives it and by "Create my mix".
-const asked = new Map<string, Promise<Track[]>>();
+export type VeinTrait = { phrase: string; chez: number[] };
+type Mix = { tracks: Track[]; pool?: Track[]; veine: VeinTrait[]; unkept: string[] };
+type EngineMix = { tracks: Track[]; veine?: VeinTrait[]; reglages?: { reglage: string; tenu: boolean }[] };
+const asked = new Map<string, Promise<EngineMix>>();
 
-function once(key: string, make: () => Promise<Track[]>) {
+function once(key: string, make: () => Promise<EngineMix>) {
   let p = asked.get(key);
   if (!p) {
     p = make();
-    p.catch(() => asked.delete(key)); // a failed request is tried again next time
+    const request = p;
+    p.catch(() => { if (asked.get(key) === request) asked.delete(key); });
     asked.set(key, p);
     if (asked.size > 20) asked.delete(asked.keys().next().value!);
   }
@@ -42,11 +46,12 @@ function once(key: string, make: () => Promise<Track[]>) {
  * `weights` (learned from what the listener does, lib/learning.ts, adding up to 1) tells the engine which layers to
  * match first. Empty: every layer counts the same. `command` ("Keep this bass, try something slower") reshapes the mix.
  */
-export async function recommend(
+export async function recommendMix(
   seeds: Track[],
   weights: Partial<Record<LayerId, number>> = {},
   command?: string,
-): Promise<Track[]> {
+  fallback = false,
+): Promise<Mix> {
   if (ENGINE) {
     // English reasons for the English app; a pool of emerging artists to draw from (lib/emerging.ts).
     const body: { seeds: number[]; langue: 'en'; n_emergents: number; poids?: typeof weights; commande?: string } = {
@@ -58,23 +63,30 @@ export async function recommend(
     if (command) body.commande = command;
     try {
       // The draw happens on every call, so the same picks still give a fresh mix.
-      return drawEmerging(await once(JSON.stringify(body), () => engineMix(body)));
-    } catch {
-      // Engine unreachable: the stand-in keeps the demo going.
+      const { tracks: pool, veine, reglages } = await once(JSON.stringify(body), () => engineMix(body));
+      return { tracks: drawEmerging(pool), pool, veine: veine ?? [], unkept: (reglages ?? []).filter((r) => !r.tenu).map((r) => r.reglage) };
+    } catch (e) {
+      if (!fallback) throw e;
     }
   }
-  return once(seeds.map((t) => t.id).join(','), () => standIn(seeds));
+  const { tracks } = await once(`fallback:${seeds.map((t) => t.id).join(',')}`, async () => ({ tracks: await standIn(seeds) }));
+  return { tracks, veine: [], unkept: [] };
 }
 
-async function engineMix(body: object): Promise<Track[]> {
+export async function recommend(seeds: Track[], weights: Partial<Record<LayerId, number>> = {}, command?: string) {
+  return (await recommendMix(seeds, weights, command, true)).tracks;
+}
+
+async function engineMix(body: object): Promise<EngineMix> {
   const res = await fetch(`${ENGINE}/playlist`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
-  const { tracks } = await res.json();
-  if (!res.ok || !Array.isArray(tracks) || tracks.length === 0) throw new Error(`Engine ${res.status}`);
-  return tracks;
+  }).catch(() => { throw new Error('Mo cannot reach the Keymotion engine. Try again.'); });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(res.status === 502 ? 'Deezer did not answer in time. Try again.' : (res.status < 500 && data.erreur) || 'Mo hit a rock in the engine. Try again.');
+  if (!Array.isArray(data.tracks) || data.tracks.length === 0) throw new Error('No similar tracks found. Try again or change your picks.');
+  return data;
 }
 
 // Exploration: different styles, the same skeleton. Mo starts from everything the listener loved, groups it into
@@ -112,7 +124,7 @@ export async function explore(loved: number[], picks: Track[], weights: Partial<
     budget_s: EXPLORE_BUDGET_S,
   };
   if (Object.keys(weights).length > 0) body.poids = weights;
-  const tracks = await once(JSON.stringify(body), () => engineMix(body));
+  const { tracks } = await once(JSON.stringify(body), () => engineMix(body));
   // Only the emerging artists: aiming wide, Mo does not play back what the listener already knows.
   // At most one of the songs the listener already loved among the 5 shown.
   const known = new Set(loved);

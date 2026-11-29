@@ -69,6 +69,7 @@ class Prechauffage(unittest.TestCase):
     def test_le_retour_de_connexion_lance_le_prechauffage(self):
         from http.server import ThreadingHTTPServer
         serveur = ThreadingHTTPServer(("127.0.0.1", 0), sv.Api)
+        self.addCleanup(serveur.server_close)
         threading.Thread(target=serveur.serve_forever, daemon=True).start()
         self.addCleanup(serveur.shutdown)
         lance = threading.Event()

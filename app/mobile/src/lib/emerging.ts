@@ -19,6 +19,15 @@ export function drawEmerging<T extends { emerging?: boolean }>(tracks: T[], show
   return [...known, ...pool.filter((_, i) => kept.has(i))];
 }
 
+/** Another draw from the same pool, different from the one in `shown` whenever the pool allows it. */
+export function redraw<T extends { id: number; emerging?: boolean }>(pool: T[], shown: T[], random = Math.random): T[] {
+  const drawn = (tracks: T[]) => tracks.filter((t) => t.emerging).map((t) => t.id).join();
+  let next = drawEmerging(pool, EMERGING_SHOWN, random);
+  // shortcut: a few tries instead of listing every draw; with 2 shown out of 5, the same draw 7 times in a row is 1 in 10 million.
+  for (let i = 0; i < 6 && drawn(next) === drawn(shown); i++) next = drawEmerging(pool, EMERGING_SHOWN, random);
+  return next;
+}
+
 /**
  * At most one track the listener already likes: the first one (the closest) stays, the others leave the pool.
  * Exploration is for discovering, not for playing back their own favourites.

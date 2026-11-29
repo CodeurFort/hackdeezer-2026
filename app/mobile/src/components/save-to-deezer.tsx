@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { account, AccountError, connectDeezer, savePlaylist } from '@/lib/account';
@@ -20,6 +20,7 @@ export function SaveToDeezer({ tracks, title, description, style }: { tracks: Tr
   const link = exported[key];
   const [deezer, setDeezer] = useState<'checking' | 'unset' | 'off' | 'connected'>('checking');
   const [state, setState] = useState<State>('idle');
+  const saving = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -33,6 +34,8 @@ export function SaveToDeezer({ tracks, title, description, style }: { tracks: Tr
 
   const save = async () => {
     if (link) return void Linking.openURL(link);
+    if (saving.current) return;
+    saving.current = true;
     try {
       if (deezer !== 'connected') {
         setState('connecting');
@@ -47,6 +50,8 @@ export function SaveToDeezer({ tracks, title, description, style }: { tracks: Tr
       // The session may have expired on the engine's side: the next tap logs in again.
       if (e instanceof AccountError && e.reconnect) setDeezer('off');
       setState('error');
+    } finally {
+      saving.current = false;
     }
   };
 

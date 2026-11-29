@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Path } from '@/lib/mo-call';
-import { say, stopSpeaking } from '@/lib/voice';
+import { say } from '@/lib/voice';
 
 import { MINE, MoLoop } from './mo';
 import { Button, Fonts, T } from './ui';
 
 // On the phone, Mo's live call needs ElevenLabs' native SDK, which only runs in a development build, not in Expo Go.
-// Here he says his line in the Gradium voice (Eugene's lib/voice.ts, the phone's own voice if the server is silent),
+// Here he says his line in the Gradium voice (Eugene's lib/voice.ts; if it is unavailable, the line stays on screen),
 // and the two paths are buttons. The live call is the web one (mo-call.web.tsx).
 
 const LINE = "Hey, it's Mo, calling from down in the mine! What do you feel like digging into: something close to a song you love, or a surprise?";
@@ -16,8 +16,10 @@ const LINE = "Hey, it's Mo, calling from down in the mine! What do you feel like
 export function MoCall({ onPath, onClose }: { onPath: (p: Path) => void; onClose: () => void }) {
   const [talking, setTalking] = useState(true);
   useEffect(() => {
-    say(LINE).then(() => setTalking(false));
-    return () => stopSpeaking();
+    // Eugene's voice API: a clip that says when it is over (ended, unavailable or stopped), and how to stop it.
+    const clip = say(LINE);
+    clip.finished.then(() => setTalking(false));
+    return () => clip.stop();
   }, []);
   return (
     <View style={styles.screen}>

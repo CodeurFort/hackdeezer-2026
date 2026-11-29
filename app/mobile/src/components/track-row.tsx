@@ -16,11 +16,13 @@ export function TrackRow({
   queue,
   action,
   badge,
+  onPress,
 }: {
   track: Track;
   queue?: Track[];
   action?: { icon: IconName; label: string; active?: boolean; onPress: () => void };
   badge?: ReactNode;
+  onPress?: () => void;
 }) {
   const theme = useTheme();
   const { current, playing, play, togglePlay } = useStore();
@@ -31,7 +33,7 @@ export function TrackRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Play ${track.title} by ${track.artist.name}`}
-        onPress={() => (isCurrent ? togglePlay() : play(track, queue))}
+        onPress={onPress ?? (() => (isCurrent ? togglePlay() : play(track, queue)))}
         style={({ pressed }) => [styles.main, pressed && { opacity: 0.6 }]}>
         <Image source={track.album.cover_medium} style={styles.cover} transition={150} />
         {isCurrent && (

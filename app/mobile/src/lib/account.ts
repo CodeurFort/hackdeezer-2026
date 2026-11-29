@@ -1,19 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 import type { Track } from './deezer';
 import { atMostOneKnown, drawEmerging } from './emerging';
 
-// The listener's Deezer account, as the web app's Spyglass does it (engine/README.md): the engine logs them in and
-// reads their liked songs; the secret never reaches the app.
-// Deezer's login only accepts http://localhost:3000/callback, so the login goes through the web app's server (Vite,
-// app/web) on this computer. The engine then sends the listener back here with a session id, which the app keeps and
-// sends in the X-Keymotion-Session header instead of the browser's cookie.
-// The login opens in a popup (a sheet in the simulator): the app itself stays where it is, on Expo's port 8081.
-// Works for Expo in the browser and the iOS simulator on the computer running the web app; not on a phone.
+// Browser development keeps Vite's localhost callback. A phone uses the public HTTPS account proxy.
 const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? 'http://localhost:3000';
+const MOBILE_API = process.env.EXPO_PUBLIC_DEEZER_URL;
+const MOBILE_RETURN = 'keymotion://deezer-return';
+const ACCOUNT_API = Platform.OS === 'web' ? ENGINE : MOBILE_API?.startsWith('https://') ? MOBILE_API.replace(/\/$/, '') : undefined;
 const KEY = 'keymotion:deezer-session';
 
 let session: string | null = null;
@@ -33,9 +32,9 @@ export class AccountError extends Error {
 }
 
 async function call<T>(path: string, body?: object): Promise<T> {
-  if (!ENGINE) throw new AccountError('The Spyglass needs the Keymotion engine (EXPO_PUBLIC_ENGINE_URL).');
+  if (!ACCOUNT_API) throw new AccountError('Deezer connection is not configured for this build.');
   await loaded;
-  const res = await fetch(`${ENGINE}${path}`, {
+  const res = await fetch(`${ACCOUNT_API}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json', ...(session ? { 'X-Keymotion-Session': session } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -47,15 +46,30 @@ async function call<T>(path: string, body?: object): Promise<T> {
 }
 
 /** Is the engine set up for Deezer accounts, and is this listener logged in? */
-export const account = () => call<{ configure: boolean; connecte: boolean }>('/compte');
+export async function account() {
+  const info = await call<{ configure: boolean; connecte: boolean; mobile?: boolean }>('/compte');
+  return { ...info, configure: info.configure && (Platform.OS === 'web' || !!info.mobile) };
+}
 
 /**
- * Opens Deezer's login in a popup (in the browser) or a sheet (in the simulator). Deezer sends the popup back to
- * /explore?session=… on the app's own address; that page hands the address to this one and closes
- * (WebBrowser.maybeCompleteAuthSession in explore.tsx). True once connected.
+ * On phones the deep link carries a one-time code, not a session. Only the app that opened the login can redeem it.
  * Call it straight from a tap: browsers block popups opened later.
  */
 export async function connectDeezer(): Promise<boolean> {
+  if (Platform.OS !== 'web') {
+    if (!ACCOUNT_API) throw new AccountError('Deezer connection is not configured for this build.');
+    const verifier = Array.from(await Crypto.getRandomBytesAsync(32), (b) => b.toString(16).padStart(2, '0')).join('');
+    const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 });
+    const challenge = hash.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const url = `${ACCOUNT_API}/compte/connexion-mobile?defi=${challenge}`;
+    const r = await WebBrowser.openAuthSessionAsync(url, MOBILE_RETURN);
+    if (r.type !== 'success') return false;
+    const code = Linking.parse(r.url).queryParams?.code;
+    if (typeof code !== 'string') throw new AccountError('Deezer did not complete the connection.');
+    const result = await call<{ session: string }>('/compte/mobile', { code, verificateur: verifier });
+    await setSession(result.session);
+    return true;
+  }
   const back = Linking.createURL('explore');
   const url = `${WEB}/api/compte/connexion?retour=${encodeURIComponent(back)}`;
   const r = await WebBrowser.openAuthSessionAsync(url, back);

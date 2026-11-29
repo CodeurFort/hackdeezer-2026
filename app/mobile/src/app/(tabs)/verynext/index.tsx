@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Status } from '@/components/status';
-import { T } from '@/components/ui';
+import { BottomFade, T } from '@/components/ui';
 import { Gradients, Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
@@ -27,60 +27,63 @@ export default function Verynext() {
   const supported = Object.entries(supports);
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: Spacing.five }}>
-      <LinearGradient colors={Gradients.verynext} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        <T type="heading" style={{ color: '#FFFFFF' }}>
-          Back the artists you discover
-        </T>
-        <T type="small" style={{ color: '#FFFFFF', opacity: 0.9 }}>
-          A stream pays a fraction of a cent. A few euros a month, or one gift toward a goal, pays for the next record.
-        </T>
-      </LinearGradient>
-
-      {supported.length > 0 && (
-        <>
-          <T type="heading" style={styles.section}>
-            You support
+    <>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: Spacing.five }}>
+        <LinearGradient colors={Gradients.verynext} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+          <T type="heading" style={{ color: '#FFFFFF' }}>
+            Back the artists you discover
           </T>
-          {supported.map(([id, s]) => (
-            <Pressable key={id} onPress={() => router.push(`/artist/${id}`)} style={styles.row}>
-              <View style={[styles.avatar, styles.center, { backgroundColor: theme.accent }]}>
-                <Icon name="heartFill" color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T numberOfLines={1}>{s.name}</T>
-                <T type="small" color="textSecondary">
-                  {s.monthly ? `${s.amount} € every month` : `${s.amount} € gift`} · n° {rankOf(Number(id), s).rank} of{' '}
-                  {rankOf(Number(id), s).of} supporters
-                </T>
-              </View>
-              <Icon name="chevron" size={14} color={theme.textSecondary} />
-            </Pressable>
-          ))}
-        </>
-      )}
+          <T type="small" style={{ color: '#FFFFFF', opacity: 0.9 }}>
+            A stream pays a fraction of a cent. A few euros a month, or one gift toward a goal, pays for the next record.
+          </T>
+        </LinearGradient>
 
-      <T type="heading" style={styles.section}>
-        {fromMix?.length ? 'From your mix' : 'Emerging artists'}
-      </T>
-      <Status loading={discover.loading} error={discover.error} />
-      {artists?.map((a) => (
-        <Pressable
-          key={a.id}
-          accessibilityRole="button"
-          onPress={() => router.push(`/artist/${a.id}`)}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.backgroundElement }]}>
-          <Image source={a.picture_medium} style={styles.avatar} transition={150} />
-          <View style={{ flex: 1 }}>
-            <T numberOfLines={1}>{a.name}</T>
-            <T type="small" color="textSecondary">
-              {formatFans(a.nb_fan)} fans on Deezer
+        {supported.length > 0 && (
+          <>
+            <T type="heading" style={styles.section}>
+              You support
             </T>
-          </View>
-          <Icon name="chevron" size={14} color={theme.textSecondary} />
-        </Pressable>
-      ))}
-    </ScrollView>
+            {supported.map(([id, s]) => (
+              <Pressable key={id} onPress={() => router.push(`/artist/${id}`)} style={styles.row}>
+                <View style={[styles.avatar, styles.center, { backgroundColor: theme.accent }]}>
+                  <Icon name="heartFill" color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T numberOfLines={1}>{s.name}</T>
+                  <T type="small" color="textSecondary">
+                    {s.monthly ? `${s.amount} € every month` : `${s.amount} € gift`} · n° {rankOf(Number(id), s).rank} of{' '}
+                    {rankOf(Number(id), s).of} supporters
+                  </T>
+                </View>
+                <Icon name="chevron" size={14} color={theme.textSecondary} />
+              </Pressable>
+            ))}
+          </>
+        )}
+
+        <T type="heading" style={styles.section}>
+          {fromMix?.length ? 'From your mix' : 'Emerging artists'}
+        </T>
+        <Status loading={discover.loading} error={discover.error} />
+        {artists?.map((a) => (
+          <Pressable
+            key={a.id}
+            accessibilityRole="button"
+            onPress={() => router.push(`/artist/${a.id}`)}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.backgroundElement }]}>
+            <Image source={a.picture_medium} style={styles.avatar} transition={150} />
+            <View style={{ flex: 1 }}>
+              <T numberOfLines={1}>{a.name}</T>
+              <T type="small" color="textSecondary">
+                {formatFans(a.nb_fan)} fans on Deezer
+              </T>
+            </View>
+            <Icon name="chevron" size={14} color={theme.textSecondary} />
+          </Pressable>
+        ))}
+      </ScrollView>
+      <BottomFade />
+    </>
   );
 }
 

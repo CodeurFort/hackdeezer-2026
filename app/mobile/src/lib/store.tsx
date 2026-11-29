@@ -2,57 +2,53 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { getTrack, type Track } from './deezer';
 import { learnedWeights, newListen, QUICK_EXIT_S, weightsKey, type Listen, type Weights } from './learning';
-import { promoText } from './promo';
-import { recommend, warm } from './recommend';
-import { promoKind, type Play } from './signals';
+import { DEFAULT_LOOK, validLook, type Look } from './mascot';
+import { recommendMix, warm, type VeinTrait } from './recommend';
+import { ARTIST_GOAL_LINE, canSpeakArtistGoal, showArtistGoal, type Play } from './signals';
 import type { Support } from './verynext';
 import { playBass, prepare, say, stopSpeaking } from './voice';
 
+// One song is enough to start; a vein needs at least two songs that share a trait (engine/keymotion/veine.py).
 export const MIN_PICKS = 1;
 export const MAX_PICKS = 3;
 
 /** What survives a restart of the app. */
 type Saved = {
   picks: Track[];
-  /** A generated mix and the picks it was generated from. */
-  playlist: { seeds: Track[]; tracks: Track[] } | null;
+  /** A generated mix and the picks it was generated from, with the engine's pool to draw other emerging artists from and the listener's vein. */
+  playlist: { seeds: Track[]; tracks: Track[]; pool?: Track[]; veine?: VeinTrait[] } | null;
   liked: Record<number, true>;
   plays: Record<number, Play>;
   supports: Record<number, Support & { name: string }>;
-  promosHeard: number;
-  /** What the listener did with each track: Mo learns their ear from it (lib/learning.ts). */
+  /** How the listener dressed La Taupe. */
+  mascot: Look;
   listens: Record<number, Listen>;
-  /** The listener's own playlist: the tracks they added. */
   kept: Track[];
-  /** Mixes already written into the listener's Deezer account: the mix's track ids → the playlist's link. Each write
-   *  creates a new playlist on Deezer, so a mix is written once. */
   exported: Record<string, string>;
 };
-const EMPTY: Saved = { picks: [], playlist: null, liked: {}, plays: {}, supports: {}, promosHeard: 0, listens: {}, kept: [], exported: {} };
+const EMPTY: Saved = { picks: [], playlist: null, liked: {}, plays: {}, supports: {}, mascot: DEFAULT_LOOK, listens: {}, kept: [], exported: {} };
 const STORAGE_KEY = 'store-v1';
 
 type Store = Saved & {
   togglePick: (t: Track) => void;
   setPlaylist: (p: NonNullable<Saved['playlist']>) => void;
   toggleLike: (t: Track) => void;
-  /** Adds a track to the listener's playlist, or takes it out. */
   toggleKeep: (t: Track) => void;
-  /** Remembers that this mix (its track ids) is now a playlist in the listener's Deezer account. */
   rememberExport: (key: string, link: string) => void;
-  /** How much each layer of the skeleton counts for the next mix, learned from what the listener does. {}: all the same. */
   learned: Weights;
-  /** Forgets what Mo learned of the listener's ear: every layer counts the same again. */
   forgetEar: () => void;
   support: (artistId: number, name: string, s: Support) => void;
+  setMascot: (look: Look) => void;
   current: Track | null;
   playing: boolean;
-  /** The spoken promo playing right now, between two tracks. */
   promo: { track: Track; text: string } | null;
-  play: (t: Track, queue?: Track[]) => void;
+  play: (t: Track, queue?: Track[], mix?: boolean) => void;
+  /** The chapter card isn't a song and must not show the previous song in the mini-player. */
+  pauseForChapter: () => void;
   togglePlay: () => void;
   /** Moves to the next (1) or previous (-1) track of the queue. */
   skip: (by: 1 | -1) => void;
@@ -63,6 +59,8 @@ type Store = Saved & {
   hearing: 'yours' | 'theirs' | null;
   /** Plays the bass line of the pick `t` was reached from, then the bass line of `t`. */
   compareBass: (t: Track) => void;
+  /** Silences the track and bass comparison for a screen that has its own voice. */
+  quiet: () => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -89,34 +87,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const player = useRef<AudioPlayer | null>(null);
   const queue = useRef<Track[]>([]);
   // What the audio callbacks need to read. `turn` grows each time something new starts, so a slow step can tell it was overtaken.
-  // `heard`: the most seconds heard of the current track since it started, for what the listener did with it.
-  const live = useRef({ saved, current: null as Track | null, turn: 0, finished: 0, heard: 0 });
+  const live = useRef({ saved, current: null as Track | null, turn: 0, finished: 0, loaded: false, heard: 0, mix: false, promoHeard: false });
 
   useEffect(() => {
     live.current.saved = saved;
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved)).catch(() => {});
   }, [saved, loaded]);
 
-  // What the listener did teaches Mo which layers matter to them; the next mix is asked with these weights.
-  // They never rebuild the mix on screen: a mix changes only when the picks do, or on Remix.
   const learned = useMemo(() => learnedWeights(saved.listens, saved.liked), [saved.listens, saved.liked]);
-
-  // A pick is usually followed by "Create my mix", so the mix starts building now; the button picks up the same request.
-  // The short wait lets a quick run of picks start one build instead of one per tap.
-  // Same picks and weights as the playlist screen sends, so both land on one request.
   const picksKey = saved.picks.map((t) => t.id).join(',');
   const built = picksKey === saved.playlist?.seeds.map((t) => t.id).join(',');
   useEffect(() => {
-    if (!loaded || saved.picks.length < MIN_PICKS || built) return;
-    const id = setTimeout(() => recommend(saved.picks, learned).catch(() => {}), 700);
+    if (!loaded || !picksKey || built) return;
+    const id = setTimeout(() => { void recommendMix(saved.picks, learned).catch(() => {}); }, 700);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` and the weights key stand for what is sent
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the keys represent the request
   }, [picksKey, weightsKey(learned), built, loaded]);
-
-  // From the first song picked, the engine starts analysing it and its emerging neighbours: no waiting for 3 picks.
   useEffect(() => {
-    if (loaded && saved.picks.length > 0) warm(saved.picks.map((t) => t.id));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `picksKey` stands for the picks
+    if (loaded && picksKey) warm(saved.picks.map((t) => t.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key represents the picks
   }, [picksKey, loaded]);
 
   // Returns the changed fields, or nothing to leave the state (and the screen) untouched.
@@ -126,16 +115,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return delta ? { ...s, ...delta } : s;
     });
 
-  /** Records what the listener did with `t`, keeping the engine's similarities of the track (what Mo learns from). */
-  const note = (t: Track, change: (l: Listen) => Partial<Listen>) =>
-    patch((s) => {
-      const was = s.listens[t.id] ?? newListen();
-      const sims = t.similarites && Object.keys(t.similarites).length > 0 ? t.similarites : was.sims;
-      const info = { title: t.title, artist: t.artist.name, cover: t.album.cover_medium };
-      return { listens: { ...s.listens, [t.id]: { ...was, sims, info, ...change(was) } } };
-    });
+  const note = (t: Track, change: (l: Listen) => Partial<Listen>) => patch((s) => {
+    const was = s.listens[t.id] ?? newListen();
+    const sims = t.similarites && Object.keys(t.similarites).length ? t.similarites : was.sims;
+    return { listens: { ...s.listens, [t.id]: { ...was, sims, info: { title: t.title, artist: t.artist.name, cover: t.album.cover_medium }, ...change(was) } } };
+  });
 
-  /** The listener moves on from `t`: how long they stayed, and whether they left it within 10 s (it counts against it). */
   const settle = (t: Track) => {
     const now = live.current.heard;
     note(t, (l) => {
@@ -147,9 +132,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // start, afterTrack and neighbour touch only refs and setters, so the audio listener can keep the first render's copies.
   const start = async (t: Track) => {
     const prev = live.current.current;
-    if (prev && prev.id !== t.id) settle(prev); // the same track again is a replay, not leaving it
-    // Playing a track again from its start, after hearing it before, is a replay: one of the strongest signals.
-    if (prev?.id === t.id || (live.current.saved.listens[t.id]?.heard ?? 0) >= 1) note(t, (l) => ({ restarts: l.restarts + 1 }));
+    if (prev && prev.id !== t.id && live.current.loaded) settle(prev);
+    if ((prev?.id === t.id && live.current.loaded) || (live.current.saved.listens[t.id]?.heard ?? 0) >= 1) {
+      note(t, (l) => ({ restarts: l.restarts + 1 }));
+    }
     live.current.heard = 0;
     const turn = ++live.current.turn;
     stopSpeaking();
@@ -157,6 +143,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setHearing(null);
     live.current.current = t;
     setCurrent(t);
+    live.current.loaded = false;
+    player.current?.pause();
     // Deezer preview links expire after about 15 minutes, so a fresh one is fetched at play time.
     const preview = await getTrack(t.id).then(
       (fresh) => fresh.preview,
@@ -164,6 +152,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
     if (turn !== live.current.turn || !player.current || !preview) return;
     player.current.replace(preview);
+    live.current.loaded = true;
     player.current.play();
   };
 
@@ -171,25 +160,55 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const afterTrack = async (t: Track) => {
     const s = live.current.saved;
-    const kind = promoKind({ emerging: !!t.emerging, liked: !!s.liked[t.id], supported: !!s.supports[t.artist.id] }, s.promosHeard);
-    if (kind) {
-      const turn = ++live.current.turn;
-      const text = promoText(kind, t, s.promosHeard);
-      player.current?.pause(); // the track may still be playing when the listener skipped it
-      setHearing(null);
-      setPromo({ track: t, text });
-      patch((p) => ({ promosHeard: p.promosHeard + 1 }));
-      await say(text);
-      if (turn !== live.current.turn) return; // the listener moved on meanwhile
+    if (canSpeakArtistGoal(live.current.mix, live.current.promoHeard, t.emerging, s.liked[t.id], !!s.supports[t.artist.id])) {
+      const turn = live.current.turn;
+      const clip = say(ARTIST_GOAL_LINE, {
+        startWithin: 650,
+        endWithin: 3500,
+        onStart: () => {
+          live.current.promoHeard = true;
+          setPromo({ track: t, text: ARTIST_GOAL_LINE });
+        },
+      });
+      await clip.finished;
+      if (turn !== live.current.turn) return;
       setPromo(null);
     }
     const next = neighbour(t, 1);
     if (next) start(next);
+    else {
+      live.current.turn++;
+      live.current.loaded = false;
+      stopSpeaking();
+      player.current?.pause();
+      live.current.current = null;
+      setCurrent(null);
+      setHearing(null);
+    }
+  };
+
+  const quiet = () => {
+    // Neither a pending handoff nor a queued preview-end event may start audio after pausing.
+    live.current.finished = ++live.current.turn;
+    stopSpeaking();
+    setPromo(null);
+    setHearing(null);
+    player.current?.pause();
   };
 
   useEffect(() => {
+    // expo-audio pauses what is playing when the app leaves the screen, but not what starts afterwards: the track after
+    // a second bass line or a preview still loading. The listener taps to go on.
+    const away = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') quiet();
+    });
+
     AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => raw && setSaved({ ...EMPTY, ...JSON.parse(raw) }))
+      .then((raw) => {
+        if (!raw) return;
+        const s: Saved = { ...EMPTY, ...JSON.parse(raw) };
+        setSaved({ ...s, mascot: validLook(s.mascot) });
+      })
       .catch(() => {})
       .finally(() => setLoaded(true));
 
@@ -200,35 +219,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const sub = p.addListener('playbackStatusUpdate', (s) => {
       setPlaying(s.playing);
       const t = live.current.current;
-      if (!t) return;
+      if (!t || !live.current.loaded) return;
       const before = live.current.heard;
       live.current.heard = Math.max(before, s.currentTime);
       if (s.didJustFinish) {
         if (live.current.finished === live.current.turn) return; // the end is reported more than once
         live.current.finished = live.current.turn;
         live.current.heard = Math.max(live.current.heard, s.duration || 0);
-        patch((p) => ({ plays: { ...p.plays, [t.id]: 'finished' } }));
         settle(t);
+        patch((p) => ({ plays: { ...p.plays, [t.id]: 'finished' } }));
         afterTrack(t);
       } else if (s.currentTime >= 10) {
         patch((p) => (p.plays[t.id] ? undefined : { plays: { ...p.plays, [t.id]: 'started' } }));
-        // Written once, when 10 s are crossed: not on every tick.
         if (before < QUICK_EXIT_S) note(t, (l) => ({ heard: Math.max(l.heard, QUICK_EXIT_S), quickExit: false }));
       }
     });
     return () => {
+      away.remove();
+      quiet();
       sub.remove();
       p.remove();
+      player.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see the note above start
   }, []);
 
   const skip: Store['skip'] = (by) => {
-    const from = promo?.track ?? current;
-    if (!from) return;
-    // Skipping ahead after at least 10 s counts as having heard the track, so its promo still gets its turn.
-    if (by === 1 && !promo && saved.plays[from.id]) return void afterTrack(from);
-    const to = neighbour(from, by);
+    if (!current) return;
+    const to = neighbour(current, by);
     if (to) start(to);
   };
 
@@ -236,8 +254,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const mine = saved.playlist?.seeds.find((s) => s.id === t.viaId) ?? saved.playlist?.seeds[0];
     if (!mine) return;
     const turn = ++live.current.turn;
-    player.current?.pause();
+    live.current.finished = turn;
     setPromo(null);
+    player.current?.pause();
     setHearing('yours');
     await playBass(mine.id);
     if (turn !== live.current.turn) return;
@@ -252,19 +271,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       haptic();
       patch((s) => {
         if (s.picks.some((x) => x.id === t.id)) return { picks: s.picks.filter((x) => x.id !== t.id) };
-        return s.picks.length < MAX_PICKS ? { picks: [...s.picks, t] } : undefined; // Mo digs from 3 songs at most
+        if (s.picks.length < MAX_PICKS) return { picks: [...s.picks, t] };
       });
     },
-    setPlaylist: (playlist) => patch(() => ({ playlist })),
+    setPlaylist: (playlist) => {
+      live.current.promoHeard = false;
+      patch(() => ({ playlist }));
+    },
     toggleLike: (t) => {
       haptic();
-      const { [t.id]: was, ...rest } = saved.liked;
-      patch(() => ({ liked: was ? rest : { ...rest, [t.id]: true } }));
-      if (!was) warm([t.id]); // a liked track feeds Exploration: its analysis starts now
-      note(t, () => ({})); // a like from the list counts too: the track's similarities are kept with it
-      // The promo for this track is synthesized now, so it starts the moment the track ends.
-      const kind = promoKind({ emerging: !!t.emerging, liked: !was, supported: !!saved.supports[t.artist.id] }, saved.promosHeard);
-      if (kind) prepare(promoText(kind, t, saved.promosHeard));
+      patch(({ liked }) => {
+        const { [t.id]: was, ...rest } = liked;
+        return { liked: was ? rest : { ...rest, [t.id]: true } };
+      });
+      if (!saved.liked[t.id]) {
+        warm([t.id]);
+        if (showArtistGoal(t.emerging, true, !!saved.supports[t.artist.id]) && !live.current.promoHeard) prepare(ARTIST_GOAL_LINE);
+      }
+      note(t, () => ({}));
     },
     toggleKeep: (t) => {
       haptic();
@@ -280,31 +304,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       haptic('success');
       patch((p) => ({ supports: { ...p.supports, [artistId]: { ...s, name } } }));
     },
+    setMascot: (mascot) => {
+      haptic();
+      patch(() => ({ mascot }));
+    },
     current,
     playing,
     promo,
-    play: (t, q) => {
+    play: (t, q, mix = false) => {
       haptic();
       if (q) queue.current = q;
+      live.current.mix = mix;
       start(t);
     },
+    pauseForChapter: () => {
+      if (live.current.current && live.current.loaded) settle(live.current.current);
+      quiet();
+      live.current.loaded = false;
+      live.current.current = null;
+      setCurrent(null);
+    },
     togglePlay: () => {
-      if (promo) skip(1);
-      else if (hearing) {
-        live.current.turn++;
+      if (promo) {
+        stopSpeaking();
+      } else if (hearing) {
+        live.current.finished = ++live.current.turn;
         stopSpeaking();
         setHearing(null);
-      } else if (playing) player.current?.pause();
-      else player.current?.play();
+      } else if (live.current.loaded) {
+        if (playing) player.current?.pause();
+        else {
+          live.current.finished = 0;
+          player.current?.play();
+        }
+      } else if (current) start(current); // Comparing bass can cut off a preview that was still loading.
     },
     skip,
-    progress: () => ({ time: player.current?.currentTime ?? 0, duration: player.current?.duration ?? 0 }),
+    progress: () => live.current.loaded
+      ? { time: player.current?.currentTime ?? 0, duration: player.current?.duration ?? 0 }
+      : { time: 0, duration: 0 },
     hearing,
     compareBass,
+    quiet,
     seek: (fraction) => {
-      // Back to the very start after hearing some of it: a replay, like playing it again.
       if (fraction < 0.03 && current && live.current.heard > 3) note(current, (l) => ({ restarts: l.restarts + 1 }));
-      void player.current?.seekTo(fraction * (player.current.duration || 0));
+      if (live.current.loaded && player.current) void player.current.seekTo(fraction * (player.current.duration || 0));
     },
   };
 

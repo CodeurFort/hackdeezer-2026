@@ -17,12 +17,18 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`.
 
 No keys are needed to run it. Search, charts, artists and 30-second previews come from the public Deezer API (`api.deezer.com`). Nothing from Deezer is stored in the repository.
 
-## The demo flow
+## The native demo flow
+
+Pick up to three tracks in Music or Search, then open **Your mix**. Swipe between tracks, or use the bottom pill to open the track list and Remix. One chapter separates familiar tracks from discoveries and shows the measured vein when at least two picks share a trait. Mo only appears while that chapter's voice plays. Like a discovery to reveal **View artist goal**. At most one short spoken reminder plays per mix, after a liked discovery finishes naturally, never on a swipe. Wrapped reads only its top discovery card; the card advances with the voice. **Settings** shows what Mo learned from listening and lets you reset it without deleting likes or the mix.
+
+**Save to Deezer** is in the track-list sheet when the native account endpoint is configured. Register `https://abracadabra.whimbean.com/deezer/callback` with Deezer, set `DEEZER_MOBILE_REDIRECT_URI` to that exact URL on the engine, and route the paths in `engine/deploy/deezer-account.caddy` to the same engine. Bundle the app with `EXPO_PUBLIC_DEEZER_URL=https://abracadabra.whimbean.com/deezer`. Browser development keeps its localhost callback.
+
+## The browser demo flow
 
 The app opens on **Mo**, the mole, mining (about 2.5 s, a tap skips it; once per launch, and on the web once per tab session, not on every reload). The home, titled **Keymotion**, says what it does with Mo at work, and offers his two ways of digging, as in the web app:
 
 - **Treasure map** (Mo holds his map): pick **1 to 3** songs you love on the parchment map, ported from the web app: search on one side, the covers land on the map's crosses on the other, and the dashed trail runs from the last one to the treasure. One is enough. While the engine builds the mix, Mo **sorts gems**: from a heap of every colour, a small pile of one colour, yours. The mix: your songs, then 2 emerging artists drawn from the 5 closest.
-- **Spyglass** (Mo looks through his spyglass): it starts from your **Deezer likes**. The screen opens on Mo at his spyglass and **Connect Deezer**; once connected, Mo reads the songs you liked there, finds your vein and digs wide, saying what he is doing step by step. Without Deezer, he digs from what you did in the app only if you ask, and the screen names those songs ("1 picked on the map, 1 liked"); there he groups them into veins (Maxence's `POST /grappes`), draws one, and digs wide; meanwhile he **digs a tunnel**, a sack of gems on his back, in front of him gems of different colours and the same cut: different styles, the same skeleton. 5 emerging artists drawn from the 10 closest, and no song you already know. The Deezer login (Maxence, `src/lib/account.ts`) opens in a popup through the web app's server on this computer (Deezer only accepts `http://localhost:3000/callback`), and the engine sends the session back in the address, then gets it in the `X-Keymotion-Session` header; it works in the browser and the iOS simulator, not on a phone; on a large screen the closest leads, alone on its row, and the four others follow two by two.
+- **Spyglass** (Mo looks through his spyglass): it starts from your **Deezer likes**. The screen opens on Mo at his spyglass and **Connect Deezer**; once connected, Mo reads the songs you liked there, finds your vein and digs wide, saying what he is doing step by step. Without Deezer, he digs from what you did in the app only if you ask, and the screen names those songs ("1 picked on the map, 1 liked"); there he groups them into veins (Maxence's `POST /grappes`), draws one, and digs wide; meanwhile he **digs a tunnel**, a sack of gems on his back, in front of him gems of different colours and the same cut: different styles, the same skeleton. 5 emerging artists drawn from the 10 closest, and no song you already know. The local browser login opens a popup via the Vite server using `http://localhost:3000/callback`. On a large screen the closest discovery leads, and the four others follow two by two.
 
 Each emerging artist, in both paths, is a **gem card** ported from the web app (`src/components/gem-card.tsx`): the crystal gradient as a cut edge (it belongs to emerging artists only), the "Emerging artist" tag on the cover, play on the cover with the preview's progress, the fans, Mo's reasons with gem bullets, **Support** at the foot of the card (it opens the artist's Verynext page) and the like beside it, since a like is what teaches Mo. Two cards side by side where both fit, one per row on a phone; the cards rise into place one after another, once. The mix and Spyglass screens are centred at the web app's width (1180 px) on a computer, with their title in large type.
 
@@ -39,8 +45,8 @@ There is **no settings step**. Mo learns which layers of the skeleton matter to 
 Then, as before:
 
 1. Tap the bar at the bottom to open the **full player**: cover, seek bar, previous / next, **add to your playlist**, like, why the track is in the mix, and for an emerging artist "Compare the bass lines" (your pick, then this track) and a support card.
-2. Like an emerging artist's track and let it end, or skip it after 10 seconds: a **spoken promo** follows it (Gradium voice). The first 3 explain what Verynext is; later ones are one line, rotating four angles.
-3. **Watch the recap** at the end of the playlist: slides about what you actually did, reworded by the agent when its result is in, with the last slide spoken.
+2. Play the whole mix and let a liked discovery finish: one short Gradium reminder can follow. Skipping does not trigger it.
+3. **Watch the recap** at the end of the playlist: slides about what you did, reworded by the agent when its result is in. Only the top discovery is voiced.
 4. The **Verynext artist page**: your place among the 500 monthly listeners that double the artist's Deezer royalties, the current goal, your support and rank, top tracks, and the journey of past goals.
 5. **Support** opens a sheet: any amount, monthly or once. It shows the tier it unlocks and where it puts you among the supporters.
 

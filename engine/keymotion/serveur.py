@@ -480,6 +480,13 @@ ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-eco
 
 
 class Api(BaseHTTPRequestHandler):
+    def log_request(self, code="-", size="-"):
+        # The callback query contains a Deezer authorization code; do not put it in access logs.
+        if self.path and self.path.split("?", 1)[0] == "/callback":
+            self.log_message('"%s /callback %s" %s %s', self.command, self.request_version, code, size)
+        else:
+            super().log_request(code, size)
+
     def _entetes(self, code, longueur=0):
         self.send_response(code)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -520,7 +527,10 @@ class Api(BaseHTTPRequestHandler):
         self.send_response(302)
         self.send_header("Location", adresse)
         if id_session:
-            self.send_header("Set-Cookie", f"{compte.COOKIE}={id_session}; Path=/; HttpOnly; SameSite=Lax; Max-Age={compte.DUREE_S}")
+            securise = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+            self.send_header("Set-Cookie", f"{compte.COOKIE}={id_session}; Path=/; HttpOnly; SameSite=Lax; Max-Age={compte.DUREE_S}{securise}")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -587,7 +597,14 @@ class Api(BaseHTTPRequestHandler):
             except mo.ErreurMo as e:
                 self._repondre(502 if mo.configure() else 503, {"erreur": str(e)})
         elif url.path == "/compte":
-            self._repondre(200, {"configure": compte.configure(), "connecte": compte.connecte(self._id_session())})
+            self._repondre(200, {"configure": compte.configure(), "connecte": compte.connecte(self._id_session()),
+                                 "mobile": bool(compte.redirect_mobile())})
+        elif url.path == "/compte/connexion-mobile":
+            try:
+                id_session, adresse = compte.url_connexion(None, compte.RETOUR_MOBILE, q.get("defi", ""))
+                self._rediriger(adresse, id_session)
+            except compte.ErreurCompte:
+                self._rediriger(compte.RETOUR_MOBILE + "?error=unavailable")
         elif url.path == "/compte/connexion":
             try:
                 id_session, adresse = compte.url_connexion(self._id_session(), q.get("retour"))
@@ -603,7 +620,8 @@ class Api(BaseHTTPRequestHandler):
                 threading.Thread(target=prechauffer, args=(self._id_session(),), daemon=True).start()
                 self._rediriger(compte.retour_apres(self._id_session()) or "/spyglass")
             except compte.ErreurCompte as e:
-                self._rediriger("/spyglass?erreur=" + urllib.parse.quote(str(e)))
+                self._rediriger(compte.RETOUR_MOBILE + "?error=denied" if compte.retour_mobile_en_attente(self._id_session())
+                                else "/spyglass?erreur=" + urllib.parse.quote(str(e)))
         elif url.path.startswith("/longue-vue/"):
             f = _fouilles.get(url.path.rsplit("/", 1)[1])
             if not f or f["session"] != self._id_session():
@@ -615,10 +633,18 @@ class Api(BaseHTTPRequestHandler):
 
     def _post(self):
         route, route_compte = ROUTES.get(self.path), ROUTES_COMPTE.get(self.path)
-        if not route and not route_compte:
+        mobile = self.path == "/compte/mobile"
+        if not route and not route_compte and not mobile:
             return self._repondre(404, {"erreur": "route inconnue"})
         try:
-            corps = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            longueur = int(self.headers.get("Content-Length", 0))
+            if mobile and not 0 < longueur <= 1024:
+                return self._repondre(400, {"erreur": "demande mobile invalide"})
+            corps = json.loads(self.rfile.read(longueur) or b"{}")
+            if mobile:
+                if not isinstance(corps, dict):
+                    return self._repondre(400, {"erreur": "demande mobile invalide"})
+                return self._repondre(200, compte.session_mobile(corps.get("code"), corps.get("verificateur")))
             self._repondre(200, route(corps) if route else route_compte(corps, self._id_session()))
         except compte.ErreurCompte as e:
             self._repondre(401, {"erreur": str(e), "reconnecter": True})

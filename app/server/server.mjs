@@ -1,12 +1,15 @@
 // Keymotion media server: the two things the phone cannot do itself.
 //   GET /voice?text=...  a sentence spoken by Gradium (the API key stays here)
 //   GET /bass?id=...     8 seconds of a Deezer preview with only its bass line, raised one octave
-//   POST /recap          recap slides rewritten by a Claude agent, which runs as a one-off Kubernetes job
+//   POST /recap          recap slides rewritten by a Claude agent, which runs as a one-off Kubernetes job;
+//                        the server gives it a few facts about each artist, read from Deezer
 // Every result is kept on disk, so a sentence or a track is only ever made once.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+
+import { factsFrom, numbersKept } from './recap-facts.mjs';
 
 const PORT = process.env.PORT ?? 8080;
 const DATA = process.env.DATA_DIR ?? './data';
@@ -125,6 +128,30 @@ function checkSlides(slides) {
   if (!ok) throw new Error('slides must be 1 to 8 items of {title, text, image?, artist?}');
 }
 
+/** What Deezer lists for an artist, as sentences the agent may use. Empty when Deezer does not answer. */
+async function artistFacts(id) {
+  try {
+    // shortcut: kept on disk for good, so a new release is not seen; add an expiry if the app outlives the demo.
+    const kept = await cached('facts', String(id), async () => {
+      const dz = async (path) => {
+        const json = await (await fetch(`https://api.deezer.com/artist/${id}${path}`)).json();
+        if (json.error) throw new Error(json.error.message); // Deezer reports its quota with a 200
+        return json.data ?? [];
+      };
+      const [albums, top] = await Promise.all([dz('/albums?limit=100'), dz('/top?limit=1')]);
+      return JSON.stringify(factsFrom(albums, top[0]));
+    });
+    return JSON.parse(kept);
+  } catch (e) {
+    console.error('facts', id, e);
+    return [];
+  }
+}
+
+/** The slides as the agent gets them: every artist slide carries that artist's facts, except the last one, which asks for support. */
+const withFacts = (slides) =>
+  Promise.all(slides.map(async (s, i) => (s.artist && i < slides.length - 1 ? { ...s, facts: await artistFacts(s.artist.id) } : s)));
+
 /** The agent's answer laid over the template slides. Anything it got wrong falls back to the template, slide by slide. */
 function merge(slides, log) {
   let answer = [];
@@ -135,9 +162,10 @@ function merge(slides, log) {
     // unreadable answer: every slide keeps its template
   }
   if (!Array.isArray(answer) || answer.length !== slides.length) answer = [];
-  return slides.map((s, i) => ({
+  return slides.map(({ facts = [], ...s }, i) => ({
     ...s,
-    text: isText(answer[i]?.text, 220) ? answer[i].text : s.text,
+    // A number that is neither in the slide nor in its facts is one the agent made up.
+    text: isText(answer[i]?.text, 220) && numbersKept(answer[i].text, [s.title, s.text, ...facts].join(' ')) ? answer[i].text : s.text,
     // Only Deezer's own image host: the agent must not be able to point the app at an arbitrary URL.
     image: isText(answer[i]?.image, 300) && answer[i].image.startsWith('https://cdn-images.dzcdn.net/') ? answer[i].image : s.image,
   }));
@@ -146,8 +174,8 @@ function merge(slides, log) {
 /** Starts the agent job for these slides, or returns its result. The same slides always map to the same job. */
 async function recap(slides) {
   checkSlides(slides);
-  const input = JSON.stringify(slides);
-  const id = hash(input);
+  // The prefix keeps recaps made before the agent had facts from being served again.
+  const id = hash(`facts:${JSON.stringify(slides)}`);
   const path = `${DATA}/recap/${id}`;
   try {
     return { status: 'ready', slides: JSON.parse(await readFile(path, 'utf8')) };
@@ -160,7 +188,7 @@ async function recap(slides) {
   if (job.status === 404) {
     const all = await k8s(`${jobs}?labelSelector=app%3Drecap-agent`);
     const running = (all.json.items ?? []).filter((j) => j.status?.active).length;
-    if (running < MAX_JOBS) await k8s(jobs, jobSpec(name, input));
+    if (running < MAX_JOBS) await k8s(jobs, jobSpec(name, JSON.stringify(await withFacts(slides))));
     return { status: 'pending' };
   }
   if (job.json.status?.failed) return { status: 'failed' };
@@ -170,7 +198,7 @@ async function recap(slides) {
   const log = await fetch(`https://kubernetes.default.svc/api/v1/namespaces/${NS}/pods/${pod}/log`, {
     headers: { Authorization: `Bearer ${await readFile(`${SA}/token`, 'utf8')}` },
   }).then((r) => r.text());
-  const merged = merge(slides, log);
+  const merged = merge(await withFacts(slides), log);
   await mkdir(`${DATA}/recap`, { recursive: true });
   await writeFile(path, JSON.stringify(merged));
   return { status: 'ready', slides: merged };
