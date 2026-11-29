@@ -31,9 +31,18 @@ export default function Mix() {
   const { picks, playlist, setPlaylist, liked, plays, learned } = useStore();
 
   // Listening changes the next mix, not the one on screen.
-  const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
+  const picksKey = keyOf(picks);
+  const stale = picks.length >= MIN_PICKS && picksKey !== keyOf(playlist?.seeds);
   const [tries, setTries] = useState(0);
-  const gen = useAsync(stale ? `mix:${keyOf(picks)}:${tries}` : null, async () => {
+  // A mix that came back without an emerging artist can be dug again with the same songs (Eugene, 29 November): neither
+  // the engine nor the app keeps such a mix, so the second dig finds the analyses finished in the meantime.
+  const [retryPicks, setRetryPicks] = useState<string | null>(null);
+  const retry = () => {
+    setRetryPicks(picksKey);
+    setTries((n) => n + 1);
+  };
+  const refreshing = retryPicks === picksKey && !playlist?.tracks.some((t) => t.emerging);
+  const gen = useAsync(stale || refreshing ? `mix:${picksKey}:${tries}` : null, async () => {
     const { tracks, pool, veine } = await recommendMix(picks, learned);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
     return { seeds: picks, tracks, pool, veine };
@@ -60,7 +69,7 @@ export default function Mix() {
   return (
     <View style={styles.screen}>
       {tracks.length > 0 ? (
-        <Feed key={keyOf(tracks)} tracks={tracks} />
+        <Feed key={keyOf(tracks)} tracks={tracks} retry={retry} retrying={gen.loading} />
       ) : (
         <View style={styles.empty}>
           {gen.loading || generated ? (
@@ -150,7 +159,7 @@ function SaveMix({ link, state, busy, save }: ReturnType<typeof useSaveToDeezer>
   );
 }
 
-function Feed({ tracks }: { tracks: Track[] }) {
+function Feed({ tracks, retry, retrying }: { tracks: Track[]; retry: () => void; retrying: boolean }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -292,11 +301,17 @@ function Feed({ tracks }: { tracks: Track[] }) {
                           <Image key={t.id} source={t.album.cover_medium} style={styles.tile} transition={200} />
                         ))}
                       </View>
-                      <T type="title" style={styles.white}>That&apos;s your mix</T>
+                      <T type="title" style={styles.white}>{emerging.length ? "That's your mix" : 'No discoveries yet'}</T>
                       <T style={[styles.center, styles.white, { opacity: 0.9 }]}>
-                        {emerging.length} emerging artists in this mix. Revisit your discoveries.
+                        {emerging.length
+                          ? `${emerging.length} emerging artists in this mix. Revisit your discoveries.`
+                          : 'Mo couldn’t find emerging artists this time. Try digging again with the same songs.'}
                       </T>
-                      <Button glass secondary label="Watch the recap" onPress={() => router.push('/recap')} style={{ alignSelf: 'stretch' }} />
+                      {emerging.length ? (
+                        <Button glass secondary label="Watch the recap" onPress={() => router.push('/recap')} style={{ alignSelf: 'stretch' }} />
+                      ) : (
+                        <Button glass secondary label={retrying ? 'Digging…' : 'Dig again'} onPress={retry} disabled={retrying} style={{ alignSelf: 'stretch' }} />
+                      )}
                     </View>
                   </View>
                 );

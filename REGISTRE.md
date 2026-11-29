@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### La branche d'Eugene fusionnée ; « Dig again » (10 h 04 – 10 h 45)
+
+- **Demande d'Aurian** : « fais le merge avec Eugene comme on dit sur GitHub ; il va présenter sa version de l'appli, mais garde ce qu'on avait et prends ce qu'il a fait de bien qu'on peut ajouter aussi, juste pour qu'il voie qu'on a fusionné ».
+- **Fait** : une vraie fusion (`git merge`), qui garde le contenu de `main` : sur GitHub, sa branche `desloppify` apparaît fusionnée, et le message de la fusion dit ce qui a été repris (l'onglet Stats, les titres de la carte, les veines de la bannière, le mix à 8 s, les photos de Verynext) et ce qui ne l'est pas, avec la raison. Une fusion ordinaire aurait mélangé les deux versions sans conflit visible : l'appli aurait appelé ses routes en anglais (`/warmup`, `/voice`…) pendant que notre moteur garde les siennes, et la démo se serait arrêtée.
+- **Repris en plus** : « Dig again ». Un mix revenu sans émergent finit sur « No discoveries yet » et un bouton qui recreuse les mêmes titres ; il complète la limite de 8 s, qui rend ce cas plus probable. Écarté après vérification : sa liste des « playlists pré-analysées » dans la recherche (vraie pour le moteur de son serveur, pas pour celui de la démo : 7 de leurs 910 titres sont dans notre base) et la mise en page de la longue-vue qui lit la largeur de la fenêtre (le rendu serveur du web ne la connaît pas ; la nôtre passe déjà en colonne sur téléphone).
+- **Vérifié de bout en bout** (Chrome, 390 px) : un mix sans émergent affiche « No discoveries yet » et « Dig again » ; un appui affiche « Digging… », le moteur répond en 7 s (son journal), et le nouveau mix est gardé : Jowee Omicil, puis Laurent Bardainne et Omer Avital, deux émergents ; la carte de fin redevient « That's your mix ». Typage, lint, 52 tests.
+
 ### Les photos des objectifs de Verynext, reprises d'Eugene (9 h 55 – 10 h 04)
 
 - **Demande d'Aurian** : « au niveau d'Eugene, il y avait aussi les photos dans Verynext à implémenter ».
