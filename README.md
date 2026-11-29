@@ -4,8 +4,8 @@
 
 Notre projet pour le hackathon Unaite × Deezer 2026. Équipe : Aurian ([CodeurFort](https://github.com/CodeurFort)), Eugene Kniazev ([kniazevgeny](https://github.com/kniazevgeny)), [vdmradj06](https://github.com/vdmradj06) et [Maxence-hzx](https://github.com/Maxence-hzx). Track 1 « GenAI, applicatif : hyper-personnalisation », chez Deezer à Paris, du samedi 28 novembre (10 h) au dimanche 29 novembre (12 h). Le jury juge un pitch de 6 minutes et la démo.
 
-- **La démo en vidéo** : [l'enregistrement](https://drive.google.com/file/d/1tn5pt0VTk90xpoeCNjSExpwHIPRhTvRt/view?usp=drivesdk) (Google Drive).
-- **Les slides du pitch** : [la v18, en PDF](https://github.com/CodeurFort/hackdeezer-2026/blob/5d45f52e707ab21297c9bb1dd347beebffae5183/presentation/Keymotion-Hackathon-Pitch.pdf).
+- **Demo video**: [the recording](https://drive.google.com/file/d/1tn5pt0VTk90xpoeCNjSExpwHIPRhTvRt/view?usp=drivesdk) (Google Drive).
+- **Pitch slides**: [v18, as PDF](https://github.com/CodeurFort/hackdeezer-2026/blob/5d45f52e707ab21297c9bb1dd347beebffae5183/presentation/Keymotion-Hackathon-Pitch.pdf).
 
 ## L'idée en une minute
 
@@ -19,26 +19,26 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Se brancher sur abracadabra (le serveur en ligne)
+## Connecting to abracadabra (the live server)
 
-`https://abracadabra.whimbean.com`, sur le VPS d'Eugene, sert en HTTPS tout ce dont l'appli a besoin, sans faire tourner le moteur ni le serveur média sur un Mac :
+`https://abracadabra.whimbean.com`, on Eugene's VPS, serves everything the app needs over HTTPS, so you don't have to run the engine or the media server on a Mac:
 
-| Chemin | Ce qui répond | Accès |
+| Path | What answers | Access |
 |---|---|---|
-| `/voice`, `/bass`, `/recap` | le serveur média ([`app/server`](app/README.md)) | `?k=<EXPO_PUBLIC_API_TOKEN>`, sinon 401 |
-| `/engine/…` | le moteur ([`engine/`](engine/README.md)) : `/playlist`, `/grappes`… | libre |
-| `/deezer/…` | la connexion Deezer du téléphone | libre |
+| `/voice`, `/bass`, `/recap` | the media server ([`app/server`](app/README.md)) | `?k=<EXPO_PUBLIC_API_TOKEN>`, otherwise 401 |
+| `/engine/…` | the engine ([`engine/`](engine/README.md)): `/playlist`, `/grappes`… | open |
+| `/deezer/…` | the phone's Deezer login | open |
 
-Dans `app/mobile/.env.local` (ignoré par Git), puis relancer Metro avec `npx expo start -c` pour qu'il relise les variables :
+Put this in `app/mobile/.env.local` (ignored by Git), then restart Metro with `npx expo start -c` so it picks up the variables:
 
 ```sh
 EXPO_PUBLIC_API_URL=https://abracadabra.whimbean.com
-EXPO_PUBLIC_API_TOKEN=<le jeton partagé, à demander à Eugene>
+EXPO_PUBLIC_API_TOKEN=<the shared token, ask Eugene>
 EXPO_PUBLIC_ENGINE_URL=https://abracadabra.whimbean.com/engine
 EXPO_PUBLIC_DEEZER_URL=https://abracadabra.whimbean.com/deezer
 ```
 
-Pour vérifier que le serveur répond : `curl https://abracadabra.whimbean.com/engine/sante` doit renvoyer `{"ok": true, …}`. Le réglage côté serveur (Caddy, retour de connexion Deezer) est décrit dans [`engine/README.md`](engine/README.md).
+To check the server is up: `curl https://abracadabra.whimbean.com/engine/sante` should return `{"ok": true, …}`. The server-side setup (Caddy, the Deezer login callback) is described in [`engine/README.md`](engine/README.md).
 
 ## Où on en est (dimanche 29 novembre, 8 h 42)
 
