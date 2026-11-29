@@ -4,6 +4,12 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Les derniers commits de Maxence fusionnés : au plus un titre déjà aimé (1 h 40 – 1 h 50)
+
+- **Repris** : la Spyglass ne repasse plus tes favoris (le moteur lit tous tes likes Deezer et garde **au plus un titre déjà aimé** parmi les candidats ; l'appli le revérifie avec `atMostOneKnown`, testé), aussi pour la fouille dans l'appli.
+- **Écarté** : sa fonction `writePlaylist`, doublon de `savePlaylist` (écrites en parallèle) ; aucun écran ne l'appelait, « Save to Deezer » garde la sienne.
+- **Vérifié** : 120 tests du moteur, 28 de l'appli, typage.
+
 ### La Spyglass part de Deezer, « Save to Deezer », l'ouverture une seule fois (1 h 10 – 1 h 25)
 
 - **Retours d'Aurian** : « il faut connecter à Deezer, parce que là je ne sais d'où les likes sortent : j'ai rien liké et pourtant la longue-vue me donne un résultat » ; « on veut aussi créer des playlists directement dans Deezer (il a possiblement déjà fait ce taf) » ; « le chargement initial revient beaucoup dans l'appli alors que c'est pas censé revenir (c'est peut-être aussi comme tu codes en même temps) ».

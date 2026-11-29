@@ -18,3 +18,17 @@ export function drawEmerging<T extends { emerging?: boolean }>(tracks: T[], show
   const kept = new Set(order.slice(0, shown));
   return [...known, ...pool.filter((_, i) => kept.has(i))];
 }
+
+/**
+ * At most one track the listener already likes: the first one (the closest) stays, the others leave the pool.
+ * Exploration is for discovering, not for playing back their own favourites.
+ */
+export function atMostOneKnown<T>(tracks: T[], known: (t: T) => boolean): T[] {
+  let seen = false;
+  return tracks.filter((t) => {
+    if (!known(t)) return true;
+    if (seen) return false;
+    seen = true;
+    return true;
+  });
+}
