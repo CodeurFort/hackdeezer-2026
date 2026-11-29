@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### L'APK Android est prêt ; le moteur sort du dossier temporaire (4 h 28 – 4 h 32)
+
+- **L'APK** : le build EAS est fini, [le lien de l'APK](https://expo.dev/artifacts/eas/mog0dqo87fmHLOtDCVWMVRj-4JP07aACwne3qKEkRQU.apk) (à ouvrir sur le téléphone Android). Il suit le canal `preview` comme l'iPhone dans Expo Go.
+- **La mise à jour des téléphones** publiée sur `preview` (groupe `e8549a32`) : « Edit songs », « Compare bass » seulement quand la basse compte, et le reste de la nuit. Vérifié : le serveur d'Expo sert cette mise à jour à l'iPhone et à Android. Avant la publication, le paquet exporté a été fouillé pour chaque clé privée qu'on a : il n'y a que `EXPO_PUBLIC_API_TOKEN`, public par construction (Expo l'écrit dans l'appli), qui n'ouvre que le serveur média sur le Wi-Fi ; ni Gradium, ni ElevenLabs, ni Deezer.
+- **Le moteur** tournait avec un environnement Python rangé dans un dossier temporaire, que le Mac vide quand il redémarre : la démo serait tombée. Il est maintenant dans `engine/.venv`, là où le README le met (ignoré par Git ; déplacé, pas copié, car le disque n'a plus que 4,8 Go de libre). Vérifié après le redémarrage : les 10 modules, les 128 tests, `/compte`, `/mo/appel`, `/recherche`, et une vraie analyse (Weekend in Texas : modèles chargés en 1,8 s, analyse en 5,1 s, 129,9 BPM).
+- **À savoir pour la démo** : ce Python vient de l'Anaconda du disque T7 (`/Users/aurian/T7Anaconda`) : le T7 doit être branché pour lancer le moteur.
+
 ### « Save to Deezer » revient dans le Mix (4 h 18 – 4 h 28)
 
 - **Retour d'Aurian** : « tu as aussi enlevé la connexion rapide à Deezer pour transmettre le mix actuel à Deezer ».
