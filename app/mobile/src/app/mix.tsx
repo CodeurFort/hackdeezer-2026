@@ -6,7 +6,7 @@ import { AppState, FlatList, Platform, Pressable, StyleSheet, View, type FlatLis
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Mascot } from '@/components/mascot';
+import { MoLoop, MoScene } from '@/components/mo';
 import { Status } from '@/components/status';
 import { Button, T } from '@/components/ui';
 import { Gradients, Spacing } from '@/constants/theme';
@@ -59,7 +59,8 @@ export default function Mix() {
         <View style={styles.empty}>
           {gen.loading || generated ? (
             <View style={styles.digging}>
-              <Mascot pose="sorting" size={220} />
+              {/* Mo, the 3D mole of the canon (docs/marque.md): on the Treasure map he sorts gems while the mix is dug. */}
+              <MoScene scene="coherence" max={300} label="Mo, the mole, sorting gems of every colour into a small violet pile" />
               <T type="small" color="textSecondary" style={styles.center}>
                 {picks.length === 1
                   ? `Digging for artists close to "${picks[0].title}"`
@@ -196,7 +197,13 @@ function Feed({ tracks }: { tracks: Track[] }) {
                     <LinearGradient colors={['#31205A', theme.background]} style={StyleSheet.absoluteFill} />
                     <View style={[styles.content, styles.end, cardPadding]}>
                       <View style={styles.chapterArt}>
-                        {onChapter && moSpeaking ? <Mascot pose="telescope" size={144} /> : <Icon name="sparkles" size={42} />}
+                        {onChapter && moSpeaking ? (
+                          <View style={styles.moTalk}>
+                            <MoLoop scene="talk" label="Mo, the mole, talking" />
+                          </View>
+                        ) : (
+                          <Icon name="sparkles" size={42} />
+                        )}
                       </View>
                       <T type="small" style={[styles.kicker, styles.white]}>UP NEXT · EMERGING ARTISTS</T>
                       <T type="title" style={[styles.center, styles.white]}>From familiar to fresh</T>
@@ -378,6 +385,8 @@ const styles = StyleSheet.create({
   goalLink: { minHeight: 44, paddingHorizontal: Spacing.two, justifyContent: 'center' },
   end: { justifyContent: 'center', alignItems: 'center', gap: Spacing.three },
   chapterArt: { height: 144, alignItems: 'center', justifyContent: 'center' },
+  // Mo talking, only while he says his line (Eugene's rule), in a round window onto his mine.
+  moTalk: { width: 144, height: 144, borderRadius: 72, overflow: 'hidden' },
   mosaic: { width: 200, height: 200, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' },
   tile: { width: 100, height: 100 },
   white: { color: '#FFFFFF' },

@@ -113,7 +113,7 @@ export default function Home() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open your mix"
-            onPress={() => router.push('/playlist')}
+            onPress={() => router.push('/mix')}
             style={({ pressed }) => [styles.mix, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.85 }]}>
             <CoverMosaic tracks={playlist.tracks} size={72} radius={12} />
             <View style={{ flex: 1, gap: Spacing.one }}>

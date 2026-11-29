@@ -74,7 +74,8 @@ export default function TreasureMap() {
             <T type="small" color="textSecondary" style={{ flex: 1 }}>
               {full ? 'The map is full.' : picks.length ? `${picks.length} of ${MAX_PICKS} songs on the map` : 'No song on the map yet'}
             </T>
-            <Button label="Dig" disabled={picks.length === 0} onPress={() => router.push('/playlist')} style={{ minWidth: 140 }} />
+            {/* The mix opens as Eugene's feed (one song per screen, played as you scroll): a tester's favourite. */}
+            <Button label="Dig" disabled={picks.length === 0} onPress={() => router.push('/mix')} style={{ minWidth: 140 }} />
           </View>
         </View>
 

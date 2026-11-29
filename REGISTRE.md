@@ -4,6 +4,12 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Le mix, c'est le défilement d'Eugene, partout (2 h 40 – 2 h 50)
+
+- **Décision d'Aurian** : « quand on clique sur le mix, on part sur l'interface d'Eugene avec le scrolling : un testeur l'a beaucoup apprécié ». Sur le web, seul Play y menait.
+- **Fait** : « Dig » sur la carte au trésor, la carte « Your mix » de l'accueil et « Create my mix » ouvrent le Mix d'Eugene (une chanson par écran) ; la pilule « Your mix » du Mix garde la liste. Pendant la fouille, Mo (le nôtre, en 3D) trie ses gemmes, la scène du canon pour la carte ; sur la carte des découvertes, il parle pendant sa phrase (la règle d'Eugene). La mascotte à habiller d'Eugene garde son écran et sa tuile sur le téléphone.
+- **Vérifié** : la carte → « Dig » → la fouille avec Mo → le Mix qui joue « 1 / 3 », à 1280 et 390 px ; typage, lint.
+
 ### Le défilement d'Eugene sur ordinateur, et sa voix Gradium rallumée (2 h 22 – 2 h 30)
 
 - **Demande d'Aurian** : « il y a un truc de scroll sur l'appli d'Eugene, et il avait implémenté du Gradium, il y a vraiment de bonnes idées : essaie de voir, au niveau du scroll. » Le défilement, c'est son **Mix** : une chanson par écran, qui se lance quand elle arrive, une carte entre les noms connus et les découvertes, Mo qui dit sa phrase. Sur iPhone s'y ajoutent le grand titre qui se replie et la barre d'onglets qui se réduit au défilement (déjà là).
