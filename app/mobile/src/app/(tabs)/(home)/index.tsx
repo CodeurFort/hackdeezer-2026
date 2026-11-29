@@ -43,7 +43,7 @@ export default function Home() {
   return (
     <View style={{ flex: 1 }}>
       <PicksFrame>
-      <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, { paddingBottom: floating }]}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, { paddingBottom: floating }]}>
         {/* The top of the home: the web app's opening in the browser, Eugene's Your mix banner on a phone (components/home-top). */}
         <HomeTop />
 

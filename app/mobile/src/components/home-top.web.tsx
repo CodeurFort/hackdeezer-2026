@@ -21,7 +21,7 @@ export function HomeTop() {
   const emerging = playlist?.tracks.filter((t) => t.emerging).length ?? 0;
   return (
     <>
-      {/* The page opens on its name, drawn (its t a pickaxe striking the gem of its i), and scrolls away with it. */}
+      {/* The page opens on its name, drawn (the bar of its t a pickaxe's blade, the dot of its i a gem), and scrolls away with it. */}
       <View style={styles.top}>
         <KeymotionWord size={30} />
       </View>

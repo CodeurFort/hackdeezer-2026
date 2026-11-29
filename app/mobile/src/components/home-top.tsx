@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Gradients, Spacing } from '@/constants/theme';
@@ -48,11 +48,16 @@ function mixLine(tracks: { emerging?: boolean }[]) {
 export function HomeTop() {
   const { picks, playlist, mascot } = useStore();
   const { top } = useSafeAreaInsets();
+  // Below the status bar, once. On an iPhone the home's scroll view already leaves that room: in a native tab,
+  // react-native-screens turns the first scroll view's insets to automatic, whatever the screen asks (measured on
+  // Aurian's iPhone: the room was there twice, 47 px of empty band). On Android nothing does (expo-router pads the
+  // bottom only), so the room is added here.
+  const statusBar = Platform.OS === 'ios' ? 0 : top;
   const ready = !!playlist || picks.length >= MIN_PICKS;
   return (
     <>
       {/* The page opens on its name and Talk to Mo, below the status bar; both scroll away with it. */}
-      <View style={[styles.top, { paddingTop: top + Spacing.two }]}>
+      <View style={[styles.top, { paddingTop: statusBar + Spacing.two }]}>
         <KeymotionWord size={30} />
         <TalkToMoButton />
       </View>
