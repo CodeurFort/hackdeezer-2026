@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `lancer(titres)` demande les analyses sans les attendre : une analyse déjà demandée n'est pas refaite, et la demande la plus récente passe devant ; `squelettes(titres)` les attend |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota, réponses gardées 10 minutes en mémoire), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 128 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le compte Deezer (18, dont la playlist écrite par Maxence), la Spyglass (15), les veines des favoris (13), le jeu de données (7), Mo au téléphone (6), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 131 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le compte Deezer (21, dont la playlist écrite par Maxence), la Spyglass (15), les veines des favoris (13), le jeu de données (7), Mo au téléphone (6), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -139,6 +139,7 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `GET /artiste/<id>` | | `{"artiste": {id, name, picture_xl, picture_big, nb_fan}, "titres": [ses 5 titres les plus écoutés, avec extrait]}` : la page Verynext de la web app |
 | `GET /compte` | | `{"configure": bool, "connecte": bool}` : la Spyglass est-elle prête, l'auditeur connecté ? |
 | `GET /compte/connexion` | | redirige vers Deezer (PKCE, scope `all`) ; Deezer revient sur `GET /callback`, qui pose la session (un cookie) et renvoie vers `/spyglass` |
+| `GET /compte/connexion-appli`, puis `POST /compte/rappel-appli` | La même connexion depuis l'appli sur téléphone, par le Wi-Fi : le moteur donne une session et l'adresse de Deezer (JSON, sans cookie) ; l'appli montre la page de Deezer, attrape son retour vers le port 3000 sans le charger, et rend ici le code et l'état (`{"code", "etat"}`, session dans `X-Keymotion-Session`) |
 | `POST /longue-vue` | `{"langue": "en", "n_emergents": 5, "poids": {…}}` | `{"fouille": id}` : la Spyglass démarre en arrière-plan |
 | `POST /compte/playlist` | `{"titre": "…", "description": "…", "ids": [1 à 100 ids Deezer]}` | écrit la playlist dans le compte Deezer connecté (Maxence, testé sur le compte de l'équipe), titres dans l'ordre donné : `{"id", "lien"}`. Chaque appel crée une nouvelle playlist, **publique** ; 401 sans connexion |
 | `GET /longue-vue/<id>` | | où en est la fouille (`etape`, `fait`, `total`, `favoris_total`, `pochettes`), puis `resultat` (la playlist, `trio`, `favoris`) ou `erreur` ; seule la session qui l'a lancée la lit |
@@ -190,7 +191,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 128 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 131 tests, sans audio
 .venv/bin/python -m keymotion.mo --installer --env ../prive/ia.env   # une fois : la voix, le savoir, les outils et l'agent de Mo au téléphone
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787

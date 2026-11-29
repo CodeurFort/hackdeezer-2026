@@ -62,6 +62,8 @@ export default function RootLayout() {
               headerShown: false,
             }}
           />
+          {/* Deezer's login on a phone, in the app (app/deezer-login.tsx). */}
+          <Stack.Screen name="deezer-login" options={{ title: "Connect Deezer", presentation: "modal" }} />
           {/* Dress Mo: his coat and accessories, from the corner of the home's banner on a phone. */}
           <Stack.Screen
             name="mascot"

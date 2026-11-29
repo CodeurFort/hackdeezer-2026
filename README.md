@@ -16,7 +16,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (dimanche 29 novembre, 6 h 25)
+## Où on en est (dimanche 29 novembre, 6 h 35)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
@@ -51,7 +51,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] Les branches de Maxence (playlist écrite dans Deezer, veines des favoris, le moteur qui commence dès le premier titre : 30,8 s → 20,7 s mesurés) et d'Eugene (le mix lancé dès le choix d'un titre, appels Deezer en parallèle) sont dans `main`.
 - [ ] La connexion au compte Deezer est branchée dans la web app (Spyglass, sur `localhost:3000`) et dans l'appli (Maxence : la Spyglass part désormais de là, et creuse dans tes titres likés) : à essayer avec un vrai compte.
 - [ ] Prendre les candidats dans le jeu de données d'Unaite (aujourd'hui : les artistes proches selon Deezer).
-- [x] Écrire la playlist dans le compte Deezer de l'auditeur : `POST /compte/playlist` (Maxence, testé sur le compte de l'équipe) ; le bouton **Save to Deezer** est dans l'appli, en haut du Mix, dans sa liste et sur la Spyglass (à essayer avec un vrai compte).
+- [x] Écrire la playlist dans le compte Deezer de l'auditeur : `POST /compte/playlist` (Maxence, testé sur le compte de l'équipe) ; le bouton **Save to Deezer** est dans l'appli, en haut du Mix, dans sa liste et sur la Spyglass, sur ordinateur comme sur téléphone (la connexion Deezer se fait dans l'appli, par le moteur du Mac) ; à essayer avec un vrai compte.
 - [ ] La pub audio : la voix Gradium dans le récap de fin de playlist (sa place est prête dans l'appli).
 - [ ] Le pitch et la démo, puis le rendu sur Discord avant dimanche midi.
 

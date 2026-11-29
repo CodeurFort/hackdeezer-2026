@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import type { Track } from './deezer';
+import { deezerLogin } from './deezer-login';
 import { atMostOneKnown, drawEmerging } from './emerging';
 
 // Browser development keeps Vite's localhost callback. A phone uses the public HTTPS account proxy.
@@ -12,7 +13,11 @@ const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? 'http://localhost:3000';
 const MOBILE_API = process.env.EXPO_PUBLIC_DEEZER_URL;
 const MOBILE_RETURN = 'keymotion://deezer-return';
-const ACCOUNT_API = Platform.OS === 'web' ? ENGINE : MOBILE_API?.startsWith('https://') ? MOBILE_API.replace(/\/$/, '') : undefined;
+const MOBILE_HTTPS = MOBILE_API?.startsWith('https://') ? MOBILE_API.replace(/\/$/, '') : undefined;
+// A phone without the HTTPS address talks to the engine on the Wi-Fi (the Mac), and logs in to Deezer in a web view of
+// its own (app/deezer-login.tsx), where Deezer's way back to localhost:3000 is caught instead of loaded.
+const IN_APP_LOGIN = Platform.OS !== 'web' && !MOBILE_HTTPS && !!ENGINE;
+const ACCOUNT_API = Platform.OS === 'web' ? ENGINE : (MOBILE_HTTPS ?? ENGINE);
 const KEY = 'keymotion:deezer-session';
 
 let session: string | null = null;
@@ -51,7 +56,7 @@ export async function account() {
   // screen offers a "Connect Deezer" that could do nothing.
   if (!ACCOUNT_API) return { configure: false, connecte: false, mobile: false };
   const info = await call<{ configure: boolean; connecte: boolean; mobile?: boolean }>('/compte');
-  return { ...info, configure: info.configure && (Platform.OS === 'web' || !!info.mobile) };
+  return { ...info, configure: info.configure && (Platform.OS === 'web' || !!info.mobile || IN_APP_LOGIN) };
 }
 
 /**
@@ -59,6 +64,7 @@ export async function account() {
  * Call it straight from a tap: browsers block popups opened later.
  */
 export async function connectDeezer(): Promise<boolean> {
+  if (IN_APP_LOGIN) return deezerLogin();
   if (Platform.OS !== 'web') {
     if (!ACCOUNT_API) throw new AccountError('Deezer connection is not configured for this build.');
     const verifier = Array.from(await Crypto.getRandomBytesAsync(32), (b) => b.toString(16).padStart(2, '0')).join('');

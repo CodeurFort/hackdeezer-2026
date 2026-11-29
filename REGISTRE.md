@@ -4,6 +4,14 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### « Save to Deezer » sur le téléphone : la connexion Deezer dans l'appli (6 h 27 – 6 h 35)
+
+- **Retour d'Aurian** : « l'envoi vers Deezer de la playlist n'est pas reporté je crois ».
+- **Pourquoi** : sur téléphone, il fallait se connecter à Deezer, et Deezer ne renvoie qu'à l'adresse enregistrée pour notre appli, `http://localhost:3000/callback`, qui n'existe que sur le Mac ; le serveur HTTPS que Maxence a préparé répond 401 et n'est pas à nous. Le bouton était donc caché.
+- **Fait** : le téléphone parle au moteur du Mac par le Wi-Fi et montre la vraie page de connexion de Deezer dans l'appli. Quand Deezer renvoie vers `localhost:3000/callback`, l'appli attrape ce retour sans le charger et passe le code au moteur, qui fait l'échange (PKCE) et garde la connexion sous une session que le téléphone envoie ensuite. Deux routes dans le moteur : `GET /compte/connexion-appli` et `POST /compte/rappel-appli`. « Save to Deezer » (en haut du Mix et dans sa liste) et « Connect Deezer » de la Spyglass marchent donc sur téléphone.
+- **Vérifié** : 3 tests du moteur sur un vrai serveur local (le départ donne une session et l'adresse de Deezer sans cookie ; le bon code connecte ; un mauvais état est refusé sans appeler Deezer), 131 en tout ; 2 tests de la lecture du retour dans l'appli, 48 en tout ; les routes répondent par le Wi-Fi (`oauth.deezer.com/authorize`, retour `localhost:3000/callback`) ; le code iOS et Android se construit.
+- **Pas vérifié** : la connexion jusqu'au bout avec un vrai compte Deezer sur l'iPhone (je ne tape pas de mot de passe). C'est le test d'Aurian : Mix → Save to Deezer → se connecter → la playlist dans Deezer.
+
 ### Le téléphone à la main d'Aurian : le bas et la bannière d'Eugene, Mo à habiller, la carte et la longue-vue (5 h 38 – 6 h 25)
 
 - **Retours d'Aurian, l'iPhone en main** : la notification d'appel trop haute ; les boutons du bas d'Eugene étaient mieux ; reprendre sa bannière « Your mix » au premier plan ; réadapter la mascotte à habiller (« la 3D en scrollant sur téléphone pour du streaming, c'est un peu too much ») ; « Talk to Mo » mal placé ; Mo appelle trop vite (« laissez-nous découvrir ») ; Treasure map et Spyglass « non optimisés » (le clavier cache les résultats) ; « 5 tracks, with artists you have not heard yet », ce n'est pas exact ; un appui sur le ventre de Mo ouvre le mix ; la pose choisie n'est pas gardée ; pour les chemins, pas de mascotte mais une belle carte et une belle longue-vue, sur fond blanc.

@@ -23,6 +23,9 @@ GET  /artiste/<id>                                           → l'artiste (fans
 GET  /mo/appel                                               → Mo au téléphone : l'adresse signée d'une conversation avec l'agent vocal (ElevenLabs)
 GET  /compte                                                 → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
 GET  /compte/connexion  puis  GET /callback                  → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
+GET  /compte/connexion-appli  puis  POST /compte/rappel-appli {"code", "etat"}
+                                                            → la même connexion depuis l'appli sur téléphone, par le Wi-Fi :
+                                                              elle montre la page de Deezer et attrape son retour vers le port 3000
                    (?retour=keymotion://… ou http://localhost:8081/… : l'appli mobile récupère sa session dans l'adresse,
                     puis l'envoie dans l'en-tête X-Keymotion-Session au lieu du cookie)
 POST /longue-vue   {"n_emergents": 5, "langue": "en", "veine": 0} → lance la Spyglass sur les favoris ; GET /longue-vue/<id> la suit
@@ -605,6 +608,15 @@ class Api(BaseHTTPRequestHandler):
                 self._rediriger(adresse, id_session)
             except compte.ErreurCompte:
                 self._rediriger(compte.RETOUR_MOBILE + "?error=unavailable")
+        elif url.path == "/compte/connexion-appli":
+            # The phone app without the HTTPS address: it shows Deezer's login in its own web view and catches Deezer's
+            # way back to localhost:3000 (a page it never loads), then hands the code to POST /compte/rappel-appli. JSON:
+            # no cookie, no redirect; a fresh session each time, never a browser's.
+            try:
+                id_session, adresse = compte.url_connexion(None)
+                self._repondre(200, {"session": id_session, "url": adresse, "retour": compte.RETOUR})
+            except compte.ErreurCompte as e:
+                self._repondre(503, {"erreur": str(e)})
         elif url.path == "/compte/connexion":
             try:
                 id_session, adresse = compte.url_connexion(self._id_session(), q.get("retour"))
@@ -634,7 +646,8 @@ class Api(BaseHTTPRequestHandler):
     def _post(self):
         route, route_compte = ROUTES.get(self.path), ROUTES_COMPTE.get(self.path)
         mobile = self.path == "/compte/mobile"
-        if not route and not route_compte and not mobile:
+        appli = self.path == "/compte/rappel-appli"
+        if not route and not route_compte and not mobile and not appli:
             return self._repondre(404, {"erreur": "route inconnue"})
         try:
             longueur = int(self.headers.get("Content-Length", 0))
@@ -645,6 +658,13 @@ class Api(BaseHTTPRequestHandler):
                 if not isinstance(corps, dict):
                     return self._repondre(400, {"erreur": "demande mobile invalide"})
                 return self._repondre(200, compte.session_mobile(corps.get("code"), corps.get("verificateur")))
+            if appli:
+                # Deezer's code and state, caught by the phone: the same exchange as /callback (state checked once).
+                if not isinstance(corps, dict):
+                    return self._repondre(400, {"erreur": "retour de connexion invalide"})
+                compte.rappel(self._id_session(), str(corps.get("code") or ""), str(corps.get("etat") or ""))
+                threading.Thread(target=prechauffer, args=(self._id_session(),), daemon=True).start()
+                return self._repondre(200, {"connecte": True})
             self._repondre(200, route(corps) if route else route_compte(corps, self._id_session()))
         except compte.ErreurCompte as e:
             self._repondre(401, {"erreur": str(e), "reconnecter": True})
