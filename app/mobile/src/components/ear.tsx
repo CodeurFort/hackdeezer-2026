@@ -10,6 +10,7 @@ import { layer } from '@/lib/priorities';
 
 import { Icon } from './icon';
 import { T } from './ui';
+import { wrapItem, wrapRow } from '@/constants/layout';
 
 // The settings dashboard: what Mo has learned of the listener's ear (lib/learning.ts), drawn in his own world.
 // A part of a whole in five shares reads best as a waffle (ui-ux-pro-max, charts: under 5 % a pie's slices blur):
@@ -176,12 +177,12 @@ const styles = StyleSheet.create({
   // A gem seen from above: a square turned on its point, a light facet on its upper side.
   gem: { width: 13, height: 13, borderRadius: 2.5, transform: [{ rotate: '45deg' }], overflow: 'hidden' },
   facet: { position: 'absolute', top: 1.5, left: 1.5, width: 5, height: 5, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.45)' },
-  legend: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 240, gap: Spacing.three },
+  legend: wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 240, gap: Spacing.three }, { gap: Spacing.three }),
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   swatch: { width: 14, height: 14, borderRadius: 3, transform: [{ rotate: '45deg' }] },
-  ledgerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
-  ledgerText: { flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 180 },
-  track: { flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 180, height: 14, flexDirection: 'row', alignItems: 'center' },
+  ledgerRow: wrapRow({ alignItems: 'center', gap: Spacing.three }, { gap: Spacing.two }),
+  ledgerText: wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 180 }),
+  track: { ...wrapItem({ flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 180 }), height: 14, flexDirection: 'row', alignItems: 'center' },
   half: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden', flexDirection: 'row' },
   axis: { width: 2, height: 22, backgroundColor: 'rgba(253,252,254,0.35)', marginHorizontal: 2 },
   fill: { height: '100%' },

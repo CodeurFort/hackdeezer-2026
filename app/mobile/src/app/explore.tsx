@@ -11,6 +11,7 @@ import { SaveToDeezer } from '@/components/save-to-deezer';
 import { Status } from '@/components/status';
 import { Button, Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { wrapItem, wrapRow } from '@/constants/layout';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { account, AccountError, connectDeezer, type DigStep, setSession, spyglass } from '@/lib/account';
@@ -220,28 +221,37 @@ const styles = StyleSheet.create({
   // Centred on a large screen, at the web app's width; the room decides the columns, never a width read from the window.
   page: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: Spacing.three },
   // Mo at his spyglass beside the words on a large screen, above them on a phone.
-  gate: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: Spacing.five, paddingVertical: Spacing.five },
+  gate: wrapRow(
+    { alignItems: 'center', justifyContent: 'center', gap: Spacing.five, paddingVertical: Spacing.five },
+    { alignItems: 'center', gap: Spacing.four, paddingVertical: Spacing.four },
+  ),
   // On white, as on the home's path cards.
   pose: { width: 220, height: 220, borderRadius: 28, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   poseArt: { width: 184, height: 184 },
   // 560 px and 36 px: the title holds on one line beside Mo on a computer (measured about 20 px a character).
-  gateText: { flexGrow: 1, flexShrink: 1, flexBasis: 320, maxWidth: 560, gap: Spacing.three },
+  gateText: wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 320, maxWidth: 560, gap: Spacing.three }, { gap: Spacing.three }),
   gateTitle: { fontSize: 36, lineHeight: 40, letterSpacing: -0.9 },
-  gateButton: { alignSelf: 'flex-start', minWidth: 220 },
+  gateButton: wrapItem({ alignSelf: 'flex-start', minWidth: 220 }),
   orApp: { gap: Spacing.two, marginTop: Spacing.two, paddingTop: Spacing.three, borderTopWidth: 1, borderTopColor: '#2A2234' },
   // The invitation to connect: its words, and the button beside them, or under them on a phone.
-  connect: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, marginTop: Spacing.three, padding: Spacing.three, borderRadius: 20 },
-  connectText: { flexGrow: 1000, flexShrink: 1, flexBasis: 260, gap: 2 },
-  connectButton: { flexGrow: 1, flexBasis: 180 },
+  connect: wrapRow(
+    { alignItems: 'center', gap: Spacing.three, marginTop: Spacing.three, padding: Spacing.three, borderRadius: 20 },
+    { gap: Spacing.three, marginTop: Spacing.three, padding: Spacing.three, borderRadius: 20 },
+  ),
+  connectText: wrapItem({ flexGrow: 1000, flexShrink: 1, flexBasis: 260, gap: 2 }, { gap: 2 }),
+  connectButton: wrapItem({ flexGrow: 1, flexBasis: 180 }),
   digging: { alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four },
   // Mo's lamp violet, lightened for text: #A238FF on this ground holds only 4.2:1.
   step: { textAlign: 'center', color: '#C995FF' },
   // The title on the left, Play and Save on the right; on a phone they wrap under the title and share the width.
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.four },
-  headText: { flexGrow: 1000, flexShrink: 1, flexBasis: 320, gap: Spacing.two },
+  head: wrapRow(
+    { alignItems: 'flex-end', gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.four },
+    { gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.four },
+  ),
+  headText: wrapItem({ flexGrow: 1000, flexShrink: 1, flexBasis: 320, gap: Spacing.two }, { gap: Spacing.two }),
   h1: { fontSize: 40, lineHeight: 44, letterSpacing: -1 },
   // 200 px: room for "Save to Deezer" on one line.
-  action: { flexGrow: 1, flexBasis: 200 },
-  gems: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
+  action: wrapItem({ flexGrow: 1, flexBasis: 200 }),
+  gems: wrapRow({ gap: 24 }, { gap: 20 }),
   footer: { paddingVertical: Spacing.five, width: '100%', maxWidth: 420, alignSelf: 'center' },
 });

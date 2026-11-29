@@ -12,6 +12,7 @@ import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { searchTracks, type Track } from '@/lib/deezer';
 import { MAX_PICKS, useStore } from '@/lib/store';
+import { wrapItem, wrapRow } from '@/constants/layout';
 
 // The Treasure map, as in the web app: search Deezer on one side, and the songs land on the parchment on the other.
 // On a phone the search comes first, the map under it: while typing, the field and its results stay above the keyboard
@@ -143,10 +144,10 @@ export default function TreasureMap() {
 const styles = StyleSheet.create({
   page: { padding: Spacing.three, paddingBottom: Spacing.six, width: '100%', maxWidth: 1180, alignSelf: 'center' },
   // The search first in the source: on the left where both fit, on top where they wrap (a phone).
-  columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.five, alignItems: 'flex-start' },
+  columns: wrapRow({ gap: Spacing.five, alignItems: 'flex-start' }, { gap: Spacing.five }),
   // flexShrink: in React Native a box does not shrink below its basis unless told to (the web does by default).
-  mapSide: { flexGrow: 1.3, flexShrink: 1, flexBasis: 460, minWidth: 280, gap: Spacing.three },
-  searchSide: { flexGrow: 1, flexShrink: 1, flexBasis: 360, minWidth: 280, gap: Spacing.three },
+  mapSide: wrapItem({ flexGrow: 1.3, flexShrink: 1, flexBasis: 460, minWidth: 280, gap: Spacing.three }, { gap: Spacing.three }),
+  searchSide: wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 360, minWidth: 280, gap: Spacing.three }, { gap: Spacing.three }),
   foot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   // The focus is shown by the field itself, in the app's violet, not by the browser's default ring.
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 16, borderWidth: 1.5, paddingHorizontal: Spacing.three, height: 52 },

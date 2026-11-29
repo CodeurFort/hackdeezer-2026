@@ -6,6 +6,7 @@ import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { signalTotals, teachers } from '@/lib/learning';
 import { useStore } from '@/lib/store';
+import { wrapRow } from '@/constants/layout';
 
 /** Settings: nothing to fill in. What Mo has learned of the listener's ear, from what they did, and a way to start over. */
 export default function Settings() {
@@ -64,6 +65,6 @@ const styles = StyleSheet.create({
   head: { gap: Spacing.two },
   // Mo's mine: the gems lie on its dark, as in his scenes.
   panel: { backgroundColor: MINE, borderRadius: 24, padding: Spacing.four, gap: Spacing.four },
-  ear: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: Spacing.five },
+  ear: wrapRow({ alignItems: 'center', justifyContent: 'center', gap: Spacing.five }, { alignItems: 'center', gap: Spacing.four }),
   section: { gap: Spacing.three },
 });

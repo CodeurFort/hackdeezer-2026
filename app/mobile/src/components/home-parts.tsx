@@ -9,6 +9,7 @@ import { MAX_PICKS } from '@/lib/store';
 
 import { Icon } from './icon';
 import { Fonts, T } from './ui';
+import { wrapItem, wrapRow } from '@/constants/layout';
 
 // What the home shows in the browser and on a phone alike, under its top (components/home-top.tsx and .web.tsx).
 
@@ -78,11 +79,9 @@ export function Paths({ spyglass }: { spyglass: string }) {
 const styles = StyleSheet.create({
   talk: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingLeft: 6, paddingRight: 16, borderRadius: 22 },
   talkIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#A238FF' },
-  paths: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  paths: wrapRow({ gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two }, { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two }),
   path: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 340,
+    ...wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 340 }),
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,

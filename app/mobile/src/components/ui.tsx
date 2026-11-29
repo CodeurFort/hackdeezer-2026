@@ -2,6 +2,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentRef, RefObject } from 'react';
 import { Pressable, StyleSheet, Text, View, type PressableProps, type TextProps, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -29,6 +30,20 @@ export function T({
 }: TextProps & { type?: keyof typeof text; color?: ThemeColor }) {
   const theme = useTheme();
   return <Text style={[text[type], { color: theme[color] }, style]} {...rest} />;
+}
+
+/** On a phone, a screen without a bar scrolls under the status bar: this fade, the height of that bar, keeps it legible. */
+export function TopFade() {
+  const theme = useTheme();
+  const { top } = useSafeAreaInsets();
+  if (!top) return null;
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={[theme.background, `${theme.background}00`]}
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + Spacing.two }}
+    />
+  );
 }
 
 /** Fades a tab screen's bottom edge into the tab bar, which has the same color, so no band separates them. */

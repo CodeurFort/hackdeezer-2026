@@ -21,6 +21,7 @@ import { layer } from '@/lib/priorities';
 import { agentRecap, buildRecap } from '@/lib/recap';
 import { engineConfigured, recommendMix } from '@/lib/recommend';
 import { MIN_PICKS, useStore } from '@/lib/store';
+import { wrapItem, wrapRow } from '@/constants/layout';
 
 const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
 
@@ -219,17 +220,17 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: Spacing.three },
   digging: { alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four },
   // The mosaic and the title on the left, Play and Save on the right; on a phone they wrap under them and share the width.
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: Spacing.three, paddingTop: Spacing.three },
-  headMain: { flexGrow: 1000, flexShrink: 1, flexBasis: 320, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  head: wrapRow({ alignItems: 'flex-end', gap: Spacing.three, paddingTop: Spacing.three }, { gap: Spacing.three, paddingTop: Spacing.three }),
+  headMain: { ...wrapItem({ flexGrow: 1000, flexShrink: 1, flexBasis: 320 }), flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   headText: { flex: 1, minWidth: 0, gap: Spacing.one },
   h1: { fontSize: 40, lineHeight: 44, letterSpacing: -1 },
   // 200 px: room for "Save to Deezer" on one line.
-  playAll: { flexGrow: 1, flexBasis: 200 },
+  playAll: wrapItem({ flexGrow: 1, flexBasis: 200 }),
   section: { paddingTop: Spacing.five, paddingBottom: Spacing.three },
   // Three across where they fit (the web app's known list), one under the other on a phone.
-  known: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.three },
-  knownItem: { flexGrow: 1, flexShrink: 1, flexBasis: 320 },
-  gems: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
+  known: wrapRow({ marginHorizontal: -Spacing.three }, { marginHorizontal: -Spacing.three }),
+  knownItem: wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 320 }),
+  gems: wrapRow({ gap: 24 }, { gap: 20 }),
   others: { alignSelf: 'center', minWidth: 240, marginTop: Spacing.four },
   remix: { paddingTop: Spacing.five, gap: Spacing.two, width: '100%', maxWidth: 640, alignSelf: 'center' },
   input: { minHeight: 50, borderRadius: 25, paddingHorizontal: Spacing.four, fontSize: 16 },

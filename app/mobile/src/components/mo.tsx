@@ -9,6 +9,7 @@ import { Spacing } from '@/constants/theme';
 import type { Pose as MascotPose } from '@/lib/mascot';
 
 import { Mascot } from './mascot';
+import { KeymotionWord } from './keymotion-word';
 import { T } from './ui';
 
 // Mo, the mole: the Keymotion mascot. He shows up when he is doing something for the listener (docs/marque.md):
@@ -232,9 +233,7 @@ export function MoIntro() {
           onReady={() => setReady(true)}
           style={{ borderRadius: 28, overflow: 'hidden' }}
         />
-        <T type="title" style={{ fontSize: 40, lineHeight: 46, letterSpacing: -0.8 }}>
-          Keymotion
-        </T>
+        <KeymotionWord size={46} />
         <T color="textSecondary" style={{ textAlign: 'center', maxWidth: 320 }}>
           Mo digs under the style of the songs you love, down to the artists just starting out.
         </T>

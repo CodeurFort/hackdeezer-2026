@@ -11,6 +11,7 @@ import { useStore } from '@/lib/store';
 
 import { Icon } from './icon';
 import { Fonts, T } from './ui';
+import { wrapItem, wrapRow } from '@/constants/layout';
 
 // A found gem, ported from the web app's mix (app/web/src/screens/MixScreen.tsx and styles.css, .gem): an emerging
 // artist's card with the crystal gradient as a cut edge (the crystal belongs to emerging artists only), the tag on the
@@ -150,17 +151,17 @@ export function GemCard({ track, queue, index = 0, wide = false }: { track: Trac
 const styles = StyleSheet.create({
   // Two cards side by side where both fit, one per row on a phone: the room decides, never a width read from the
   // window (the web build renders on the server first).
-  slot: { flexGrow: 1, flexShrink: 1, flexBasis: 440, minWidth: 280 },
-  slotWide: { flexBasis: '100%' },
+  slot: wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 440, minWidth: 280 }),
+  slotWide: wrapItem({ flexBasis: '100%' }),
   // flexGrow keeps the content's height as the basis; the edge and the stone stretch to the tallest card of the row.
   edge: { flexGrow: 1, borderRadius: 28, padding: 1.5 },
   // The cover beside the text where the card is wide enough, above it on a phone (it wraps and fills the width).
   // Grow factors stay at 1 or more: below 1, CSS flexbox hands out only part of the free space (the web build).
   // alignContent stretch: React Native's default (flex-start) would leave the text column at its own height, and
   // Support could not reach the foot of a card stretched to the height of the one beside it.
-  inner: { flexGrow: 1, borderRadius: 26.5, padding: 18, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch', gap: 22 },
-  coverSide: { flexGrow: 9, flexShrink: 1, flexBasis: 180, minWidth: 160 },
-  coverWide: { flexGrow: 6.2, maxWidth: 420 },
+  inner: wrapRow({ flexGrow: 1, borderRadius: 26.5, padding: 18, alignContent: 'stretch', gap: 22 }, { flexGrow: 1, borderRadius: 26.5, padding: 16, gap: 18 }),
+  coverSide: wrapItem({ flexGrow: 9, flexShrink: 1, flexBasis: 180, minWidth: 160 }),
+  coverWide: wrapItem({ flexGrow: 6.2, maxWidth: 420 }),
   cover: { width: '100%', aspectRatio: 1, borderRadius: 18, overflow: 'hidden', backgroundColor: '#09070D' },
   coverImage: { width: '100%', height: '100%' },
   tag: {
@@ -187,7 +188,7 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.94 }] },
   progress: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
   progressFill: { width: '100%', height: '100%', backgroundColor: '#C995FF', transformOrigin: 'left' },
-  textSide: { flexGrow: 10, flexShrink: 1, flexBasis: 220, minWidth: 200, gap: 6 },
+  textSide: wrapItem({ flexGrow: 10, flexShrink: 1, flexBasis: 220, minWidth: 200, gap: 6 }, { gap: 6 }),
   artist: { marginTop: 2 },
   artistWide: { marginTop: 2, fontSize: 38, lineHeight: 42, letterSpacing: -0.9 },
   song: { fontSize: 16.5 },

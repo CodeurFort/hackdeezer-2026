@@ -7,7 +7,7 @@ import { MoCalling } from '@/components/mo-calling';
 import { PicksFrame, useFloatingSpace } from '@/components/picks-bar';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
-import { T } from '@/components/ui';
+import { T, TopFade } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { chartTracks } from '@/lib/deezer';
@@ -43,7 +43,7 @@ export default function Home() {
   return (
     <View style={{ flex: 1 }}>
       <PicksFrame>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.page, { paddingBottom: floating }]}>
+      <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.page, { paddingBottom: floating }]}>
         {/* The top of the home: the web app's opening in the browser, Eugene's Your mix banner on a phone (components/home-top). */}
         <HomeTop />
 
@@ -69,6 +69,8 @@ export default function Home() {
         })}
       </ScrollView>
       </PicksFrame>
+      {/* The page scrolls under the status bar: a fade keeps the clock legible. */}
+      <TopFade />
       {ringing && <MoCalling onAnswer={answer} onDecline={decline} />}
     </View>
   );

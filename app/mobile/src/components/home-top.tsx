@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Gradients, Spacing } from '@/constants/theme';
 import { markCallOffered } from '@/lib/mo-call';
@@ -8,6 +9,7 @@ import { MIN_PICKS, useStore } from '@/lib/store';
 
 import { Paths } from './home-parts';
 import { Icon } from './icon';
+import { KeymotionWord } from './keymotion-word';
 import { Mascot } from './mascot';
 import { Fonts, T } from './ui';
 
@@ -45,10 +47,15 @@ function mixLine(tracks: { emerging?: boolean }[]) {
 
 export function HomeTop() {
   const { picks, playlist, mascot } = useStore();
+  const { top } = useSafeAreaInsets();
   const ready = !!playlist || picks.length >= MIN_PICKS;
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <TalkToMoButton /> }} />
+      {/* The page opens on its name and Talk to Mo, below the status bar; both scroll away with it. */}
+      <View style={[styles.top, { paddingTop: top + Spacing.two }]}>
+        <KeymotionWord size={30} />
+        <TalkToMoButton />
+      </View>
       {/* Two buttons side by side, not one in the other: the banner opens the mix, Mo in its corner opens his wardrobe. */}
       <View style={styles.banner}>
         <LinearGradient colors={Gradients.flow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fill}>
@@ -79,6 +86,7 @@ export function HomeTop() {
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingHorizontal: Spacing.three },
   banner: { margin: Spacing.three, marginBottom: Spacing.three, borderRadius: 24, overflow: 'hidden' },
   fill: { padding: Spacing.four, minHeight: 188, justifyContent: 'flex-end' },
   pressed: { backgroundColor: 'rgba(12,5,22,0.14)' },

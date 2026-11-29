@@ -8,6 +8,7 @@ import { useStore } from '@/lib/store';
 import { CoverMosaic } from './cover-mosaic';
 import { Paths, TalkToMo } from './home-parts';
 import { Icon } from './icon';
+import { KeymotionWord } from './keymotion-word';
 import { MoScene } from './mo';
 import { T } from './ui';
 
@@ -20,6 +21,10 @@ export function HomeTop() {
   const emerging = playlist?.tracks.filter((t) => t.emerging).length ?? 0;
   return (
     <>
+      {/* The page opens on its name, drawn (its t a pickaxe striking the gem of its i), and scrolls away with it. */}
+      <View style={styles.top}>
+        <KeymotionWord size={30} />
+      </View>
       {/* What Keymotion does, said once, with Mo at work: the same line as the web app's opening. */}
       <View style={styles.hero}>
         <View style={styles.heroMo}>
@@ -62,6 +67,7 @@ export function HomeTop() {
 }
 
 const styles = StyleSheet.create({
+  top: { paddingHorizontal: Spacing.three, paddingTop: Spacing.three },
   hero: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.four, padding: Spacing.three, paddingTop: Spacing.two },
   heroMo: { flexGrow: 1, flexShrink: 1, flexBasis: 220, maxWidth: 280, minWidth: 160 },
   heroText: { flexGrow: 2, flexShrink: 1, flexBasis: 300, gap: Spacing.two },
