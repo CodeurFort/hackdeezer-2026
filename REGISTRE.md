@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### L'iPhone sans aucun compte (4 h 33 – 5 h 06)
+
+- **Retour d'Aurian** : « j'arrive pas à me co sur Apple, ça me demande un login ».
+- **Le chemin sans compte** : Expo Go ouvre l'appli directement depuis le Mac (`exp://<adresse du Mac sur le Wi-Fi>:8081`), sans login Expo ni compte développeur Apple ; il faut seulement Expo Go (App Store, gratuit) et le même Wi-Fi. Un QR code est affiché sur l'écran du Mac, à viser avec l'appareil photo de l'iPhone.
+- **Vérifié** : le Mac sert l'appli sur le Wi-Fi à un iPhone (manifeste anonyme, SDK 58) ; le paquet iOS est déjà préparé (9,3 Mo en 11 s, le téléphone le charge plus vite) ; le moteur répond aussi par le Wi-Fi ; le QR code est lu par Vision, le lecteur d'Apple (le même que l'appareil photo de l'iPhone) : `exp://192.168.16.149:8081`.
+- Si c'est l'App Store qui demande l'identifiant Apple (pour installer Expo Go), c'est le compte Apple d'Aurian : personne d'autre ne peut le taper.
+
 ### L'APK Android est prêt ; le moteur sort du dossier temporaire (4 h 28 – 4 h 32)
 
 - **L'APK** : le build EAS est fini, [le lien de l'APK](https://expo.dev/artifacts/eas/mog0dqo87fmHLOtDCVWMVRj-4JP07aACwne3qKEkRQU.apk) (à ouvrir sur le téléphone Android). Il suit le canal `preview` comme l'iPhone dans Expo Go.
