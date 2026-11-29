@@ -363,10 +363,10 @@ function Call({ onGo, onClose }: Props) {
                   ? 'He only has his ears. Allow the microphone in your browser, then call again.'
                   : 'He only has his ears. Allow the microphone for this app in your phone’s settings, then call again.'
                 : failure === 'not-installed'
-                  ? 'His line is not set up on this engine yet.'
+                  ? 'Live calls aren’t set up for this build.'
                   : failure === 'offline'
                     ? 'His line goes through the internet: check the phone’s connection, then call again.'
-                    : 'Check that the Keymotion engine is running, then call again.'}
+                    : 'Connect to the same Wi-Fi as Mo’s call server, then try again.'}
             </T>
             {__DEV__ && !!detail && (
               <T type="small" color="textSecondary" style={styles.center}>

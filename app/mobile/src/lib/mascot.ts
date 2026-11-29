@@ -7,7 +7,7 @@ export const CANVAS = 1024;
 export const ACCESSORY_CANVAS = 256;
 
 export type Pose = 'sorting' | 'tunnel' | 'telescope' | 'map';
-export type Slot = 'head' | 'face' | 'neck';
+export type Slot = 'head' | 'face';
 /** Where an accessory's centre goes, in pixels of the 1024 canvas, with its tilt in degrees and its scale. */
 type Anchor = { x: number; y: number; rotate: number; scale: number };
 
@@ -46,31 +46,26 @@ export const ACCESSORIES = {
   crown: { name: 'Crown', slot: 'head', image: require('../../assets/mascot/accessories/crown.png') },
   glasses: { name: 'Glasses', slot: 'face', image: require('../../assets/mascot/accessories/glasses.png') },
   shades: { name: 'Shades', slot: 'face', image: require('../../assets/mascot/accessories/shades.png') },
-  scarf: { name: 'Scarf', slot: 'neck', image: require('../../assets/mascot/accessories/scarf.png') },
 } satisfies Record<string, { name: string; slot: Slot; image: number }>;
 
 // Where each accessory goes on Mo, pose by pose, read on the art (29 November): the hat stands on the headphone band,
-// the glasses span both eyes and tilt with the face, the scarf's loop sits under the chin.
+// the glasses span both eyes and tilt with the face.
 export const ANCHORS: Record<Pose, Record<Slot, Anchor>> = {
   sorting: {
     head: { x: 432.9, y: 117.6, rotate: -14.7, scale: 0.93 },
     face: { x: 542.5, y: 391.3, rotate: -10.7, scale: 1.34 },
-    neck: { x: 523.2, y: 664.4, rotate: -5.4, scale: 1.19 },
   },
   tunnel: {
     head: { x: 523.2, y: 131.3, rotate: -4.0, scale: 0.86 },
     face: { x: 615.6, y: 432.1, rotate: 0.0, scale: 1.24 },
-    neck: { x: 609.2, y: 654.5, rotate: 0.0, scale: 1.11 },
   },
   telescope: {
     head: { x: 368.4, y: 135.8, rotate: -13.7, scale: 0.87 },
     face: { x: 452.2, y: 419.2, rotate: -9.7, scale: 1.26 },
-    neck: { x: 441.5, y: 642.7, rotate: -4.9, scale: 1.13 },
   },
   map: {
     head: { x: 437.6, y: 123.0, rotate: -13.9, scale: 0.86 },
     face: { x: 548.5, y: 419.2, rotate: -9.9, scale: 1.24 },
-    neck: { x: 502.1, y: 615.7, rotate: -5.0, scale: 1.11 },
   },
 };
 

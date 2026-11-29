@@ -2,7 +2,7 @@
   "expo": {
     "name": "Keymotion",
     "slug": "keymotion",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "keymotion",
@@ -12,6 +12,7 @@
       "bundleIdentifier": "com.keymotion.app"
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#0C0516",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -72,6 +73,7 @@
       "policy": "appVersion"
     },
     "updates": {
+      "enabled": false,
       "url": "https://u.expo.dev/cd5aa1c3-c7b1-49fc-a98c-0cd622b7dc6a"
     }
   }

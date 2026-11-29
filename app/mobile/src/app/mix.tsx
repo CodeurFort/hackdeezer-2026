@@ -14,6 +14,7 @@ import { Button, Fonts, T } from '@/components/ui';
 import { Gradients, Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
+import { publicPreview } from '@/lib/api';
 import { formatFans, type Track } from '@/lib/deezer';
 import { agentRecap, buildRecap } from '@/lib/recap';
 import { bassIsAReason } from '@/lib/emerging';
@@ -320,7 +321,7 @@ function Feed({ tracks, retry, retrying }: { tracks: Track[]; retry: () => void;
               const { artist } = track;
               const active = page.key === playingKey;
               const comparing = active && hearing;
-              const bassReason = bassIsAReason(track);
+              const bassReason = !publicPreview && bassIsAReason(track);
               const showGoal = showArtistGoal(track.emerging, liked[track.id], !!supports[artist.id]);
               // On one of the listener's own songs: what it shares with the others, in the engine's words.
               const vein = (playlist?.veine ?? []).filter((v) => v.phrase && v.chez.includes(track.id)).slice(0, 2).map((v) => v.phrase[0].toUpperCase() + v.phrase.slice(1));

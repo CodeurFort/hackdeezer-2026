@@ -1,4 +1,4 @@
-import { apiUrl } from './api';
+import { apiUrl, publicPreview } from './api';
 import { formatFans, type Artist, type Track } from './deezer';
 import type { VeinTrait } from './recommend';
 import { recapPicks, sharedVein, spokenLine, type RecapKind, type Signals } from './signals';
@@ -29,6 +29,7 @@ const LINE: Record<RecapKind, (t: Track) => string> = {
  * The first call starts the job and gives null; calling again with the same slides gives the result once it is ready, about 20 s later.
  */
 export async function agentRecap(slides: Slide[]): Promise<Slide[] | null> {
+  if (publicPreview) return null;
   try {
     const res = await fetch(apiUrl('recap'), { method: 'POST', body: JSON.stringify({ slides }) });
     const answer = await res.json();

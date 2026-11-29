@@ -12,7 +12,6 @@ import { useStore } from '@/lib/store';
 const SLOTS: { slot: Slot; label: string }[] = [
   { slot: 'head', label: 'Head' },
   { slot: 'face', label: 'Face' },
-  { slot: 'neck', label: 'Neck' },
 ];
 
 /** Dress Mo: a coat, and one accessory per slot. Every pose can be previewed, which also checks the anchors. */

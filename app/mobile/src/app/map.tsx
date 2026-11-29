@@ -40,6 +40,7 @@ export default function TreasureMap() {
   }, [text]);
   const results = useAsync(query.length >= 2 ? `search:${query}` : null, () => searchTracks(query));
   const full = picks.length >= MAX_PICKS;
+  const playable = results.data?.filter((t) => t.preview);
 
   const row = (t: Track) => {
     const picked = picks.some((p) => p.id === t.id);
@@ -83,7 +84,7 @@ export default function TreasureMap() {
           {!(PHONE && focused) && (
             <View style={{ gap: Spacing.two }}>
               <T type="title">Pick up to {MAX_PICKS} songs you love</T>
-              <T color="textSecondary">One is enough. Mo listens to what lies under the style: the chords, the bass, the rhythm, the tempo.</T>
+              <T color="textSecondary">One is enough. Mo listens for what they share beneath the style.</T>
             </View>
           )}
           <View style={[styles.search, { backgroundColor: theme.backgroundElement, borderColor: focused ? theme.accent : 'transparent' }]}>
@@ -102,37 +103,26 @@ export default function TreasureMap() {
               style={[styles.input, { color: theme.text }, NO_RING]}
             />
           </View>
-          {/* On a phone the map and its Dig are under the results: what is on the map, and Dig, stay in reach above the keyboard. */}
-          {PHONE && picks.length > 0 && (
-            <View style={styles.reach}>
-              <T type="small" color="textSecondary" style={{ flex: 1 }}>
-                {full ? 'The map is full.' : `${picks.length} of ${MAX_PICKS} songs on the map`}
-              </T>
-              <Button label="Dig" onPress={() => router.push('/mix')} style={styles.reachDig} />
-            </View>
-          )}
           {results.loading || results.error ? (
             <Status loading={results.loading} error={results.error} />
-          ) : query.length < 2 ? (
+          ) : playable?.length === 0 ? (
             <T type="small" color="textSecondary" style={styles.hint}>
-              Search Deezer, then put a song on the map.
+              No playable songs for “{query}”.
             </T>
-          ) : results.data?.length === 0 ? (
-            <T type="small" color="textSecondary" style={styles.hint}>
-              Nothing on Deezer for “{query}”.
-            </T>
-          ) : (
-            <View>{results.data?.filter((t) => t.preview).map(row)}</View>
-          )}
+          ) : playable?.length ? (
+            <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={styles.results}>
+              {playable.map(row)}
+            </ScrollView>
+          ) : null}
         </View>
         <View style={styles.mapSide}>
           <Parchment picks={picks} onRemove={togglePick} />
           <View style={styles.foot}>
-            <T type="small" color="textSecondary" style={{ flex: 1 }}>
-              {full ? 'The map is full.' : picks.length ? `${picks.length} of ${MAX_PICKS} songs on the map` : 'No song on the map yet'}
+            <T type="small" color="textSecondary" style={styles.caption} accessibilityLiveRegion="polite">
+              {full ? `${MAX_PICKS} songs picked. Remove one to swap it.` : picks.length ? `${picks.length} of ${MAX_PICKS} songs picked` : 'Add a song to start digging.'}
             </T>
             {/* The mix opens as Eugene's feed (one song per screen, played as you scroll): a tester's favourite. */}
-            <Button label="Dig" disabled={picks.length === 0} onPress={() => router.push('/mix')} style={{ minWidth: 140 }} />
+            <Button label="Dig for my mix" disabled={picks.length === 0} onPress={() => router.push('/mix')} style={styles.dig} />
           </View>
         </View>
 
@@ -148,13 +138,14 @@ const styles = StyleSheet.create({
   // flexShrink: in React Native a box does not shrink below its basis unless told to (the web does by default).
   mapSide: wrapItem({ flexGrow: 1.3, flexShrink: 1, flexBasis: 460, minWidth: 280, gap: Spacing.three }, { gap: Spacing.three }),
   searchSide: wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 360, minWidth: 280, gap: Spacing.three }, { gap: Spacing.three }),
-  foot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  foot: { gap: Spacing.two },
+  caption: { textAlign: 'center' },
+  dig: { minHeight: 56, borderRadius: 28 },
   // The focus is shown by the field itself, in the app's violet, not by the browser's default ring.
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 16, borderWidth: 1.5, paddingHorizontal: Spacing.three, height: 52 },
   input: { flex: 1, height: '100%', fontSize: 16 },
   hint: { paddingVertical: Spacing.three },
-  reach: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  reachDig: { minHeight: 40, minWidth: 96, paddingHorizontal: Spacing.three },
+  results: { maxHeight: 230, flexGrow: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
   rowCover: { width: 52, height: 52, borderRadius: 8 },
   pick: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

@@ -19,7 +19,7 @@ export const MINI_PLAYER_HEIGHT = 60;
  */
 export function MiniPlayer({ floating, above = 0, target }: { floating?: boolean; above?: number; target?: RefObject<ComponentRef<typeof View> | null> }) {
   const theme = useTheme();
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, left, right } = useSafeAreaInsets();
   const { current, playing, promo, togglePlay } = useStore();
   if (!current) return null;
 
@@ -27,7 +27,7 @@ export function MiniPlayer({ floating, above = 0, target }: { floating?: boolean
     <View
       style={[
         styles.bar,
-        floating && [styles.floating, { bottom: bottom + Spacing.two + above, backgroundColor: theme.backgroundSelected }],
+        floating && [styles.floating, { left: left + Spacing.one, right: right + Spacing.one, bottom: bottom + Spacing.two + above, backgroundColor: theme.backgroundSelected }],
       ]}>
       {floating && target && (
         <>
@@ -65,8 +65,6 @@ const styles = StyleSheet.create({
   floating: {
     flex: 0,
     position: 'absolute',
-    left: Spacing.three,
-    right: Spacing.three,
     height: MINI_PLAYER_HEIGHT,
     borderRadius: 16,
     overflow: 'hidden',

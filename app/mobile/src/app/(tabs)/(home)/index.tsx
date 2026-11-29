@@ -11,7 +11,7 @@ import { T, TopFade } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { chartTracks } from '@/lib/deezer';
-import { callOffered, markCallOffered, sinceStart } from '@/lib/mo-call';
+import { callOffered, markCallOffered, moCallConfigured, sinceStart } from '@/lib/mo-call';
 import { useStore } from '@/lib/store';
 
 const RING_AFTER = 45000;
@@ -26,7 +26,7 @@ export default function Home() {
   const [ringing, setRinging] = useState(false);
   const focused = useIsFocused();
   useEffect(() => {
-    if (!focused || playing || callOffered()) return;
+    if (!moCallConfigured || !focused || playing || callOffered()) return;
     const id = setTimeout(() => !callOffered() && setRinging(true), Math.max(4000, RING_AFTER - sinceStart()));
     return () => clearTimeout(id);
   }, [focused, playing]);

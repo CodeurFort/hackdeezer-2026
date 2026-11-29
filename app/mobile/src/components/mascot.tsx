@@ -6,7 +6,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { ACCESSORIES, ACCESSORY_CANVAS, ANCHORS, CANVAS, SKINS, type Look, type Pose, type Slot } from '@/lib/mascot';
 import { useStore } from '@/lib/store';
 
-const SLOTS: Slot[] = ['neck', 'face', 'head'];
+const SLOTS: Slot[] = ['face', 'head'];
 
 /** Mo in one pose, wearing the listener's look (or `look`), breathing slowly (still when motion is reduced). */
 export function Mascot({ pose, size, look, style, still, label = 'Mo, the mole' }: { pose: Pose; size: number; look?: Look; style?: ViewStyle; still?: boolean; label?: string }) {

@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
 import { MAX_PICKS, MIN_PICKS, useStore } from '@/lib/store';
@@ -41,11 +42,12 @@ export function PicksFrame({ children }: { children: ReactNode }) {
 /** Floats over the bottom of the list, blurring the rows under it, and opens the mix once a song is picked. */
 function PicksBar({ target }: { target: RefObject<ComponentRef<typeof View> | null> }) {
   const { picks, current } = useStore();
+  const { left, right } = useSafeAreaInsets();
   if (picks.length < MIN_PICKS) return null;
   const missing = MIN_PICKS - picks.length;
 
   return (
-    <View style={[styles.bar, { bottom: Spacing.two + playerSpace(!!current) }]}>
+    <View style={[styles.bar, { left: left + Spacing.one, right: right + Spacing.one, bottom: Spacing.two + playerSpace(!!current) }]}>
       <Backdrop target={target} />
       <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']} style={StyleSheet.absoluteFill} />
       <T type="small" numberOfLines={2} style={{ flex: 1 }}>
@@ -63,8 +65,6 @@ function PicksBar({ target }: { target: RefObject<ComponentRef<typeof View> | nu
 const styles = StyleSheet.create({
   bar: {
     position: 'absolute',
-    left: Spacing.three,
-    right: Spacing.three,
     height: BAR_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',

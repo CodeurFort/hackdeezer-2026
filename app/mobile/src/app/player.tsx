@@ -9,6 +9,7 @@ import { SupportBlock } from '@/components/support-block';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { publicPreview } from '@/lib/api';
 import { bassIsAReason } from '@/lib/emerging';
 import { useStore } from '@/lib/store';
 
@@ -117,7 +118,7 @@ export default function Player() {
       )}
 
       {/* Only when the bass is one of the reasons for this track (lib/emerging.ts): otherwise a button for nothing. */}
-      {track.emerging && mine && (bassIsAReason(track) || hearing) && (
+      {!publicPreview && track.emerging && mine && (bassIsAReason(track) || hearing) && (
         <View style={{ gap: Spacing.two }}>
           <Button secondary label={hearing ? 'Stop' : 'Compare the bass lines'} onPress={() => (hearing ? togglePlay() : compareBass(track))} />
           <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>

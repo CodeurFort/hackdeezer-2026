@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { markCallOffered } from '@/lib/mo-call';
+import { markCallOffered, moCallConfigured } from '@/lib/mo-call';
 import { MAX_PICKS } from '@/lib/store';
 
 import { Icon } from './icon';
@@ -16,6 +16,7 @@ import { wrapItem, wrapRow } from '@/constants/layout';
 /** A call with Mo, who helps choose how to dig. */
 export function TalkToMo() {
   const theme = useTheme();
+  if (!moCallConfigured) return null;
   return (
     <Pressable
       accessibilityRole="button"

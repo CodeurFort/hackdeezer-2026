@@ -46,7 +46,7 @@ type Store = Saved & {
   current: Track | null;
   playing: boolean;
   /** The preview's sound as it plays, for the Your mix banner's veins; returns how to stop listening. */
-  listenToPreviewSamples: (receive: (sample: AudioSample) => void) => () => void;
+  listenToPreviewSamples: (receive: (sample: AudioSample, volume: number) => void) => () => void;
   promo: { track: Track; text: string } | null;
   play: (t: Track, queue?: Track[], mix?: boolean) => void;
   /** The chapter card isn't a song and must not show the previous song in the mini-player. */
@@ -98,10 +98,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Android gates in-app playback sampling behind the existing audio permission. Never prompt here.
       if (Platform.OS === 'android' && !(await getRecordingPermissionsAsync()).granted) return;
       if (stopped || player.current !== p) return;
-      subscription = p.addListener('audioSampleUpdate', receive);
+      subscription = p.addListener('audioSampleUpdate', (sample) => receive(sample, p.volume));
       p.setAudioSamplingEnabled(true);
     };
-    void enable().catch(() => subscription?.remove()); // A missing visualizer must not affect playback.
+    void enable().catch(() => {
+      subscription?.remove();
+      subscription = undefined;
+    });
     return () => {
       stopped = true;
       subscription?.remove();

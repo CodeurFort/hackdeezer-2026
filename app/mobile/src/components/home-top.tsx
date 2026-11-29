@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Gradients, Spacing } from '@/constants/theme';
-import { markCallOffered } from '@/lib/mo-call';
+import { markCallOffered, moCallConfigured } from '@/lib/mo-call';
 import { MIN_PICKS, useStore } from '@/lib/store';
 
 import { Paths } from './home-parts';
@@ -61,7 +61,7 @@ export function HomeTop() {
       {/* The page opens on its name and Talk to Mo, below the status bar; both scroll away with it. */}
       <View style={[styles.top, { paddingTop: statusBar + Spacing.two }]}>
         <KeymotionWord size={30} />
-        <TalkToMoButton />
+        {moCallConfigured && <TalkToMoButton />}
       </View>
       {/* Two buttons side by side, not one in the other: the banner opens the mix, Mo in its corner opens his wardrobe. */}
       <View style={styles.banner}>
