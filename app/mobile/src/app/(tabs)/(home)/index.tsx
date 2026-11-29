@@ -1,7 +1,7 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { CoverMosaic } from '@/components/cover-mosaic';
 import { Icon } from '@/components/icon';
 import { MINE, MoScene, MoStill, type Pose } from '@/components/mo';
 import { PicksBar } from '@/components/picks-bar';
@@ -72,7 +72,7 @@ export default function Home() {
           <Path
             pose="spyglass"
             title="Spyglass"
-            line="Mo looks far through everything you loved, then digs a tunnel to artists you have never heard."
+            line="Mo looks through the songs you liked on Deezer, then digs a tunnel to artists you have never heard."
             label="Mo, the mole, looking far through a brass spyglass"
             onPress={() => router.push('/explore')}
           />
@@ -84,11 +84,7 @@ export default function Home() {
             accessibilityLabel="Open your mix"
             onPress={() => router.push('/playlist')}
             style={({ pressed }) => [styles.mix, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.85 }]}>
-            <View style={styles.mosaic}>
-              {playlist.tracks.slice(0, 4).map((t) => (
-                <Image key={t.id} source={t.album.cover_medium} style={styles.tile} />
-              ))}
-            </View>
+            <CoverMosaic tracks={playlist.tracks} size={72} radius={12} />
             <View style={{ flex: 1, gap: Spacing.one }}>
               <T type="heading">Your mix</T>
               <T type="small" color="textSecondary">
@@ -147,7 +143,5 @@ const styles = StyleSheet.create({
   },
   pose: { width: 104, height: 104, borderRadius: 18, backgroundColor: MINE, alignItems: 'center', justifyContent: 'center' },
   mix: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginHorizontal: Spacing.three, marginTop: Spacing.two, padding: Spacing.two, paddingRight: Spacing.three, borderRadius: 20 },
-  mosaic: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' },
-  tile: { width: 36, height: 36 },
   section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },
 });

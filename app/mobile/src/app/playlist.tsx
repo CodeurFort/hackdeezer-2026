@@ -1,12 +1,13 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { CoverMosaic } from '@/components/cover-mosaic';
+import { GemCard } from '@/components/gem-card';
 import { MiniPlayer } from '@/components/mini-player';
 import { MoEmpty, MoScene } from '@/components/mo';
+import { SaveToDeezer } from '@/components/save-to-deezer';
 import { Status } from '@/components/status';
-import { SupportBlock } from '@/components/support-block';
 import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -65,17 +66,10 @@ export default function Playlist() {
   const emerging = tracks.filter((t) => t.emerging);
 
   const row = (t: Track) => (
-    <View key={t.id}>
+    <View key={t.id} style={styles.knownItem}>
       <TrackRow
         track={t}
         queue={tracks}
-        badge={
-          t.emerging && (
-            <T type="small" color="accent" style={styles.badge}>
-              EMERGING
-            </T>
-          )
-        }
         action={{
           icon: liked[t.id] ? 'heartFill' : 'heart',
           label: liked[t.id] ? 'Unlike' : 'Like',
@@ -83,88 +77,95 @@ export default function Playlist() {
           onPress: () => toggleLike(t),
         }}
       />
-      {/* Liking an emerging artist's track is the moment to offer supporting them. */}
-      {t.emerging && liked[t.id] && (
-        <View style={styles.promo}>
-          <SupportBlock artist={t.artist} text={`You liked ${t.artist.name}. Help them make the next one.`} />
-        </View>
-      )}
     </View>
   );
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 120 }}>
-        {gen.loading && (
-          <View style={styles.digging}>
-            <MoScene scene="coherence" label="Mo, the mole, sorting gems of every colour into a small violet pile" />
-            <T type="heading" style={{ textAlign: 'center' }}>
-              Mo is sorting the gems
-            </T>
-            <T type="small" color="textSecondary" style={{ textAlign: 'center', maxWidth: 320 }}>
-              {picks.length === 1 ? 'He listens under your song' : `He listens under your ${picks.length} songs`}, then picks out the artists
-              whose music holds together with {picks.length === 1 ? 'it' : 'them'}.
-            </T>
-          </View>
-        )}
-        <Status loading={false} error={gen.error} />
-        {tracks.length === 0 && !gen.loading && !gen.error && (
-          <MoEmpty title="No mix yet" line={`Pick up to 3 songs you love in Search: Mo digs from there.`} />
-        )}
-        {tracks.length > 0 && (
-          <>
-            <View style={styles.header}>
-              <View style={styles.mosaic}>
-                {tracks.slice(0, 4).map((t) => (
-                  <Image key={t.id} source={t.album.cover_medium} style={styles.tile} transition={200} />
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 140 }}>
+        <View style={styles.page}>
+          {gen.loading && (
+            <View style={styles.digging}>
+              <MoScene scene="coherence" label="Mo, the mole, sorting gems of every colour into a small violet pile" />
+              <T type="heading" style={{ textAlign: 'center' }}>
+                Mo is sorting the gems
+              </T>
+              <T type="small" color="textSecondary" style={{ textAlign: 'center', maxWidth: 320 }}>
+                {picks.length === 1 ? 'He listens under your song' : `He listens under your ${picks.length} songs`}, then picks out the artists
+                whose music holds together with {picks.length === 1 ? 'it' : 'them'}.
+              </T>
+            </View>
+          )}
+          <Status loading={false} error={gen.error} />
+          {tracks.length === 0 && !gen.loading && !gen.error && (
+            <MoEmpty title="No mix yet" line={`Pick up to 3 songs you love in Search: Mo digs from there.`} />
+          )}
+          {tracks.length > 0 && (
+            <>
+              <View style={styles.head}>
+                <View style={styles.headMain}>
+                  <CoverMosaic tracks={tracks} size={120} radius={14} />
+                  <View style={styles.headText}>
+                    <T type="title" style={styles.h1}>
+                      Your mix
+                    </T>
+                    <T color="textSecondary">Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}</T>
+                    {/* No settings to fill in: Mo learns from what the listener plays, replays, likes, adds and skips. */}
+                    {ear.length > 0 && (
+                      <T type="small" color="textSecondary">
+                        Mo is learning your ear: {ear.join(' and ')} {ear.length > 1 ? 'matter' : 'matters'} most to you so far.
+                      </T>
+                    )}
+                  </View>
+                </View>
+                <Button label="Play" onPress={() => play(tracks[0], tracks)} style={styles.playAll} />
+                <SaveToDeezer
+                  tracks={tracks}
+                  title={`Keymotion: inspired by ${(playlist?.seeds ?? []).map((p) => p.artist.name).slice(0, 3).join(', ')}`}
+                  description={`Your songs, then emerging artists Mo, the mole, found under their style: ${emerging.map((t) => t.artist.name.trim()).join(', ')}.`}
+                  style={styles.playAll}
+                />
+              </View>
+
+              <T type="heading" style={styles.section}>
+                Names you know
+              </T>
+              <View style={styles.known}>{popular.map(row)}</View>
+
+              <T type="heading" style={styles.section}>
+                Artists you should
+              </T>
+              <View style={styles.gems} accessibilityLabel={`${emerging.length} emerging artists in your vein`}>
+                {emerging.map((t, i) => (
+                  <GemCard key={t.id} track={t} queue={tracks} index={i} />
                 ))}
               </View>
-              <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
-                Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
-              </T>
-              <Button label="Play" onPress={() => play(tracks[0], tracks)} style={{ alignSelf: 'stretch' }} />
-              {/* No settings to fill in: Mo learns from what the listener plays, replays, likes, adds and skips. */}
-              {ear.length > 0 && (
-                <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
-                  Mo is learning your ear: {ear.join(' and ')} {ear.length > 1 ? 'matter' : 'matters'} most to you so far.
+
+              <View style={styles.remix}>
+                <T type="small" color="textSecondary">
+                  Tell Keymotion what to change
                 </T>
-              )}
-            </View>
+                <TextInput
+                  value={command}
+                  onChangeText={setCommand}
+                  onSubmitEditing={remix}
+                  placeholder="Keep this bass, try something slower"
+                  placeholderTextColor={theme.textSecondary}
+                  returnKeyType="go"
+                  style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+                />
+                <Button label={remixing ? 'Remixing…' : 'Remix'} onPress={remix} disabled={remixing || !command.trim()} />
+              </View>
 
-            <T type="heading" style={styles.section}>
-              Names you know
-            </T>
-            {popular.map(row)}
-
-            <T type="heading" style={styles.section}>
-              Artists you should
-            </T>
-            {emerging.map(row)}
-
-            <View style={styles.remix}>
-              <T type="small" color="textSecondary">
-                Tell Keymotion what to change
-              </T>
-              <TextInput
-                value={command}
-                onChangeText={setCommand}
-                onSubmitEditing={remix}
-                placeholder="Keep this bass, try something slower"
-                placeholderTextColor={theme.textSecondary}
-                returnKeyType="go"
-                style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
-              />
-              <Button label={remixing ? 'Remixing…' : 'Remix'} onPress={remix} disabled={remixing || !command.trim()} />
-            </View>
-
-            <View style={styles.footer}>
-              <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
-                {emerging.length} emerging artists in this mix. See who they are.
-              </T>
-              <Button label="Watch the recap" onPress={() => router.push('/recap')} />
-            </View>
-          </>
-        )}
+              <View style={styles.footer}>
+                <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
+                  {emerging.length} emerging artists in this mix. See who they are.
+                </T>
+                <Button label="Watch the recap" onPress={() => router.push('/recap')} />
+              </View>
+            </>
+          )}
+        </View>
       </ScrollView>
       <MiniPlayer floating />
     </View>
@@ -172,14 +173,22 @@ export default function Playlist() {
 }
 
 const styles = StyleSheet.create({
-  header: { alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
-  digging: { alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
-  mosaic: { width: 200, height: 200, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' },
-  tile: { width: 100, height: 100 },
-  section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },
-  badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  promo: { marginHorizontal: Spacing.three, marginBottom: Spacing.two },
-  footer: { padding: Spacing.four, gap: Spacing.three },
-  remix: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, gap: Spacing.two },
+  // Centred on a large screen, at the web app's width; the room decides the columns, never a width read from the window.
+  page: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: Spacing.three },
+  digging: { alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four },
+  // The mosaic and the title on the left, Play and Save on the right; on a phone they wrap under them and share the width.
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: Spacing.three, paddingTop: Spacing.three },
+  headMain: { flexGrow: 1000, flexShrink: 1, flexBasis: 320, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  headText: { flex: 1, minWidth: 0, gap: Spacing.one },
+  h1: { fontSize: 40, lineHeight: 44, letterSpacing: -1 },
+  // 200 px: room for "Save to Deezer" on one line.
+  playAll: { flexGrow: 1, flexBasis: 200 },
+  section: { paddingTop: Spacing.five, paddingBottom: Spacing.three },
+  // Three across where they fit (the web app's known list), one under the other on a phone.
+  known: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.three },
+  knownItem: { flexGrow: 1, flexShrink: 1, flexBasis: 320 },
+  gems: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
+  remix: { paddingTop: Spacing.five, gap: Spacing.two, width: '100%', maxWidth: 640, alignSelf: 'center' },
   input: { minHeight: 50, borderRadius: 25, paddingHorizontal: Spacing.four, fontSize: 16 },
+  footer: { paddingVertical: Spacing.four, gap: Spacing.three, width: '100%', maxWidth: 640, alignSelf: 'center' },
 });

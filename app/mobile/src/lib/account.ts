@@ -66,6 +66,13 @@ export async function connectDeezer(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Writes these tracks, in this order, as a new playlist in the listener's Deezer account (Maxence's
+ * POST /compte/playlist). Each call creates a new playlist: the caller remembers what it already wrote.
+ */
+export const savePlaylist = (title: string, description: string, ids: number[]) =>
+  call<{ id: string; lien: string }>('/compte/playlist', { titre: title, description, ids });
+
 export async function disconnectDeezer() {
   await call('/compte/deconnexion', {}).catch(() => {});
   await setSession(null);

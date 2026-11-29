@@ -137,9 +137,6 @@ class Connexion(unittest.TestCase):
         self.assertEqual(len(self.envois), 1)  # seulement la connexion
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class RetourAppli(unittest.TestCase):
     """L'appli mobile revient chez elle après la connexion, avec sa session dans l'adresse."""
@@ -173,3 +170,7 @@ class RetourAppli(unittest.TestCase):
     def test_sans_retour_la_page_spyglass(self):
         id_, _ = compte.url_connexion("")
         self.assertIsNone(compte.retour_apres(id_))
+
+
+if __name__ == "__main__":
+    unittest.main()
