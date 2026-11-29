@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### L'appli sur les téléphones : APK Android, iPhone par Expo Go (3 h 50 – 4 h 07)
+
+- **Demande d'Aurian** : rendre l'appli disponible sur iOS et Android ; pas de compte Apple Developer ; « fais-le toi-même, je suis fatigué ».
+- **Connexion au compte Expo** (`aurianebgy`) : `eas login` ne marche pas sans terminal ; par code d'appareil (`--device --non-interactive`), approuvé par Aurian dans son navigateur (son Chrome n'était pas connecté à Expo : seul lui pouvait se connecter).
+- **Fait** : projet `@aurianebgy/keymotion` créé et lié ; `expo-updates` installé et `eas update:configure` (adresse des mises à jour, version d'exécution `appVersion`, canaux `preview` et `production`) ; un APK Android lancé dans le nuage d'Expo (clé de signature créée par EAS) ; une mise à jour publiée sur le canal `preview` pour iOS et Android, que l'iPhone ouvre dans Expo Go (QR code sur le Bureau d'Aurian : `keymotion-expo-go.png`).
+- **Vérifié** : les deux manifestes de la mise à jour sont servis (200, SDK 58, « Keymotion »). **Pas vérifié** : l'ouverture sur un vrai iPhone et l'installation de l'APK (pas d'appareil ici).
+
 ### « Compare bass » seulement quand la basse est une raison (3 h 33 – 3 h 42)
 
 - **Question d'Aurian** : « pourquoi ça me demande de comparer la basse à chaque fois dans le scroll ? » Parce que le Mix montrait le bouton sur chaque artiste émergent, même choisi pour son tempo ou sa couleur (et les deux lecteurs aussi).
