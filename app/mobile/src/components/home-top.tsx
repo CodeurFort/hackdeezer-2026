@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { markCallOffered } from '@/lib/mo-call';
 import { MIN_PICKS, useStore } from '@/lib/store';
 
 import { Paths } from './home-parts';
+import { HomeVeinCanvas } from './home-vein-canvas';
 import { Icon } from './icon';
 import { KeymotionWord } from './keymotion-word';
 import { Mascot } from './mascot';
@@ -46,7 +47,8 @@ function mixLine(tracks: { emerging?: boolean }[]) {
 }
 
 export function HomeTop() {
-  const { picks, playlist, mascot } = useStore();
+  const { picks, playlist, mascot, current, playing } = useStore();
+  const focused = useIsFocused();
   const { top } = useSafeAreaInsets();
   // Below the status bar, once. On an iPhone the home's scroll view already leaves that room: in a native tab,
   // react-native-screens turns the first scroll view's insets to automatic, whatever the screen asks (measured on
@@ -63,7 +65,10 @@ export function HomeTop() {
       </View>
       {/* Two buttons side by side, not one in the other: the banner opens the mix, Mo in its corner opens his wardrobe. */}
       <View style={styles.banner}>
-        <LinearGradient colors={Gradients.flow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fill}>
+        <View style={styles.fill}>
+          <LinearGradient pointerEvents="none" colors={Gradients.flow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          {/* Eugene's veins of ore, one per layer of the skeleton, moving with the song that plays (home-vein-canvas). */}
+          {focused && <HomeVeinCanvas track={current} playing={playing} />}
           {/* A veil at the foot of the gradient keeps the words legible where it is lightest. */}
           <LinearGradient pointerEvents="none" colors={['rgba(12,5,22,0)', 'rgba(12,5,22,0.38)']} style={StyleSheet.absoluteFill} />
           <Pressable
@@ -81,9 +86,10 @@ export function HomeTop() {
           </View>
           {/* Mo's own touch area, the whole of his square and above the banner's: a tap anywhere on him dresses him. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Dress Mo" hitSlop={10} onPress={() => router.push('/mascot')} style={styles.mo}>
-            <Mascot pose={mascot.pose ?? 'telescope'} size={124} />
+            {/* Mo sits still while the veins move behind him. */}
+            <Mascot pose={mascot.pose ?? 'telescope'} size={124} still />
           </Pressable>
-        </LinearGradient>
+        </View>
       </View>
       <Paths spyglass="Mo looks through the songs you love here, then digs a tunnel to artists you have never heard." />
     </>

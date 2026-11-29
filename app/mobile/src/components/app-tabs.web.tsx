@@ -53,8 +53,8 @@ export default function AppTabs() {
         <TabTrigger name="verynext" href="/verynext" asChild>
           <TabButton icon="backing" label="Verynext" />
         </TabTrigger>
-        <TabTrigger name="settings" href="/settings" asChild>
-          <TabButton icon="tune" label="Settings" />
+        <TabTrigger name="stats" href="/stats" asChild>
+          <TabButton icon="stats" label="Stats" />
         </TabTrigger>
       </TabList>
     </Tabs>

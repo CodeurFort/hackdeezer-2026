@@ -95,6 +95,8 @@ C'est le contrat avec le code de pondération de l'équipe.
 
 ## Les priorités de l'auditeur
 
+**Depuis le 28 novembre à 23 h 15 (Aurian), il n'y a plus d'écran : les poids viennent de ce que l'auditeur fait** (`app/mobile/src/lib/learning.ts` : réécoute depuis le début, écoute longue, like, ajout à sa playlist ; quitter un titre en moins de 10 s compte contre ; un quart du poids reste réparti également), et l'appli les envoie par le même contrat (`poids`, somme 1). L'onglet Stats les montre. L'écran de classement décrit ci-dessous a été retiré ; la règle du moteur, elle, n'a pas changé.
+
 L'idée et l'écran sont de Vadim. Dans l'appli, l'écran « What should the new songs share with yours? » laisse l'auditeur classer les couches en rangées, sans lui montrer l'algorithme. Plus une rangée est haute, plus elle compte ; deux couches de la même rangée comptent autant ; une couche hors du classement vaut 0. L'appli en tire les poids par la méthode des centroïdes de rang (Barron et Barrett, 1996), dans `app/mobile/src/lib/priorities.ts` :
 
 | Classement | Poids |
@@ -144,7 +146,7 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `POST /compte/playlist` | `{"titre": "…", "description": "…", "ids": [1 à 100 ids Deezer]}` | écrit la playlist dans le compte Deezer connecté (Maxence, testé sur le compte de l'équipe), titres dans l'ordre donné : `{"id", "lien"}`. Chaque appel crée une nouvelle playlist, **publique** ; 401 sans connexion |
 | `GET /longue-vue/<id>` | | où en est la fouille (`etape`, `fait`, `total`, `favoris_total`, `pochettes`), puis `resultat` (la playlist, `trio`, `favoris`) ou `erreur` ; seule la session qui l'a lancée la lit |
 
-La même demande à `POST /playlist`, en cours ou faite il y a moins de 10 minutes, n'est calculée qu'une fois. L'appli s'en sert : elle envoie la demande dès qu'on choisit un titre, et « Create my mix » retrouve ce calcul au lieu de le recommencer.
+La même demande à `POST /playlist`, en cours ou faite il y a moins de 10 minutes, n'est calculée qu'une fois. L'appli s'en sert : elle envoie la demande dès qu'on choisit un titre, et « Create my mix » retrouve ce calcul au lieu de le recommencer. Un mix revenu sans émergent ne se garde pas : la demande suivante recalcule, avec les analyses finies entre-temps. **Le mix n'attend les analyses des candidats que 8 s** (`PLAYLIST_BUDGET_S`, Eugene, 29 novembre ; `budget_s` le change, de 1 à 60) : au bout de ce temps, il continue avec celles qui sont prêtes, s'il y en a au moins le nombre d'émergents demandés plus 2.
 
 ```bash
 curl -X POST localhost:8787/playlist -d '{"seeds": [4273247042, 3757199932, 4358409682, 4382329891, 4049283551], "commande": "garde cette basse, plus lent"}'

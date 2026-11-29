@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, getRecordingPermissionsAsync, setAudioModeAsync, type AudioPlayer, type AudioSample } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { getTrack, type Track } from './deezer';
@@ -45,6 +45,8 @@ type Store = Saved & {
   setMascot: (look: Look) => void;
   current: Track | null;
   playing: boolean;
+  /** The preview's sound as it plays, for the Your mix banner's veins; returns how to stop listening. */
+  listenToPreviewSamples: (receive: (sample: AudioSample) => void) => () => void;
   promo: { track: Track; text: string } | null;
   play: (t: Track, queue?: Track[], mix?: boolean) => void;
   /** The chapter card isn't a song and must not show the previous song in the mini-player. */
@@ -85,6 +87,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [promo, setPromo] = useState<Store['promo']>(null);
   const [hearing, setHearing] = useState<Store['hearing']>(null);
   const player = useRef<AudioPlayer | null>(null);
+  // Eugene's (29 November): the samples of the preview playing, for the banner's veins to pulse with. A phone that cannot
+  // give them shows still veins; nothing is ever asked of the listener for it.
+  const listenToPreviewSamples = useCallback<Store['listenToPreviewSamples']>((receive) => {
+    const p = player.current;
+    if (!p?.isAudioSamplingSupported) return () => {};
+    let stopped = false;
+    let subscription: ReturnType<AudioPlayer['addListener']> | undefined;
+    const enable = async () => {
+      // Android gates in-app playback sampling behind the existing audio permission. Never prompt here.
+      if (Platform.OS === 'android' && !(await getRecordingPermissionsAsync()).granted) return;
+      if (stopped || player.current !== p) return;
+      subscription = p.addListener('audioSampleUpdate', receive);
+      p.setAudioSamplingEnabled(true);
+    };
+    void enable().catch(() => subscription?.remove()); // A missing visualizer must not affect playback.
+    return () => {
+      stopped = true;
+      subscription?.remove();
+      if (subscription && player.current === p) p.setAudioSamplingEnabled(false);
+    };
+  }, []);
   const queue = useRef<Track[]>([]);
   // What the audio callbacks need to read. `turn` grows each time something new starts, so a slow step can tell it was overtaken.
   const live = useRef({ saved, current: null as Track | null, turn: 0, finished: 0, loaded: false, heard: 0, mix: false, promoHeard: false });
@@ -310,6 +333,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     current,
     playing,
+    listenToPreviewSamples,
     promo,
     play: (t, q, mix = false) => {
       haptic();

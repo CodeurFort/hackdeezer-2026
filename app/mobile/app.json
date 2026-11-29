@@ -47,7 +47,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "# Expo creates GLView through reflection.\n-keep class expo.modules.gl.GLView {\n    public <init>(android.content.Context, expo.modules.kotlin.AppContext);\n}\n# Expo's native GL code looks up flush by name.\n-keepclassmembers class expo.modules.gl.GLContext {\n    public void flush();\n}"
           }
         }
       ]

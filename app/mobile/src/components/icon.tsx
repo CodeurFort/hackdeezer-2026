@@ -22,6 +22,7 @@ const ICONS = {
   search: { ios: 'magnifyingglass', android: 'search' },
   downward: { ios: 'arrow.down', android: 'arrow_downward' },
   tune: { ios: 'slider.horizontal.3', android: 'tune' },
+  stats: { ios: 'chart.bar.xaxis', android: 'bar_chart' },
   music: { ios: 'music.note.house', android: 'home' },
   call: { ios: 'phone.fill', android: 'call' },
   edit: { ios: 'pencil', android: 'edit' },

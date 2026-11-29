@@ -9,7 +9,7 @@ POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent", 
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
                    (poids : facultatif ; une couche absente vaut 0 ; sans poids, chaque couche compte autant ;
                     n_emergents : 2 par défaut, de 1 à 10, classés du plus proche au moins proche ;
-                    budget_s : facultatif, n'attendre les analyses des candidats que ce nombre de secondes)
+                    budget_s : 8 par défaut, n'attendre les analyses des candidats que ce nombre de secondes)
 POST /prechauffer  {"ids": [ids]}                            → répond tout de suite ; en arrière-plan, analyse ces titres
                    et les candidats émergents de leurs artistes : le mix ou l'exploration qui suit les trouve prêts
 POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
@@ -56,6 +56,9 @@ from .squelette import LANGUES
 # 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
 EMERGENT_MAX = int(os.environ.get("KEYMOTION_EMERGENT_MAX", "50000"))
 N_CANDIDATS = int(os.environ.get("KEYMOTION_CANDIDATS", "16"))
+# Le mix n'attend les analyses des candidats que 8 s (Eugene, 29 novembre) : les plus lentes arrivent rarement à temps
+# pour changer les 2 émergents, et le préchauffage a déjà fait l'essentiel quand l'auditeur appuie sur « Create my mix ».
+PLAYLIST_BUDGET_S = 8
 # Les appels à Deezer en parallèle : chacun attend surtout le réseau, et deezer.appel garde le rythme de 8 par seconde.
 # Ne jamais l'appeler depuis une de ses propres tâches : elle attendrait une place qu'elle occupe.
 _reseau = ThreadPoolExecutor(8)
@@ -193,11 +196,19 @@ def route_playlist(corps):
             _playlists[cle] = (maintenant, calcul)
     if a_moi:
         try:
-            calcul.set_result(calculer_playlist(corps))
+            resultat = calculer_playlist(corps)
         except Exception as e:  # une erreur ne se garde pas : la demande suivante recommence
             with _verrou_playlists:
                 _playlists.pop(cle, None)
             calcul.set_exception(e)
+        else:
+            # Un mix sans émergent (les analyses n'étaient pas prêtes à temps) ne se garde pas non plus : la demande suivante
+            # retrouvera les analyses finies entre-temps (Eugene, 29 novembre).
+            if not any(t.get("emerging") for t in resultat["tracks"]):
+                with _verrou_playlists:
+                    if _playlists.get(cle, (None, None))[1] is calcul:
+                        del _playlists[cle]
+            calcul.set_result(resultat)
     return calcul.result()
 
 
@@ -208,8 +219,8 @@ def calculer_playlist(corps):
     # au moins proche, pour en tirer 2 au sort et varier la playlist sans sortir de la veine. Vérifié lui aussi avant Deezer.
     n_emergents = max(1, min(int(corps.get("n_emergents", 2)), 10))
     langue = _langue(corps)
-    budget = corps.get("budget_s")  # l'Exploration : mieux vaut un mix un peu moins fouillé tout de suite
-    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float)) or not 1 <= budget <= 60):
+    budget = corps.get("budget_s", PLAYLIST_BUDGET_S)  # mieux vaut un mix un peu moins fouillé tout de suite
+    if isinstance(budget, bool) or not isinstance(budget, (int, float)) or not 1 <= budget <= 60:
         raise ValueError("budget_s : un nombre de secondes entre 1 et 60")
     return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut, budget=budget)
 

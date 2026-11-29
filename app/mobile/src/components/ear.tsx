@@ -12,7 +12,7 @@ import { Icon } from './icon';
 import { T } from './ui';
 import { wrapItem, wrapRow } from '@/constants/layout';
 
-// The settings dashboard: what Mo has learned of the listener's ear (lib/learning.ts), drawn in his own world.
+// The Stats dashboard: what Mo has learned of the listener's ear (lib/learning.ts), drawn in his own world.
 // A part of a whole in five shares reads best as a waffle (ui-ux-pro-max, charts: under 5 % a pie's slices blur):
 // here, Mo's attention is 100 gems, one colour per layer of the skeleton. What each signal weighs is a diverging bar,
 // its signed value and an arrow beside it, never the colour alone. Everything moves once, on arrival, with transforms.
