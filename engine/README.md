@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `lancer(titres)` demande les analyses sans les attendre : une analyse déjà demandée n'est pas refaite, et la demande la plus récente passe devant ; `squelettes(titres)` les attend |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota, réponses gardées 10 minutes en mémoire), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 88 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le jeu de données (7), le compte Deezer (12, dont la playlist écrite par Maxence), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 118 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le jeu de données (7), le compte Deezer (12, dont la playlist écrite par Maxence), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -187,7 +187,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 88 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 118 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```

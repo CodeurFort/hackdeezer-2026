@@ -66,9 +66,22 @@ def defi(verificateur):
     return base64.urlsafe_b64encode(hashlib.sha256(verificateur.encode()).digest()).rstrip(b"=").decode()
 
 
-def url_connexion(id_session):
-    """Ouvre ou reprend la session, et renvoie (son identifiant, l'adresse de connexion Deezer)."""
+def retour_permis(adresse):
+    """L'appli mobile (Expo) demande à revenir chez elle après la connexion, avec l'identifiant de session dans l'adresse :
+    seulement vers l'appli elle-même (keymotion://, exp://) ou cet ordinateur (Expo dans le navigateur), jamais ailleurs."""
+    u = urllib.parse.urlsplit(adresse or "")
+    if u.scheme in ("keymotion", "exp", "exps"):
+        return True
+    return u.scheme in ("http", "https") and u.hostname in ("localhost", "127.0.0.1")
+
+
+def url_connexion(id_session, retour=None):
+    """Ouvre ou reprend la session, et renvoie (son identifiant, l'adresse de connexion Deezer).
+    `retour` : où renvoyer l'auditeur une fois connecté, avec sa session (l'appli mobile) ; sinon la page Spyglass."""
+    if retour is not None and not retour_permis(retour):
+        raise ErreurCompte("adresse de retour refusée")
     s = _session(id_session, creer=True)
+    s["retour"] = retour
     s["verificateur"], s["etat"], s["attente_jusqua"] = secrets.token_urlsafe(48), secrets.token_urlsafe(16), time.time() + 600
     s.pop("jetons", None)
     q = {"client_id": _identifiant(), "response_type": "code", "scope": "all", "redirect_uri": RETOUR,
@@ -120,6 +133,15 @@ def rappel(id_session, code, etat):
     statut, d = _poster(JETON, {"grant_type": "authorization_code", "client_id": _identifiant(), "code": code,
                                 "code_verifier": verificateur, "redirect_uri": RETOUR})
     _accepter(s, statut, d)
+
+
+def retour_apres(id_session):
+    """L'adresse où renvoyer l'auditeur après la connexion, sa session ajoutée ; None pour la page Spyglass."""
+    s = _session(id_session)
+    retour = s.pop("retour", None) if s else None
+    if not retour:
+        return None
+    return retour + ("&" if "?" in retour else "?") + urllib.parse.urlencode({"session": s["id"]})
 
 
 def connecte(id_session):

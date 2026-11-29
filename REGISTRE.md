@@ -4,6 +4,14 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### La connexion Deezer de Maxence dans l'appli, fusionnée (1 h 15 – 1 h 30)
+
+- **Constaté** : Maxence a poussé deux commits sur sa branche après la fusion de 0 h 25 (`b8f35ef`, `e9f9684`) : la Spyglass de l'appli peut creuser dans les titres likés sur Deezer. Même règle que pour sa première fusion : garder ce qui est positif sans changer ce qu'on construit.
+- **Repris tel quel** : `lib/account.ts` (connexion dans une fenêtre, par le serveur de la web app, puisque Deezer n'accepte que `http://localhost:3000/callback` ; session gardée sur l'appareil et envoyée dans l'en-tête `X-Keymotion-Session` ; la fouille suivie étape par étape) ; côté moteur, l'adresse de retour après la connexion, **limitée à l'appli elle-même (`keymotion://`, `exp://`) ou à cet ordinateur** (pas de redirection ouverte vers un autre site), et ses 4 tests.
+- **Fusionné à la main** : `explore.tsx`, que j'avais refait pour les cartes gemmes ; sa logique entre dans la nouvelle mise en page. L'invitation à se connecter devient une carte (« Dig from your Deezer likes »), son bouton en secondaire pour laisser Play en premier ; un moteur lancé sans clé Deezer ne montre plus de message de développeur à l'auditeur ; le texte des étapes passe au violet lisible `#C995FF` (`#A238FF` sur ce fond ne tient que 4,2:1). Sa classe de tests remise au-dessus du `if __name__ == "__main__"`.
+- **Vérifié** : 118 tests du moteur, typage de l'appli ; la connexion jusqu'à la porte de Deezer, sans identifiants : retour vers l'appli → `oauth.deezer.com/authorize` avec PKCE et le retour `localhost:3000/callback` ; retour vers un autre site → refusé (« adresse de retour refusée ») ; captures regardées à 1280 px et 390 px, invitation et gemmes.
+- **Pas vérifié** : la connexion avec un vrai compte Deezer (il faut un identifiant et un mot de passe : à faire par l'équipe) ; marche dans le navigateur et le simulateur iOS de cet ordinateur, pas sur un téléphone.
+
 ### Les gemmes de la web app dans l'appli, centrées sur ordinateur (0 h 35 – 1 h 15)
 
 - **Demande d'Aurian** (suite de la fusion) : « on prend aussi les bons points qu'on avait dans notre interface » ; « sur ordi c'est plat ».
