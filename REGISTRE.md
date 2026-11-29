@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### L'appli prête pour iOS et Android (3 h 35 – 3 h 55)
+
+- **Demande d'Aurian** : « rendre l'appli mobile disponible sur iOS et Android ».
+- **Constaté** : ce Mac ne peut rien compiler en natif (Java 1.8, pas de SDK Android, pas de Xcode) ; aucun compte Expo n'est connecté ; les icônes étaient celles d'Expo (le « A » bleu) ; `expo-doctor` signalait `expo-asset` manquant (« l'appli peut planter hors d'Expo Go »).
+- **Fait** : icônes, icône adaptative Android et écran de lancement tirés de Mo (son image d'appel) ; `expo-asset` installé (20 vérifications sur 20) ; `eas.json` (un APK Android à installer depuis un lien, une version iOS interne, la production) avec l'adresse du moteur, que `.env.local` n'emporte pas ; les paquets iOS et Android se construisent, sans le SDK d'ElevenLabs dedans.
+- **Bloqué** : la compilation dans le nuage d'Expo demande la connexion au compte Expo de l'équipe (`npx eas-cli login`), et l'installation sur iPhone un compte Apple Developer. En attendant : Expo Go sur le même Wi-Fi.
+
 ### Mo agit au lieu de parler, et ne se coupe plus (2 h 50 – 3 h 35)
 
 - **Retours d'Aurian** : « l'agent bugge, se coupe, et ne met pas en place des actions en autonomie, par exemple ajouter un son que l'user lui dit : il parle seulement » ; « il faut que l'agent fasse réellement l'action : l'user ne doit pas avoir à écrire encore alors qu'il l'a déjà donné ».

@@ -54,6 +54,13 @@ Then, as before:
 
 Mo's scenes are in `mobile/assets/mo/` (5 s loops, H.264 720 px, and their first frames); `mobile/src/components/mo.tsx` plays a loop only while its screen is in front and the app is active, and shows the still alone when motion is reduced. The stills and loops were made with Higgsfield (GPT Image 2.6, Seedance 2.5) from Mo's reference render; the exploration loop was redone once, its gems were dark at the start.
 
+## On iOS and Android
+
+- **Expo Go, now**: on the same Wi-Fi as this computer, open Expo Go and scan the QR code of `npx expo start --lan` (or open `exp://<this computer's IP>:8081`). Mo's live call is the web one; on a phone he says his line and the paths are buttons.
+- **An app to install** (EAS Build, in Expo's cloud: this Mac has neither the Android SDK, nor a recent JDK, nor Xcode): `npx eas-cli login` once, then `npx eas-cli build -p android --profile preview` gives an APK to install from a link; iOS needs an Apple Developer account (`npx eas-cli build -p ios --profile preview`). `eas.json` carries the engine's address (`EXPO_PUBLIC_ENGINE_URL`, the Mac on the venue Wi-Fi): `.env.local` does not travel with the build. Without the engine, the app builds its mix with the stand-in.
+- Checked: `npx expo-doctor` (20 of 20), and the iOS and Android bundles build (`npx expo export --platform ios --platform android`), without the ElevenLabs SDK in them.
+- The icons, the Android adaptive icon and the launch screen are Mo (from his call still); they were Expo's.
+
 ## The server (`app/server`)
 
 One small Node server, deployed on a single-node k3s on the team VPS by `app/server/deploy.sh`:
