@@ -4,6 +4,12 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Les derniers commits de Maxence fusionnés : au plus un titre déjà aimé (1 h 40 – 1 h 50)
+
+- **Repris** : la Spyglass ne repasse plus tes favoris (le moteur lit tous tes likes Deezer et garde **au plus un titre déjà aimé** parmi les candidats ; l'appli le revérifie avec `atMostOneKnown`, testé), aussi pour la fouille dans l'appli.
+- **Écarté** : sa fonction `writePlaylist`, doublon de `savePlaylist` (écrites en parallèle) ; aucun écran ne l'appelait, « Save to Deezer » garde la sienne.
+- **Vérifié** : 120 tests du moteur, 28 de l'appli, typage.
+
 ### L'appli garde son Mix ; le web et le moteur suivent `main`
 
 - Sur téléphone : défilement, récap synchronisé, objectif de l'artiste après un like, et au plus une phrase après la fin d'une découverte likée. L'onglet Settings reprend les statistiques d'écoute qui guident le prochain mix.
@@ -36,6 +42,7 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Pas fait** : une vraie vidéo (mp4) fabriquée dans le job : trop lente et trop risquée avant dimanche 10 h, pour le même résultat à l'écran.
 - **Vérifié** : 3 tests du serveur (`node --test app/server/*.test.mjs`), les 19 tests de l'appli, le typage et le lint.
 - **Pas vérifié** : rien n'est déployé ; le job avec ses faits et la voix sur chaque diapo n'ont pas encore tourné pour de vrai, ni sur le VPS ni sur un téléphone.
+
 ### La Spyglass part de Deezer, « Save to Deezer », l'ouverture une seule fois (1 h 10 – 1 h 25)
 
 - **Retours d'Aurian** : « il faut connecter à Deezer, parce que là je ne sais d'où les likes sortent : j'ai rien liké et pourtant la longue-vue me donne un résultat » ; « on veut aussi créer des playlists directement dans Deezer (il a possiblement déjà fait ce taf) » ; « le chargement initial revient beaucoup dans l'appli alors que c'est pas censé revenir (c'est peut-être aussi comme tu codes en même temps) ».

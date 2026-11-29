@@ -186,3 +186,25 @@ class PrechaufferTitres(unittest.TestCase):
     def test_le_budget_est_verifie_avant_deezer(self):
         with self.assertRaises(ValueError):
             sv.calculer_playlist({"seeds": [1], "budget_s": 0})
+
+
+class DejaAimes(unittest.TestCase):
+    def test_au_plus_un_titre_deja_aime_le_premier(self):
+        cands = [{"id": i} for i in (1, 2, 3, 4, 5)]
+        self.assertEqual([c["id"] for c in sv.au_plus_un_deja_aime(cands, {2, 4, 5})], [1, 2, 3])
+        self.assertEqual([c["id"] for c in sv.au_plus_un_deja_aime(cands, set())], [1, 2, 3, 4, 5])
+
+    def test_composer_ecarte_les_autres_favoris_avant_le_classement(self):
+        vus = []
+        titres, cands = [fiche(1)], [fiche(i) for i in (10, 11, 12, 13)]
+
+        def playlist(seeds, candidats, base, reglages, **k):
+            vus.extend(c["id"] for c in candidats)
+            return {"aimes": [], "emergents": [], "veine": [], "profil": {}, "poids": {}, "reglages": []}
+
+        with mock.patch.object(sv, "candidats_emergents", lambda t: (cands, {})), \
+                mock.patch.object(sv.cache, "lancer", lambda t: {}), \
+                mock.patch.object(sv.cache, "squelettes", lambda t: {x["id"]: {"id": x["id"]} for x in t}), \
+                mock.patch.object(sv, "base", lambda: []), mock.patch.object(sv.veine, "playlist", playlist):
+            sv.composer(titres, {}, 5, "en", time.monotonic(), aimes={11, 12, 13})
+        self.assertEqual(vus, [10, 11])

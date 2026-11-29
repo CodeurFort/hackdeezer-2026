@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { drawEmerging, EMERGING_POOL, EMERGING_SHOWN, redraw } from './emerging.ts';
+import { atMostOneKnown, drawEmerging, EMERGING_POOL, EMERGING_SHOWN, redraw } from './emerging.ts';
 
 const known = [1, 2, 3].map((id) => ({ id, emerging: false }));
 const pool = [10, 11, 12, 13, 14].map((id) => ({ id, emerging: true }));
@@ -56,4 +56,19 @@ test('a pool with nothing else to draw gives the same mix back', () => {
 
 test('the app asks the engine for more than it shows, within its limit of 10', () => {
   assert.ok(EMERGING_POOL > EMERGING_SHOWN && EMERGING_POOL <= 10);
+});
+
+test('at most one track already liked: the first one stays, in order', () => {
+  const tracks = [1, 2, 3, 4, 5, 6].map((id) => ({ id }));
+  const liked = new Set([2, 4, 5]);
+  assert.deepEqual(atMostOneKnown(tracks, (t) => liked.has(t.id)).map((t) => t.id), [1, 2, 3, 6]);
+  assert.deepEqual(atMostOneKnown(tracks, () => false).map((t) => t.id), [1, 2, 3, 4, 5, 6]);
+});
+
+test('drawn from a pool with at most one liked, the 5 shown hold at most one liked', () => {
+  const tracks = Array.from({ length: 10 }, (_, i) => ({ id: i, emerging: true, deja_aime: i % 2 === 0 }));
+  for (let s = 1; s < 50; s++) {
+    const shown = drawEmerging(atMostOneKnown(tracks, (t) => t.deja_aime), 5, seeded(s));
+    assert.ok(shown.filter((t) => t.deja_aime).length <= 1);
+  }
 });

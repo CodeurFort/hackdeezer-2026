@@ -226,21 +226,19 @@ def pipe(id_session, requete, variables=None):
 
 
 def favoris(id_session, n=40):
-    """Les n titres favoris les plus récents (identifiants Deezer, sans doublon), et leur nombre total estimé."""
+    """Les n titres favoris les plus récents (identifiants Deezer, sans doublon), leur nombre total estimé,
+    et `tous` : tous les favoris lus, pour ne pas proposer à l'auditeur ce qu'il aime déjà."""
     f = ((pipe(id_session, FAVORIS).get("me") or {}).get("favorites") or {})
     bruts = sorted((t for t in f.get("rawTracks") or [] if t and t.get("id")),
                    key=lambda t: str(t.get("favoritedAt") or ""), reverse=True)
-    ids = []
+    tous = []
     for t in bruts:
         try:
-            i = int(t["id"])
+            tous.append(int(t["id"]))
         except (TypeError, ValueError):
             continue
-        if i not in ids:
-            ids.append(i)
-        if len(ids) == n:
-            break
-    return {"ids": ids, "total": f.get("estimatedTracksCount") or len(bruts)}
+    tous = list(dict.fromkeys(tous))
+    return {"ids": tous[:n], "tous": tous, "total": f.get("estimatedTracksCount") or len(bruts)}
 
 
 def creer_playlist(id_session, titre, description, ids):

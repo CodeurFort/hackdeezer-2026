@@ -231,9 +231,23 @@ def route_prechauffer(corps):
     return {"lance": len(ids[:40])}
 
 
-def composer(titres, corps, n_emergents, langue, debut, budget=None):
+def au_plus_un_deja_aime(candidats, aimes):
+    """Au plus un titre que l'auditeur aime déjà parmi les candidats : le premier venu ; les autres sont écartés.
+    Le reste de la liste garde son ordre."""
+    garde, vu = [], False
+    for c in candidats:
+        if c["id"] in aimes:
+            if vu:
+                continue
+            vu = True
+        garde.append(c)
+    return garde
+
+
+def composer(titres, corps, n_emergents, langue, debut, budget=None, aimes=None):
     """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici.
-    Avec un `budget` (la Spyglass), on n'attend les candidats que ce nombre de secondes, s'il y en a assez de prêts."""
+    Avec un `budget` (la Spyglass), on n'attend les candidats que ce nombre de secondes, s'il y en a assez de prêts.
+    `aimes` : les titres que l'auditeur aime déjà (ses favoris Deezer) ; au plus un d'entre eux peut être proposé."""
     cache.lancer(titres)  # les titres choisis s'analysent pendant qu'on cherche les candidats
     candidats, _ = candidats_emergents(titres)
     if budget is None:
@@ -243,6 +257,8 @@ def composer(titres, corps, n_emergents, langue, debut, budget=None):
         sq.update(attendre(cache.lancer(candidats), budget, min(len(candidats), n_emergents + 2)))
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
     cands = [sq[t["id"]] for t in candidats if "erreur" not in sq.get(t["id"], {"erreur": True})]
+    if aimes:
+        cands = au_plus_un_deja_aime(cands, aimes)
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
     res = veine.playlist(seeds, cands, base(), reglages, langue=langue, poids=corps.get("poids"), n_emergents=n_emergents)
     par_id = {t["id"]: t for t in titres + candidats}
@@ -411,7 +427,10 @@ def _longue_vue(fouille, id_session, corps, n_emergents, langue):
                              for v in fam["veines"]]
         par_id = {t["id"]: t for t in titres}
         fouille.update(etape="exploration")
-        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut, budget=BUDGET_S)
+        aimes = set(fav.get("tous") or fav["ids"])
+        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut, budget=BUDGET_S, aimes=aimes)
+        for t in mix["tracks"]:
+            t["deja_aime"] = t["id"] in aimes  # l'appli s'en sert aussi : jamais plus d'un titre déjà aimé à l'écran
         fouille.update(etape="fini", resultat={**mix, "trio": t3, "veines": fouille["veines"],
                                                 "favoris": {"total": fav["total"], "ecoutes": len(mesures)}})
     except compte.ErreurCompte as e:

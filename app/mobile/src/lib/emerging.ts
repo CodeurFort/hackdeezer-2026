@@ -27,3 +27,17 @@ export function redraw<T extends { id: number; emerging?: boolean }>(pool: T[], 
   for (let i = 0; i < 6 && drawn(next) === drawn(shown); i++) next = drawEmerging(pool, EMERGING_SHOWN, random);
   return next;
 }
+
+/**
+ * At most one track the listener already likes: the first one (the closest) stays, the others leave the pool.
+ * Exploration is for discovering, not for playing back their own favourites.
+ */
+export function atMostOneKnown<T>(tracks: T[], known: (t: T) => boolean): T[] {
+  let seen = false;
+  return tracks.filter((t) => {
+    if (!known(t)) return true;
+    if (seen) return false;
+    seen = true;
+    return true;
+  });
+}
