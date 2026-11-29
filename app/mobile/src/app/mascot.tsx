@@ -17,7 +17,7 @@ const SLOTS: { slot: Slot; label: string }[] = [
   { slot: 'neck', label: 'Neck' },
 ];
 
-/** Dress La Taupe: a skin, and one accessory per slot. Every pose can be previewed, which also checks the anchors. */
+/** Dress Mo: a coat, and one accessory per slot. Every pose can be previewed, which also checks the anchors. */
 export default function MascotSheet() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -40,14 +40,14 @@ export default function MascotSheet() {
   return (
     <ScrollView contentContainerStyle={{ paddingTop: Spacing.four, paddingBottom: insets.bottom + Spacing.four, gap: Spacing.three }}>
       <View style={styles.header}>
-        <T type="heading">Your mole</T>
-        <T type="small" color="textSecondary">La Taupe digs up the artists in your mix. Make it yours.</T>
+        <T type="heading">Dress Mo</T>
+        <T type="small" color="textSecondary">Mo digs up the artists in your mix. Dress him your way: he wears it everywhere in the app.</T>
       </View>
 
       <Mascot pose={pose} size={240} style={styles.preview} />
       <View style={styles.row}>{POSES.map((p) => chip(p, p[0].toUpperCase() + p.slice(1), p === pose, () => setPose(p)))}</View>
 
-      <T type="small" color="textSecondary" style={styles.label}>SKIN</T>
+      <T type="small" color="textSecondary" style={styles.label}>COAT</T>
       <View style={styles.row}>
         {(Object.keys(SKINS) as Skin[]).map((skin) =>
           chip(skin, SKINS[skin].name, skin === mascot.skin, () => setMascot({ ...mascot, skin }), SKINS[skin].poses[pose]),

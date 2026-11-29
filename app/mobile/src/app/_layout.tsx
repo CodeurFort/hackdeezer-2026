@@ -62,6 +62,17 @@ export default function RootLayout() {
               headerShown: false,
             }}
           />
+          {/* Dress Mo: his coat and accessories, from the corner of the home's banner on a phone. */}
+          <Stack.Screen
+            name="mascot"
+            options={{
+              presentation: "formSheet",
+              sheetAllowedDetents: [1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+              headerShown: false,
+            }}
+          />
           <Stack.Screen
             name="support"
             options={{

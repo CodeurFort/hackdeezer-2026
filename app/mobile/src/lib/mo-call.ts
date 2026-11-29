@@ -9,7 +9,10 @@ export { bestSong, callContext, isMood, matchPick, MOODS, moodOf, songQueries, w
 
 const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
 
-// Mo rings once per visit: once per launch, and on the web once per tab session (a reload is not a new visit).
+// Mo rings once per visit: once per launch, and on the web once per tab session (a reload is not a new visit). He leaves
+// the listener time to look around first (Aurian, 29 November: "let us discover"): the home asks how long it has been.
+const startedAt = Date.now();
+export const sinceStart = () => Date.now() - startedAt;
 let offered = false;
 const OFFERED = 'keymotion:mo-called';
 export function callOffered() {

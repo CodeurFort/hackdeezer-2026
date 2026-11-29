@@ -6,6 +6,7 @@ import { ActivityIndicator, AppState, FlatList, Platform, Pressable, StyleSheet,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { Mascot } from '@/components/mascot';
 import { MoLoop, MoScene } from '@/components/mo';
 import { mixForDeezer, useSaveToDeezer } from '@/components/save-to-deezer';
 import { Status } from '@/components/status';
@@ -257,9 +258,14 @@ function Feed({ tracks }: { tracks: Track[] }) {
                     <View style={[styles.content, styles.end, cardPadding]}>
                       <View style={styles.chapterArt}>
                         {onChapter && moSpeaking ? (
-                          <View style={styles.moTalk}>
-                            <MoLoop scene="talk" label="Mo, the mole, talking" />
-                          </View>
+                          // On a phone, the mole to dress, flat: no 3D loop in the middle of a scrolling feed.
+                          Platform.OS === 'web' ? (
+                            <View style={styles.moTalk}>
+                              <MoLoop scene="talk" label="Mo, the mole, talking" />
+                            </View>
+                          ) : (
+                            <Mascot pose="telescope" size={144} label="Mo, the mole, talking" />
+                          )
                         ) : (
                           <Icon name="sparkles" size={42} />
                         )}
