@@ -4,6 +4,14 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Le téléphone affiche la web app, et Mo l'appelle pour de vrai (5 h 06 – 5 h 38)
+
+- **Retour d'Aurian** : « pourquoi la version mobile est si différente de la web app ? Ce que je t'ai dit de prendre, c'était le scrolling uniquement ; il n'y a même pas l'agent vocal sur téléphone ».
+- **Pourquoi** : Eugene avait fait deux copies de chaque écran, une pour le navigateur et une pour le téléphone. Tout ce qu'on a repris de la web app (l'accueil avec Mo, la carte, les cartes gemmes, les onglets, l'appel de Mo) est allé dans les copies du navigateur, et je vérifiais dans Chrome : le téléphone gardait ses premiers écrans, sans les polices de la marque ni l'ouverture de Mo. L'appel de Mo n'existait que dans le navigateur : la bibliothèque d'ElevenLabs pour téléphone demande du code natif qu'Expo Go ne charge pas, et sans compte Apple Developer, pas d'appli iPhone à nous.
+- **Fait** : une seule version de chaque écran, celle de la web app (accueil, recherche, liste du mix, lecteur, onglets, barre des titres choisis, bloc de soutien, mise en page) ; de l'appli d'Eugene, il reste le défilement du Mix. Sur téléphone, les polices de la marque (l'appli attend qu'elles soient chargées) et l'ouverture avec Mo qui mine. **Mo au téléphone** : le même écran d'appel ; sa voix passe par la bibliothèque web d'ElevenLabs, dans une page invisible de l'appli (une WebView, qu'Expo Go sait faire), avec le micro. Pendant l'appel, le son sort du haut-parleur et la musique se coupe. Un nouvel APK, 1.0.1, avec la WebView et le moteur en `http` autorisé : le premier APK ne pouvait sans doute pas joindre le moteur (Android refuse le `http` sans autorisation).
+- **Vérifié** : la page de l'appel seule dans Chrome, comme dans la WebView (adresse https, micro joué depuis un fichier) : Mo décroche en 1,2 s, entend « Put Love Me by Lil Wayne on my map », échange le titre avec God's Plan, creuse au « Dig now » ; les appels d'outils et le volume des voix arrivent à l'appli. L'appel du navigateur refait à la voix après le changement : même résultat, jusqu'au mix. Le code iOS et Android se construit (sans l'ancien accueil ni l'ancien appel) ; captures 390, 360 et 1280 px regardées ; 46 tests, typage, lint, expo-doctor 20 sur 20.
+- **Pas encore vérifié** : sur un vrai iPhone (le micro et le haut-parleur de la WebView d'iOS). C'est le test d'Aurian, par le QR code affiché sur le Mac.
+
 ### L'iPhone sans aucun compte (4 h 33 – 5 h 06)
 
 - **Retour d'Aurian** : « j'arrive pas à me co sur Apple, ça me demande un login ».

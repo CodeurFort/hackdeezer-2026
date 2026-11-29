@@ -16,7 +16,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (dimanche 29 novembre, 5 h 06)
+## Où on en est (dimanche 29 novembre, 5 h 38)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
@@ -44,8 +44,8 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] **L'appli d'Eugene est la base de la démo, avec ce que la web app avait de mieux** : Mo mine à l'ouverture ; l'accueil Keymotion ; la carte au trésor (le parchemin de la web app, Mo trie des gemmes pendant la fouille) et la longue-vue (Mo creuse un tunnel, un sac de gemmes sur le dos) ; de 1 à 3 titres ; les cartes gemmes des artistes émergents (raisons, Support), centrées sur ordinateur ; les polices de la marque.
 - [x] **Le mix, c'est le Mix d'Eugene** (une chanson par écran, au défilement), sur téléphone comme sur ordinateur : « Dig », « Your mix » et « Create my mix » y mènent ; sa voix Gradium marche en local avec son serveur média (port 8080). En haut, **Save to Deezer** l'enregistre dans Deezer et **Edit songs** ramène à la carte pour changer ses titres.
 - [x] **Mo agit** pendant l'appel : il pose sur la carte le titre qu'on lui dit, en enlève ou en échange un quand on le lui demande, creuse le mix, joue un titre ; les voix autour ne le coupent plus.
-- [x] **L'appli sur les téléphones** : Android par [un APK](https://expo.dev/artifacts/eas/mog0dqo87fmHLOtDCVWMVRj-4JP07aACwne3qKEkRQU.apk) (EAS Build, projet `@aurianebgy/keymotion`) ; iPhone par Expo Go, depuis la mise à jour publiée sur le canal `preview` (QR code), faute de compte Apple Developer.
-- [x] **Mo au téléphone** : il t'appelle (une notification), te parle en direct avec sa propre voix qui change avec son humeur (ElevenLabs), et t'envoie sur la carte ou la longue-vue ; dans le navigateur.
+- [x] **L'appli sur les téléphones** : Android par [un APK](https://expo.dev/artifacts/eas/mog0dqo87fmHLOtDCVWMVRj-4JP07aACwne3qKEkRQU.apk) (EAS Build, projet `@aurianebgy/keymotion`) ; iPhone par Expo Go, ouvert depuis le Mac (même Wi-Fi, aucun compte), faute de compte Apple Developer. Le téléphone affiche les écrans de la web app ; de l'appli d'Eugene, seul le défilement du Mix est gardé. Un APK 1.0.1 se construit (l'appel de Mo, le moteur joignable).
+- [x] **Mo au téléphone** : il t'appelle (une notification), te parle en direct avec sa propre voix qui change avec son humeur (ElevenLabs), et t'envoie sur la carte ou la longue-vue ; dans le navigateur et sur le téléphone (le même appel, par une WebView ; pas encore essayé sur un vrai iPhone).
 - [x] **Settings** : un tableau de ce que Mo a appris de l'oreille de l'auditeur (ses 100 gemmes, une couleur par couche ; ce que pèse chaque geste), sans aucune question.
 - [x] **Plus d'écran de préférences** : Mo apprend ce qui compte pour l'auditeur d'après ce qu'il fait (réécoute, durée d'écoute, like, ajout à sa playlist ; quitter avant 10 s compte contre).
 - [x] Les branches de Maxence (playlist écrite dans Deezer, veines des favoris, le moteur qui commence dès le premier titre : 30,8 s → 20,7 s mesurés) et d'Eugene (le mix lancé dès le choix d'un titre, appels Deezer en parallèle) sont dans `main`.
