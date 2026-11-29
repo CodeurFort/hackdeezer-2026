@@ -1,5 +1,5 @@
 import { artistTop, relatedArtists, type Artist, type Track } from './deezer';
-import { drawEmerging, EMERGING_POOL } from './emerging';
+import { atMostOneKnown, drawEmerging, EMERGING_POOL } from './emerging';
 import { pickMix } from './mix';
 import type { LayerId } from './priorities';
 
@@ -114,7 +114,10 @@ export async function explore(loved: number[], picks: Track[], weights: Partial<
   if (Object.keys(weights).length > 0) body.poids = weights;
   const tracks = await once(JSON.stringify(body), () => engineMix(body));
   // Only the emerging artists: aiming wide, Mo does not play back what the listener already knows.
-  return { tracks: drawEmerging(tracks.filter((t) => t.emerging), WIDE_SHOWN), vein: vein?.name ?? null };
+  // At most one of the songs the listener already loved among the 5 shown.
+  const known = new Set(loved);
+  const pool = atMostOneKnown(tracks.filter((t) => t.emerging), (t) => known.has(t.id));
+  return { tracks: drawEmerging(pool, WIDE_SHOWN), vein: vein?.name ?? null };
 }
 
 type Related = Required<Artist> & { via: string; viaId: number };

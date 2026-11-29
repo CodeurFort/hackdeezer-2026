@@ -106,7 +106,7 @@ class Connexion(unittest.TestCase):
         self.poster((200, {"access_token": "acces-1", "expires_in": 3600}),
                     (200, {"data": {"me": {"favorites": {"estimatedTracksCount": 512, "rawTracks": bruts}}}}))
         id_ = self.connecter()
-        self.assertEqual(compte.favoris(id_, n=2), {"ids": [30, 20], "total": 512})
+        self.assertEqual(compte.favoris(id_, n=2), {"ids": [30, 20], "tous": [30, 20, 10], "total": 512})
 
     def test_creer_la_playlist_dans_le_compte(self):
         self.poster((200, {"access_token": "acces-1", "expires_in": 3600}),

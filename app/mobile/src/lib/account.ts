@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
 import type { Track } from './deezer';
-import { drawEmerging } from './emerging';
+import { atMostOneKnown, drawEmerging } from './emerging';
 
 // The listener's Deezer account, as the web app's Spyglass does it (engine/README.md): the engine logs them in and
 // reads their liked songs; the secret never reaches the app.
@@ -78,7 +78,8 @@ type Dig = {
   total: number;
   erreur?: string;
   reconnecter?: boolean;
-  resultat?: { tracks: Track[]; trio: { ids: number[]; veine?: string } };
+  // deja_aime: the track is already in the listener's Deezer favourites.
+  resultat?: { tracks: (Track & { deja_aime?: boolean })[]; trio: { ids: number[]; veine?: string } };
 };
 
 // Like the web app: the engine ranks 10 emerging artists close to the vein, the app shows 5 of them.
@@ -94,7 +95,8 @@ export async function spyglass(onStep?: (step: DigStep, done: number, total: num
     onStep?.(d.etape, d.fait, d.total);
     if (d.etape === 'erreur') throw new AccountError(d.erreur ?? 'Mo hit a rock.', !!d.reconnecter);
     if (d.etape === 'fini' && d.resultat) {
-      const emerging = d.resultat.tracks.filter((t) => t.emerging);
+      // The engine already keeps at most one liked song in its pool; checked again here, whatever the engine.
+      const emerging = atMostOneKnown(d.resultat.tracks.filter((t) => t.emerging), (t) => !!t.deja_aime);
       return { tracks: drawEmerging(emerging, WIDE_SHOWN), vein: d.resultat.trio.veine ?? null };
     }
   }
