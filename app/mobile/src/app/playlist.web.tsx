@@ -18,7 +18,7 @@ import { redraw } from '@/lib/emerging';
 import { strongest } from '@/lib/learning';
 import { layer } from '@/lib/priorities';
 import { agentRecap, buildRecap } from '@/lib/recap';
-import { recommendMix } from '@/lib/recommend';
+import { engineConfigured, recommendMix } from '@/lib/recommend';
 import { MIN_PICKS, useStore } from '@/lib/store';
 
 const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
@@ -71,7 +71,28 @@ export default function Playlist() {
   const popular = tracks.filter((t) => !t.emerging);
   const emerging = tracks.filter((t) => t.emerging);
   // More emerging artists ranked than shown: another draw costs nothing, the engine is not asked again.
-  const canRedraw = !!playlist?.pool && playlist.pool.filter((t) => t.emerging).length > emerging.length;
+  // A mix saved before the pool was kept with it has none: the first tap asks the engine for it (usually still in memory).
+  const hasPool = !!playlist?.pool && playlist.pool.filter((t) => t.emerging).length > emerging.length;
+  const canRedraw = emerging.length > 0 && (hasPool || (engineConfigured && !playlist?.pool));
+  const [drawing, setDrawing] = useState(false);
+  const drawOthers = async () => {
+    if (!playlist || drawing) return;
+    let pool = playlist.pool;
+    if (!pool) {
+      setDrawing(true);
+      try {
+        pool = (await recommendMix(playlist.seeds, learned)).pool;
+      } catch {
+        // Engine out of reach: the mix on screen stays.
+      } finally {
+        setDrawing(false);
+      }
+    }
+    if (!pool) return; // the engine did not answer: the button stays, for another try
+    // The engine ranked no more artists than the mix shows: the pool is kept, and the button goes.
+    if (pool.filter((t) => t.emerging).length <= emerging.length) return setPlaylist({ ...playlist, pool });
+    setPlaylist({ ...playlist, pool, tracks: redraw(pool, tracks) });
+  };
 
   const row = (t: Track) => (
     <View key={t.id} style={styles.knownItem}>
@@ -151,8 +172,9 @@ export default function Playlist() {
               {canRedraw && (
                 <Button
                   secondary
-                  label={others(emerging.length)}
-                  onPress={() => playlist && setPlaylist({ ...playlist, tracks: redraw(playlist.pool!, tracks) })}
+                  label={drawing ? 'Mo is digging…' : others(emerging.length)}
+                  disabled={drawing}
+                  onPress={drawOthers}
                   accessibilityHint="Shows other emerging artists from the same vein"
                   style={styles.others}
                 />
