@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { MoLoop, MoScene } from '@/components/mo';
 import { Status } from '@/components/status';
-import { Button, T } from '@/components/ui';
+import { Button, Fonts, T } from '@/components/ui';
 import { Gradients, Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
@@ -86,6 +86,18 @@ export default function Mix() {
         style={[styles.back, { top: insets.top + Spacing.two }]}
         onPress={() => router.back()}>
         <Icon name="back" size={22} />
+      </Pressable>
+      {/* The songs the mix is dug from: back on the treasure map to change them (× takes one off, the search adds one);
+          "Dig" there makes the new mix. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Edit the songs this mix is dug from"
+        style={({ pressed }) => [styles.edit, { top: insets.top + Spacing.two }, pressed && { opacity: 0.7 }]}
+        onPress={() => router.push('/map')}>
+        <Icon name="edit" size={18} color="#FFFFFF" />
+        <T type="small" style={styles.editText}>
+          Edit songs
+        </T>
       </Pressable>
     </View>
   );
@@ -375,6 +387,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: Spacing.four },
   digging: { alignItems: 'center', gap: Spacing.three },
+  edit: { position: 'absolute', right: Spacing.three, height: 40, borderRadius: 20, paddingLeft: 12, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.35)' },
+  editText: { color: '#FFFFFF', fontFamily: Fonts.strong },
   back: { position: 'absolute', left: Spacing.three, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   pill: { position: 'absolute', alignSelf: 'center', height: 48, borderRadius: 24, overflow: 'hidden', paddingHorizontal: Spacing.three, flexDirection: 'row', alignItems: 'center', gap: 10 },
   page: { overflow: 'hidden' },

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TrackRow } from '@/components/track-row';
 import { SaveToDeezer } from '@/components/save-to-deezer';
-import { Button, T } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { Button, Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/deezer';
@@ -75,6 +76,11 @@ export default function Playlist() {
         <T type="small" color="textSecondary">
           Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
         </T>
+        {/* Change the songs the mix is dug from, on the treasure map; "Dig" there makes the new mix. */}
+        <Pressable accessibilityRole="link" accessibilityLabel="Edit the songs this mix is dug from" onPress={() => router.push('/map')} style={({ pressed }) => [styles.editLink, pressed && { opacity: 0.6 }]}>
+          <Icon name="edit" size={16} color={theme.accent} />
+          <T type="small" style={{ color: theme.accent, fontFamily: Fonts.strong }}>Edit songs</T>
+        </Pressable>
       </View>
 
       <T type="heading" style={styles.section}>
@@ -129,6 +135,7 @@ export default function Playlist() {
 }
 
 const styles = StyleSheet.create({
+  editLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32 },
   header: { gap: Spacing.one, paddingHorizontal: Spacing.three },
   others: { alignSelf: 'stretch', marginHorizontal: Spacing.three, marginTop: Spacing.two },
   section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },

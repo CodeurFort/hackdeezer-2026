@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Mo enlève et échange un titre ; « Edit songs » dans le mix (4 h 10 – 4 h 30)
+
+- **Retours d'Aurian** : « la voix ne comprend pas quand je lui dis d'enlever un morceau de la carte pour en mettre un autre, pourtant c'est elle qui propose » ; « le mix n'a pas d'endroit pour modifier ses sons facilement ».
+- **Ce que disait son appel de 4 h 09** : la carte était pleine ; Mo demandait lequel enlever, Aurian disait « God's Plan », Mo répondait « je le jette ! » sans rien faire (il n'avait aucun outil pour enlever), puis butait encore sur la carte pleine.
+- **Fait** : `add_song` prend `replace` (le titre à enlever, en une seule action quand la carte est pleine) et un outil `remove_song` enlève un titre par son nom, son artiste ou sa place (« le troisième », « le dernier ») ; la règle `matchPick` est testée (`lib/mo-talk.ts`) ; la consigne de Mo lui interdit d'annoncer une action avant que l'outil ait répondu « Done ». Dans le Mix, « Edit songs » (en haut à droite) et, dans la liste du mix, un lien « Edit songs » ouvrent la carte au trésor avec ses titres : × pour en enlever, la recherche pour en ajouter, « Dig » refait le mix.
+- **Vérifié** : un appel parlé avec la carte pleine (« Put Love Me by Lil Wayne on my map », « Take off God's Plan », « Dig now ») : Mo échange les deux titres en une action et ouvre le mix fait de Phone Keys Wallet, Weekend in Texas et Love Me ; dans Chrome, Edit songs → la carte → × → Dig → le mix refait sans le titre enlevé. 46 tests, typage, lint.
+
 ### L'appli sur les téléphones : APK Android, iPhone par Expo Go (3 h 50 – 4 h 07)
 
 - **Demande d'Aurian** : rendre l'appli disponible sur iOS et Android ; pas de compte Apple Developer ; « fais-le toi-même, je suis fatigué ».

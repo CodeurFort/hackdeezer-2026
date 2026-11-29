@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { CoverMosaic } from '@/components/cover-mosaic';
 import { GemCard } from '@/components/gem-card';
@@ -9,7 +9,8 @@ import { MoEmpty, MoScene } from '@/components/mo';
 import { SaveToDeezer } from '@/components/save-to-deezer';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
-import { Button, T } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { Button, Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
@@ -139,6 +140,11 @@ export default function Playlist() {
                       Your mix
                     </T>
                     <T color="textSecondary">Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}</T>
+                    {/* Change the songs the mix is dug from, on the treasure map; "Dig" there makes the new mix. */}
+                    <Pressable accessibilityRole="link" accessibilityLabel="Edit the songs this mix is dug from" onPress={() => router.push('/map')} style={({ pressed }) => [styles.editLink, pressed && { opacity: 0.6 }]}>
+                      <Icon name="edit" size={16} color={theme.accent} />
+                      <T type="small" style={{ color: theme.accent, fontFamily: Fonts.strong }}>Edit songs</T>
+                    </Pressable>
                     {/* No settings to fill in: Mo learns from what the listener plays, replays, likes, adds and skips. */}
                     {ear.length > 0 && (
                       <T type="small" color="textSecondary">
@@ -213,6 +219,7 @@ export default function Playlist() {
 }
 
 const styles = StyleSheet.create({
+  editLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32 },
   // Centred on a large screen, at the web app's width; the room decides the columns, never a width read from the window.
   page: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: Spacing.three },
   digging: { alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four },

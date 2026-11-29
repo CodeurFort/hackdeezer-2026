@@ -24,6 +24,7 @@ const ICONS = {
   tune: { ios: 'slider.horizontal.3', android: 'tune' },
   music: { ios: 'music.note.house', android: 'home' },
   call: { ios: 'phone.fill', android: 'call' },
+  edit: { ios: 'pencil', android: 'edit' },
   hangup: { ios: 'phone.down.fill', android: 'call_end' },
   mic: { ios: 'mic.fill', android: 'mic' },
   micOff: { ios: 'mic.slash.fill', android: 'mic_off' },

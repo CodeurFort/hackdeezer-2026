@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bestSong, callContext, isMood, moodOf, songQueries, withoutTags } from './mo-talk.ts';
+import { bestSong, callContext, isMood, matchPick, moodOf, songQueries, withoutTags } from './mo-talk.ts';
 
 test('mood: the last tag that means one wins; unknown tags and plain words give nothing', () => {
   assert.equal(moodOf("[excited] Hey, it's Mo! [curious] So, what do you feel like?"), 'curious');
@@ -55,4 +55,20 @@ test('the song meant: no karaoke or backing track, the exact title and the right
   ];
   assert.equal(bestSong(r, 'Love Me by Lil Wayne'), r[2]);
   assert.equal(bestSong([r[0], r[1]], 'Love Me by Lil Wayne'), undefined);
+});
+
+test('the song on the map the listener means: by title, artist or place; nothing when unclear', () => {
+  const map = [
+    { title: 'Autotune', artist: { name: 'Lil Wayne' } },
+    { title: 'Mi Amor', artist: { name: 'Sharif' } },
+    { title: "God's Plan", artist: { name: 'Drake' } },
+  ];
+  assert.equal(matchPick(map, "I want to get rid of God's Plan"), 2);
+  assert.equal(matchPick(map, 'gods plan'), 2);
+  assert.equal(matchPick(map, 'the one by Drake'), 2);
+  assert.equal(matchPick(map, 'take off the first one'), 0);
+  assert.equal(matchPick(map, 'the last'), 2);
+  assert.equal(matchPick(map, 'enlève la deuxième'), 1);
+  assert.equal(matchPick(map, 'Love Me'), -1);
+  assert.equal(matchPick([], 'anything'), -1);
 });

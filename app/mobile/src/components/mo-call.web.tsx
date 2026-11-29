@@ -16,7 +16,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { account } from '@/lib/account';
 import { searchTracks, type Track } from '@/lib/deezer';
-import { bestSong, callContext, earOf, MOODS, moodOf, signedUrl, songQueries, withoutTags, type Mood, type Path, type Target } from '@/lib/mo-call';
+import { bestSong, callContext, earOf, matchPick, MOODS, moodOf, signedUrl, songQueries, withoutTags, type Mood, type Path, type Target } from '@/lib/mo-call';
 import { MAX_PICKS, useStore } from '@/lib/store';
 
 import { Icon } from './icon';
@@ -125,15 +125,29 @@ function Call({ onGo, onClose }: Props) {
           // What Mo can do in the app (engine/keymotion/mo.py, OUTILS). Each answer goes back to him, so he says what
           // actually happened: the song found, or why it could not be done.
           clientTools: {
-            add_song: async ({ query }: { query?: unknown }) => {
+            add_song: async ({ query, replace }: { query?: unknown; replace?: unknown }) => {
               const found = await findSong(query);
               if (typeof found === 'string') return found;
               const { picks: now, togglePick: pick } = app.current;
               const name = `"${found.title}" by ${found.artist.name}`;
               if (now.some((p) => p.id === found.id)) return `${name} is already on the map.`;
-              if (now.length >= MAX_PICKS) return `The map already holds ${MAX_PICKS} songs (${now.map((p) => p.title).join(', ')}): ask which one to take off.`;
+              let instead = '';
+              if (now.length >= MAX_PICKS) {
+                // A full map: the song the listener chose to take off makes room, in the same action.
+                const i = typeof replace === 'string' ? matchPick(now, replace) : -1;
+                if (i < 0) return `Nothing changed: the map is full (${now.map((p) => p.title).join(', ')}). Ask which one to take off, then call add_song again with replace set to it.`;
+                pick(now[i]);
+                instead = ` in place of "${now[i].title}"`;
+              }
               pick(found);
-              return `Added ${name} to the treasure map (${now.length + 1} of ${MAX_PICKS}).`;
+              return `Done: added ${name} to the treasure map${instead} (${Math.min(now.length + 1, MAX_PICKS)} of ${MAX_PICKS}).`;
+            },
+            remove_song: ({ query }: { query?: unknown }) => {
+              const { picks: now, togglePick: pick } = app.current;
+              const i = matchPick(now, String(query ?? ''));
+              if (i < 0) return now.length ? `Nothing changed: no song on the map matches "${String(query ?? '')}". The map holds ${now.map((p) => p.title).join(', ')}.` : 'Nothing changed: the map is empty.';
+              pick(now[i]);
+              return `Done: took "${now[i].title}" off the map (${now.length - 1} of ${MAX_PICKS} left).`;
             },
             start_mix: () => {
               const n = app.current.picks.length;

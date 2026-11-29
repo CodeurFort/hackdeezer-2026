@@ -2,7 +2,7 @@ import type { Weights } from './learning';
 import { strongest } from './learning';
 import { layer } from './priorities';
 
-export { bestSong, callContext, isMood, MOODS, moodOf, songQueries, withoutTags, type Mood, type Path, type Target } from './mo-talk';
+export { bestSong, callContext, isMood, matchPick, MOODS, moodOf, songQueries, withoutTags, type Mood, type Path, type Target } from './mo-talk';
 
 // Mo on the phone: the live voice agent (ElevenLabs Agents, engine/keymotion/mo.py) that calls the listener and sends
 // them down one of the two paths. This file is shared by the web call (mo-call.web.tsx) and the phone's stand-in.
