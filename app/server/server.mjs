@@ -247,4 +247,5 @@ createServer(async (req, res) => {
     console.error(req.url, e);
     send(502, 'text/plain', String(e.message ?? e));
   }
-}).listen(PORT, () => console.log(`keymotion server on :${PORT}`));
+// HOST=127.0.0.1 keeps it to this computer (a local demo without a token); unset, it listens everywhere, as on the VPS.
+}).listen(PORT, process.env.HOST, () => console.log(`keymotion server on ${process.env.HOST ?? ''}:${PORT}`));

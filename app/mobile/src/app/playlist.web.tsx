@@ -23,7 +23,7 @@ import { MIN_PICKS, useStore } from '@/lib/store';
 const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
 
 export default function Playlist() {
-  const { picks, playlist, setPlaylist, liked, plays, toggleLike, play, learned } = useStore();
+  const { picks, playlist, setPlaylist, liked, plays, toggleLike, learned } = useStore();
 
   // Build a mix only when the picks differ from the ones the stored mix came from; otherwise it stays on screen.
   // It is asked with what Mo has learned of the listener's ear so far (lib/learning.ts); that alone never rebuilds it.
@@ -118,7 +118,8 @@ export default function Playlist() {
                     )}
                   </View>
                 </View>
-                <Button label="Play" onPress={() => play(tracks[0], tracks, true)} style={styles.playAll} />
+                {/* Play opens Eugene's Mix: the same songs as a feed, one per screen, each playing as it comes into view. */}
+                <Button label="Play" onPress={() => router.push('/mix')} style={styles.playAll} />
                 <SaveToDeezer
                   tracks={tracks}
                   title={`Keymotion: inspired by ${(playlist?.seeds ?? []).map((p) => p.artist.name).slice(0, 3).join(', ')}`}

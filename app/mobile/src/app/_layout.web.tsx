@@ -40,6 +40,8 @@ export default function RootLayout() {
           <Stack.Screen name="playlist" options={{ title: "Your mix", headerTitle: "" }} />
           <Stack.Screen name="explore" options={{ title: "Spyglass" }} />
           <Stack.Screen name="call" options={{ title: "Mo", headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
+          {/* Eugene's Mix: the mix as a feed, one song per screen, that plays as you scroll (it has its own way back). */}
+          <Stack.Screen name="mix" options={{ title: "Your mix", headerShown: false }} />
           <Stack.Screen name="map" options={{ title: "Treasure map" }} />
           <Stack.Screen
             name="artist/[id]"

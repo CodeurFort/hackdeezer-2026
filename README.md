@@ -16,7 +16,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
-## Où on en est (dimanche 29 novembre, 2 h 25)
+## Où on en est (dimanche 29 novembre, 3 h 05)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
 - [x] L'idée, son parcours et ses mots ([`docs/marque.md`](docs/marque.md)).
@@ -42,6 +42,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] **La voix de Mo** (Gradium, la voix choisie par Eugene) : dans la web app, Mo présente chaque artiste émergent juste avant son titre, avec ce qui est mesuré.
 - [x] **Jusqu'au soutien dans la web app** : chaque artiste émergent a sa page Verynext et son soutien (mêmes objectifs, paliers et chiffres que l'appli d'Eugene ; données fictives et sans paiement, écrit à l'écran).
 - [x] **L'appli d'Eugene est la base de la démo, avec ce que la web app avait de mieux** : Mo mine à l'ouverture ; l'accueil Keymotion ; la carte au trésor (le parchemin de la web app, Mo trie des gemmes pendant la fouille) et la longue-vue (Mo creuse un tunnel, un sac de gemmes sur le dos) ; de 1 à 3 titres ; les cartes gemmes des artistes émergents (raisons, Support), centrées sur ordinateur ; les polices de la marque.
+- [x] **Le Mix d'Eugene** (une chanson par écran, au défilement) sur téléphone et, depuis Play, sur ordinateur ; sa voix Gradium marche en local avec son serveur média (port 8080).
 - [x] **Mo au téléphone** : il t'appelle (une notification), te parle en direct avec sa propre voix qui change avec son humeur (ElevenLabs), et t'envoie sur la carte ou la longue-vue ; dans le navigateur.
 - [x] **Settings** : un tableau de ce que Mo a appris de l'oreille de l'auditeur (ses 100 gemmes, une couleur par couche ; ce que pèse chaque geste), sans aucune question.
 - [x] **Plus d'écran de préférences** : Mo apprend ce qui compte pour l'auditeur d'après ce qu'il fait (réécoute, durée d'écoute, like, ajout à sa playlist ; quitter avant 10 s compte contre).

@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Le défilement d'Eugene sur ordinateur, et sa voix Gradium rallumée (2 h 45 – 3 h 05)
+
+- **Demande d'Aurian** : « il y a un truc de scroll sur l'appli d'Eugene, et il avait implémenté du Gradium, il y a vraiment de bonnes idées : essaie de voir, au niveau du scroll. » Le défilement, c'est son **Mix** : une chanson par écran, qui se lance quand elle arrive, une carte entre les noms connus et les découvertes, Mo qui dit sa phrase. Sur iPhone s'y ajoutent le grand titre qui se replie et la barre d'onglets qui se réduit au défilement (déjà là).
+- **Fait** : sur le web, **Play** du mix ouvre le Mix ; la page tient dans une colonne de 640 px sur ordinateur (la pochette et ses mots ensemble, au lieu d'un titre au bord gauche et d'un cœur au bord droit) ; les indications disent « scroll » au lieu de « swipe » ; l'en-tête « mix » en double est retiré. Vérifié à la molette : un cran, la carte des découvertes ; un autre, « Working Man » de Larry Fleet, qui joue, avec ses raisons et « Compare bass ».
+- **Sa voix Gradium était muette en local** : elle vient de son serveur média (`app/server`), attendu sur le port 8080, qui ne tournait pas. Lancé sur cet ordinateur : la voix rend un WAV en 1,2 s, « Compare bass » un MP3 en 0,55 s, la phrase de Mo du Mix se joue. **Trouvé** : sans jeton dans `.env.local`, ce serveur accepte tout le monde et écoutait sur tout le réseau (le Wi-Fi du lieu aurait pu dépenser le crédit Gradium) : il prend maintenant `HOST=127.0.0.1` (vérifié : refusé depuis l'adresse réseau).
+- **Vérifié** : typage, lint ; captures à 1280 px et 390 px, le Mix à la molette.
+
 ### Le Mix d'Eugene fusionné avec Mo au téléphone (2 h 25 – 2 h 45)
 
 - **Constaté** : Eugene a poussé sur `main` pendant que Mo se faisait (01 h 29 – 02 h 07, 74 fichiers) : son « Mix » défilant sur téléphone (`mix.tsx`), une mascotte personnalisable (`mascot.tsx`), le récap calé sur la voix, et des copies web des écrans (`*.web.tsx`) qui gardent l'interface de `main` dans le navigateur. Son principe : « l'appli garde son Mix ; le web et le moteur suivent `main` ».

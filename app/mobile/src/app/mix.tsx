@@ -204,7 +204,7 @@ function Feed({ tracks }: { tracks: Track[] }) {
                         {chapterVein ? `Your vein: ${chapterVein.phrase}` : 'You started with familiar sounds. Next, hear what emerging artists do with them.'}
                       </T>
                       <Button glass secondary label="Hear the discoveries" onPress={() => play(page.next, tracks, true)} />
-                      <T type="small" style={styles.white}>Or swipe up to keep listening</T>
+                      <T type="small" style={styles.white}>{Platform.OS === 'web' ? 'Or scroll down to keep listening' : 'Or swipe up to keep listening'}</T>
                     </View>
                   </View>
                 );
@@ -321,7 +321,7 @@ function Feed({ tracks }: { tracks: Track[] }) {
                     </View>
                     {index === 0 && (
                       <View pointerEvents="none">
-                        <T type="small" color="textSecondary" style={styles.center}>Swipe up for the next track</T>
+                        <T type="small" color="textSecondary" style={styles.center}>{Platform.OS === 'web' ? 'Scroll down for the next track' : 'Swipe up for the next track'}</T>
                       </View>
                     )}
                   </View>
@@ -364,7 +364,8 @@ const styles = StyleSheet.create({
   back: { position: 'absolute', left: Spacing.three, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   pill: { position: 'absolute', alignSelf: 'center', height: 48, borderRadius: 24, overflow: 'hidden', paddingHorizontal: Spacing.three, flexDirection: 'row', alignItems: 'center', gap: 10 },
   page: { overflow: 'hidden' },
-  content: { flex: 1, paddingHorizontal: Spacing.four, gap: 12 },
+  // On a computer the page is one column (640 px) with the cover and its words together; on a phone, the whole width.
+  content: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: Spacing.four, gap: 12 },
   coverSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   playIcon: { position: 'absolute', width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
