@@ -57,11 +57,12 @@ class MemeDemande(unittest.TestCase):
 
     def test_calculee_une_fois_meme_pendant_le_calcul(self):
         appels, libre = [], threading.Event()
+        resultat = {"tracks": [{"id": 1, "emerging": True}]}
 
         def calculer(corps):
             appels.append(corps)
             libre.wait(5)
-            return {"tracks": [1]}
+            return resultat
 
         with mock.patch.object(serveur, "calculer_playlist", calculer):
             avance = threading.Thread(target=serveur.route_playlist, args=({"seeds": [1, 2]},))
@@ -69,10 +70,19 @@ class MemeDemande(unittest.TestCase):
             while not appels:
                 time.sleep(0.01)
             threading.Timer(0.05, libre.set).start()
-            self.assertEqual(serveur.route_playlist({"seeds": [1, 2]}), {"tracks": [1]})  # puis « Create my mix »
+            self.assertEqual(serveur.route_playlist({"seeds": [1, 2]}), resultat)  # puis « Create my mix »
             avance.join()
             serveur.route_playlist({"seeds": [1, 2, 3]})
         self.assertEqual(appels, [{"seeds": [1, 2]}, {"seeds": [1, 2, 3]}])
+
+    def test_un_mix_sans_emergent_ne_se_garde_pas(self):
+        premier = {"tracks": [{"id": 1, "emerging": False}]}
+        suivant = {"tracks": [{"id": 2, "emerging": True}]}
+        with mock.patch.object(serveur, "calculer_playlist", side_effect=[premier, suivant]) as calculer:
+            self.assertEqual(serveur.route_playlist({"seeds": [1]}), premier)
+            self.assertEqual(serveur.route_playlist({"seeds": [1]}), suivant)
+            self.assertEqual(serveur.route_playlist({"seeds": [1]}), suivant)
+            self.assertEqual(calculer.call_count, 2)
 
     def test_une_erreur_ne_se_garde_pas(self):
         with mock.patch.object(serveur, "calculer_playlist", mock.Mock(side_effect=[ValueError("non"), {"tracks": []}])):

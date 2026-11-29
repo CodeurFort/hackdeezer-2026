@@ -25,8 +25,22 @@ const EXPLORE_BUDGET_S = 8;
 
 // One request per mix asked for, shared by the head start the store gives it and by "Create my mix".
 export type VeinTrait = { phrase: string; chez: number[] };
-type Mix = { tracks: Track[]; pool?: Track[]; veine: VeinTrait[]; unkept: string[] };
-type EngineMix = { tracks: Track[]; veine?: VeinTrait[]; reglages?: { reglage: string; tenu: boolean }[] };
+export type MixStat = { layer: 'scale' | 'chords' | 'bass' | 'rhythm' | 'tempo'; label: string; detail: string };
+
+export async function measureMix(seeds: number[]): Promise<MixStat[]> {
+  const res = await fetch(`${ENGINE}/stats`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seeds }),
+  });
+  if (!res.ok) throw new Error('Mo couldn’t load measurements.');
+  const { stats } = await res.json();
+  if (!Array.isArray(stats)) throw new Error('Mo couldn’t load measurements.');
+  return stats;
+}
+
+type Mix = { tracks: Track[]; pool?: Track[]; veine: VeinTrait[]; unkept: string[]; stats?: MixStat[] };
+type EngineMix = { tracks: Track[]; veine?: VeinTrait[]; reglages?: { reglage: string; tenu: boolean }[]; stats?: MixStat[] };
 const asked = new Map<string, Promise<EngineMix>>();
 
 function once(key: string, make: () => Promise<EngineMix>) {
@@ -66,8 +80,8 @@ export async function recommendMix(
     if (command) body.commande = command;
     try {
       // The draw happens on every call, so the same picks still give a fresh mix.
-      const { tracks: pool, veine, reglages } = await once(JSON.stringify(body), () => engineMix(body));
-      return { tracks: drawEmerging(pool), pool, veine: veine ?? [], unkept: (reglages ?? []).filter((r) => !r.tenu).map((r) => r.reglage) };
+      const { tracks: pool, veine, reglages, stats } = await once(JSON.stringify(body), () => engineMix(body));
+      return { tracks: drawEmerging(pool), pool, veine: veine ?? [], unkept: (reglages ?? []).filter((r) => !r.tenu).map((r) => r.reglage), stats };
     } catch (e) {
       if (!fallback) throw e;
     }

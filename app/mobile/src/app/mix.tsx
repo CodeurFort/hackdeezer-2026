@@ -34,9 +34,9 @@ export default function Mix() {
   const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
   const [tries, setTries] = useState(0);
   const gen = useAsync(stale ? `mix:${keyOf(picks)}:${tries}` : null, async () => {
-    const { tracks, pool, veine } = await recommendMix(picks, learned);
+    const { tracks, pool, veine, stats } = await recommendMix(picks, learned);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
-    return { seeds: picks, tracks, pool, veine };
+    return { seeds: picks, tracks, pool, veine, stats };
   });
   const generated = gen.data;
   useEffect(() => {

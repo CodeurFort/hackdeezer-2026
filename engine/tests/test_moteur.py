@@ -26,6 +26,23 @@ def faux(id_, traits, tempo=100.0, air=0.4, couches=("basse", "harmonie", "rythm
     return s
 
 
+class StatsRecuperees(unittest.TestCase):
+    def test_les_mesures_en_cache_ne_relancent_pas_le_mix(self):
+        with mock.patch.object(sv.cache, "lire", return_value=faux(1, [], tempo=132.0, couches=("tempo",))), \
+             mock.patch.object(sv, "_seeds") as reseau:
+            self.assertEqual(sv.route_stats({"seeds": [1, 1]})["stats"], [
+                {"layer": "tempo", "label": "Tempo", "detail": "Fast · 132 BPM (counted)"},
+            ])
+            reseau.assert_not_called()
+
+    def test_pas_de_mesure_inventee_et_ids_bornes(self):
+        with mock.patch.object(sv.cache, "lire", return_value=None), \
+             mock.patch.object(sv, "_seeds", return_value=[]), mock.patch.object(sv.cache, "lancer", return_value={}):
+            self.assertEqual(sv.route_stats({"seeds": [1]}), {"stats": []})
+            with self.assertRaises(ValueError):
+                sv.route_stats({"seeds": [1, 2, 3, 4]})
+
+
 class Harmonie(unittest.TestCase):
     def test_lire_accord(self):
         self.assertEqual(sq.lire_accord("A:min7"), (9, "m", True))

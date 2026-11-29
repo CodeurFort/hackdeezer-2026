@@ -177,6 +177,19 @@ def route_squelette(corps):
     return {"morceaux": cache.squelettes([deezer.titre(int(i)) for i in corps.get("ids", [])])}
 
 
+def route_stats(corps):
+    """Measure the saved picks without looking for discovery candidates."""
+    ids = corps.get("seeds")
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 3 or not all(type(i) is int and i > 0 for i in ids):
+        raise ValueError("seeds : une liste de 1 à 3 identifiants de titres Deezer")
+    analyses = {i: cache.lire(i) for i in dict.fromkeys(ids)}
+    missing = [i for i, analysis in analyses.items() if analysis is None]
+    if missing:
+        analyses.update(attendre(cache.lancer(_seeds(missing)), PLAYLIST_BUDGET_S, 0))
+    seeds = [s for s in analyses.values() if s and "erreur" not in s]
+    return {"stats": veine.stats_mix(veine.profil(seeds), veine.profil_complet(seeds))}
+
+
 DUREE_PLAYLIST = 600  # comme deezer.MEMOIRE_S : les liens d'extrait des titres renvoyés expirent
 _playlists = {}  # corps de la demande → (instant, Future) : la même demande, prête ou en cours, n'est calculée qu'une fois
 _verrou_playlists = threading.Lock()
@@ -282,6 +295,7 @@ def composer(titres, corps, n_emergents, langue, debut, budget=None, aimes=None)
     tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"], "score": e["score"],
                 "similarites": e["similarites"]} for e in res["emergents"]]
     return {"veine": res["veine"], "profil": res["profil"], "poids": res["poids"], "reglages": res["reglages"], "tracks": tracks,
+            **({"stats": res["stats"]} if res.get("stats") else {}),
             "candidats_analyses": len(cands), "base": len(base()), "duree_s": round(time.monotonic() - debut, 1)}
 
 
@@ -488,7 +502,7 @@ def route_playlist_deezer(corps, id_session):
 ROUTES_COMPTE = {"/longue-vue": route_longue_vue, "/compte/deconnexion": route_deconnexion,
                  "/compte/playlist": route_playlist_deezer}
 
-ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour,
+ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/stats": route_stats, "/test-ecoute": route_test, "/retour": route_retour,
           "/similarites": route_similarites, "/grappes": route_grappes,
           "/prechauffer": route_prechauffer}
 

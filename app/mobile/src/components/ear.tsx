@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   // A gem seen from above: a square turned on its point, a light facet on its upper side.
   gem: { width: 13, height: 13, borderRadius: 2.5, transform: [{ rotate: '45deg' }], overflow: 'hidden' },
   facet: { position: 'absolute', top: 1.5, left: 1.5, width: 5, height: 5, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.45)' },
-  legend: wrapItem({ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 240, gap: Spacing.three }, { gap: Spacing.three }),
+  legend: wrapItem({ width: '100%', gap: Spacing.three }, { gap: Spacing.three }),
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   swatch: { width: 14, height: 14, borderRadius: 3, transform: [{ rotate: '45deg' }] },
   ledgerRow: wrapRow({ alignItems: 'center', gap: Spacing.three }, { gap: Spacing.two }),

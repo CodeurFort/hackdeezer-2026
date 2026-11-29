@@ -1,70 +1,92 @@
+import { useIsFocused } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { EarLegend, GemWaffle, Ledger, Teachers } from '@/components/ear';
-import { MINE } from '@/components/mo';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAsync } from '@/hooks/use-async';
+import { useTheme } from '@/hooks/use-theme';
 import { signalTotals, teachers } from '@/lib/learning';
+import { engineConfigured, measureMix } from '@/lib/recommend';
 import { useStore } from '@/lib/store';
-import { wrapRow } from '@/constants/layout';
 
-/** Settings: nothing to fill in. What Mo has learned of the listener's ear, from what they did, and a way to start over. */
-export default function Settings() {
-  const { listens, liked, learned, forgetEar } = useStore();
+export default function Stats() {
+  const { playlist, listens, liked, learned, forgetEar } = useStore();
+  const theme = useTheme();
+  const focused = useIsFocused();
+  const [attempt, setAttempt] = useState(0);
+  const seeds = playlist?.seeds.map(({ id }) => id) ?? [];
+  const canMeasure = engineConfigured && !playlist?.stats?.length && seeds.length > 0;
+  const measured = useAsync(focused && canMeasure ? `${seeds.join(',')}:${attempt}` : null, () => measureMix(seeds));
+  const stats = playlist?.stats?.length ? playlist.stats : measured.data;
   const even = Object.keys(learned).length === 0;
   const totals = signalTotals(listens, liked);
-  const signals = totals.reduce((s, x) => s + x.count, 0);
   const taught = teachers(listens, liked);
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
       <View style={styles.head}>
-        <T type="title">What Mo has learned about your ear</T>
-        <T color="textSecondary" style={{ maxWidth: 560 }}>
-          No questions: Mo watches what you do with each song, and gives more weight to the layers of the skeleton that hold
-          you. The next mixes are asked with these weights.
-        </T>
+        <T type="title" accessibilityRole="header">Your mix at a glance</T>
+        <T color="textSecondary">What Mo measured in the songs you picked for this mix.</T>
       </View>
 
-      <View style={styles.panel}>
-        <View style={styles.ear}>
-          <GemWaffle weights={learned} dim={even} />
-          <EarLegend weights={learned} dim={even} />
+      {stats?.length ? (
+        <View style={[styles.panel, { backgroundColor: theme.backgroundElement }]}>
+          {stats.map(({ layer, label, detail }, i) => (
+            <View key={layer} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected }]}>
+              <T type="heading">{label}</T>
+              <T color="textSecondary">{detail}</T>
+            </View>
+          ))}
         </View>
-        <T type="small" color="textSecondary">
-          {even
-            ? 'Every layer counts the same for now. Play, replay, like or skip a few songs: Mo starts to tell them apart.'
-            : `Learned from ${signals} ${signals === 1 ? 'thing' : 'things'} you did. A quarter of the weight always stays shared out evenly: Mo never stops listening to a layer.`}
-        </T>
-      </View>
-
-      <View style={styles.section}>
-        <T type="heading">What each thing you do weighs</T>
-        <Ledger totals={totals} />
-      </View>
-
-      {taught.length > 0 && (
-        <View style={styles.section}>
-          <T type="heading">The songs that taught Mo the most</T>
-          <Teachers items={taught} />
+      ) : (
+        <View style={styles.row}>
+          <T color="textSecondary" accessibilityLiveRegion="polite">
+            {measured.loading ? 'Measuring the songs you picked…' : measured.error ? 'Mo couldn’t load measurements.' : playlist ? 'No measurements are available for these picks yet.' : 'Pick a song on the Treasure map and dig for a mix to see its stats.'}
+          </T>
+          {canMeasure && !measured.loading && <Button secondary label="Try again" onPress={() => setAttempt((n) => n + 1)} style={styles.reset} />}
         </View>
       )}
 
-      <View style={styles.section}>
-        <Button secondary label="Start over" onPress={forgetEar} disabled={signals === 0} style={{ alignSelf: 'flex-start', minWidth: 180 }} />
-        <T type="small" color="textSecondary">
-          Mo forgets what he learned of your ear. Your likes, your playlist and your mix stay.
+      <View style={styles.preferences}>
+        <T type="heading" accessibilityRole="header">Your listening preferences</T>
+        <T color="textSecondary">
+          {even ? 'Each layer has equal weight for now. As you listen, Mo learns which ones to weigh more.' : 'What Mo has learned from your listening. These weights guide your next mix.'}
         </T>
+        <View style={[styles.ear, { backgroundColor: theme.backgroundElement }]}>
+          <GemWaffle weights={learned} dim={even} />
+          <EarLegend weights={learned} dim={even} />
+        </View>
+        {totals.some(({ count }) => count > 0) && (
+          <View style={styles.preferences}>
+            <T type="heading" accessibilityRole="header">What shaped these weights</T>
+            <Ledger totals={totals} />
+          </View>
+        )}
+        {taught.length > 0 && (
+          <View style={styles.preferences}>
+            <T type="heading" accessibilityRole="header">The songs that taught Mo the most</T>
+            <Teachers items={taught} />
+          </View>
+        )}
+        {Object.keys(listens).length > 0 && (
+          <>
+            <Button secondary label="Reset listening preferences" onPress={forgetEar} style={styles.reset} />
+            <T type="small" color="textSecondary">Clear what Mo has learned from how you listen. Your mix and likes stay.</T>
+          </>
+        )}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: Spacing.three, paddingBottom: Spacing.six, gap: Spacing.five, width: '100%', maxWidth: 1080, alignSelf: 'center' },
+  page: { padding: Spacing.three, paddingBottom: 140, gap: Spacing.four, width: '100%', maxWidth: 640, alignSelf: 'center' },
   head: { gap: Spacing.two },
-  // Mo's mine: the gems lie on its dark, as in his scenes.
-  panel: { backgroundColor: MINE, borderRadius: 24, padding: Spacing.four, gap: Spacing.four },
-  ear: wrapRow({ alignItems: 'center', justifyContent: 'center', gap: Spacing.five }, { alignItems: 'center', gap: Spacing.four }),
-  section: { gap: Spacing.three },
+  panel: { borderRadius: 20, paddingHorizontal: Spacing.three },
+  row: { paddingVertical: Spacing.three, gap: Spacing.one },
+  preferences: { marginTop: Spacing.three, gap: Spacing.two },
+  ear: { borderRadius: 20, padding: Spacing.three, alignItems: 'center', gap: Spacing.three },
+  reset: { alignSelf: 'flex-start' },
 });
