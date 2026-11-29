@@ -100,7 +100,9 @@ export default function Explore() {
           {deezer !== 'checking' && !fromDeezer && !appDig && (
             <View style={styles.gate}>
               {/* The Spyglass's tool, drawn like Mo; Mo himself digs below once the tunnel starts. */}
-              <Image source={require('../../assets/paths/spyglass.webp')} style={styles.pose} contentFit="contain" accessibilityLabel="A brass spyglass" />
+              <View style={styles.pose}>
+                <Image source={require('../../assets/paths/spyglass.webp')} style={styles.poseArt} contentFit="contain" accessibilityLabel="A brass spyglass" />
+              </View>
               <View style={styles.gateText}>
                 {/* Where Deezer cannot be reached (a phone, until its HTTPS login is set), the songs loved here stand in for
                     the Deezer likes, and the screen says so. */}
@@ -219,7 +221,9 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: Spacing.three },
   // Mo at his spyglass beside the words on a large screen, above them on a phone.
   gate: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: Spacing.five, paddingVertical: Spacing.five },
-  pose: { width: 220, height: 220 },
+  // On white, as on the home's path cards.
+  pose: { width: 220, height: 220, borderRadius: 28, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  poseArt: { width: 184, height: 184 },
   // 560 px and 36 px: the title holds on one line beside Mo on a computer (measured about 20 px a character).
   gateText: { flexGrow: 1, flexShrink: 1, flexBasis: 320, maxWidth: 560, gap: Spacing.three },
   gateTitle: { fontSize: 36, lineHeight: 40, letterSpacing: -0.9 },

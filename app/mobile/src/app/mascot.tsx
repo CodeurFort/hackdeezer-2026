@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,10 +6,9 @@ import { Mascot } from '@/components/mascot';
 import { Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { ACCESSORIES, SKINS, type Accessory, type Pose, type Skin, type Slot } from '@/lib/mascot';
+import { ACCESSORIES, POSES, SKINS, type Accessory, type Skin, type Slot } from '@/lib/mascot';
 import { useStore } from '@/lib/store';
 
-const POSES: Pose[] = ['telescope', 'sorting', 'tunnel', 'map'];
 const SLOTS: { slot: Slot; label: string }[] = [
   { slot: 'head', label: 'Head' },
   { slot: 'face', label: 'Face' },
@@ -22,7 +20,8 @@ export default function MascotSheet() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { mascot, setMascot } = useStore();
-  const [pose, setPose] = useState<Pose>('telescope');
+  // The pose is part of the look: it is the one Mo stands in on the home's banner.
+  const pose = mascot.pose ?? 'telescope';
 
   const chip = (key: string, label: string, selected: boolean, onPress: () => void, image?: number) => (
     <Pressable
@@ -45,7 +44,8 @@ export default function MascotSheet() {
       </View>
 
       <Mascot pose={pose} size={240} style={styles.preview} />
-      <View style={styles.row}>{POSES.map((p) => chip(p, p[0].toUpperCase() + p.slice(1), p === pose, () => setPose(p)))}</View>
+      <T type="small" color="textSecondary" style={styles.label}>POSE</T>
+      <View style={styles.row}>{POSES.map((p) => chip(p, p[0].toUpperCase() + p.slice(1), p === pose, () => setMascot({ ...mascot, pose: p })))}</View>
 
       <T type="small" color="textSecondary" style={styles.label}>COAT</T>
       <View style={styles.row}>

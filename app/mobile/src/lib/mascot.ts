@@ -76,13 +76,16 @@ export const ANCHORS: Record<Pose, Record<Slot, Anchor>> = {
 
 export type Skin = keyof typeof SKINS;
 export type Accessory = keyof typeof ACCESSORIES;
-export type Look = { skin: Skin } & Partial<Record<Slot, Accessory>>;
+/** What the listener chose: a coat, the pose Mo stands in on the home's banner, and one accessory per slot. */
+export type Look = { skin: Skin; pose?: Pose } & Partial<Record<Slot, Accessory>>;
+export const POSES: Pose[] = ['telescope', 'sorting', 'tunnel', 'map'];
 export const DEFAULT_LOOK: Look = { skin: 'classic' };
 
 /** Drops what a saved look names but the app no longer ships, so new art never crashes an old save. */
 export const validLook = (look: Look): Look => ({
   skin: look.skin in SKINS ? look.skin : 'classic',
+  ...(look.pose && POSES.includes(look.pose) ? { pose: look.pose } : {}),
   ...Object.fromEntries(
-    Object.entries(look).filter(([slot, a]) => slot !== 'skin' && a in ACCESSORIES && ACCESSORIES[a as Accessory].slot === slot),
+    Object.entries(look).filter(([slot, a]) => slot !== 'skin' && slot !== 'pose' && a in ACCESSORIES && ACCESSORIES[a as Accessory].slot === slot),
   ),
 });

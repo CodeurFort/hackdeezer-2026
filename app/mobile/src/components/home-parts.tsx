@@ -8,7 +8,6 @@ import { markCallOffered } from '@/lib/mo-call';
 import { MAX_PICKS } from '@/lib/store';
 
 import { Icon } from './icon';
-import { MINE } from './mo';
 import { Fonts, T } from './ui';
 
 // What the home shows in the browser and on a phone alike, under its top (components/home-top.tsx and .web.tsx).
@@ -91,6 +90,7 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.three,
     borderRadius: 20,
   },
-  pose: { width: 104, height: 104, borderRadius: 18, backgroundColor: MINE, alignItems: 'center', justifyContent: 'center' },
+  // The tools stand on white (Aurian, 29 November), like stickers on a card.
+  pose: { width: 104, height: 104, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   art: { width: 86, height: 86 },
 });

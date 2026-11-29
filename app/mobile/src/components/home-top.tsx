@@ -44,7 +44,7 @@ function mixLine(tracks: { emerging?: boolean }[]) {
 }
 
 export function HomeTop() {
-  const { picks, playlist } = useStore();
+  const { picks, playlist, mascot } = useStore();
   const ready = !!playlist || picks.length >= MIN_PICKS;
   return (
     <>
@@ -67,8 +67,9 @@ export function HomeTop() {
             </T>
             <T style={[styles.onGradient, styles.line]}>{playlist ? mixLine(playlist.tracks) : 'Pick a song you love: Mo digs up artists you should know.'}</T>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Dress Mo" hitSlop={8} onPress={() => router.push('/mascot')} style={styles.mo}>
-            <Mascot pose="telescope" size={124} />
+          {/* Mo's own touch area, the whole of his square and above the banner's: a tap anywhere on him dresses him. */}
+          <Pressable accessibilityRole="button" accessibilityLabel="Dress Mo" hitSlop={10} onPress={() => router.push('/mascot')} style={styles.mo}>
+            <Mascot pose={mascot.pose ?? 'telescope'} size={124} />
           </Pressable>
         </LinearGradient>
       </View>
@@ -83,7 +84,7 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: 'rgba(12,5,22,0.14)' },
   // The words keep clear of Mo, who stands in the top right corner: a long title wraps rather than run under him.
   words: { gap: Spacing.two, marginRight: 104 },
-  mo: { position: 'absolute', right: Spacing.two, top: Spacing.one },
+  mo: { position: 'absolute', right: Spacing.two, top: Spacing.one, width: 124, height: 124, zIndex: 2, elevation: 2 },
   onGradient: { color: '#FFFFFF' },
   line: { opacity: 0.94 },
   call: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: '#A238FF' },
