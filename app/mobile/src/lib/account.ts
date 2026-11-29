@@ -99,3 +99,10 @@ export async function spyglass(onStep?: (step: DigStep, done: number, total: num
     }
   }
 }
+
+/**
+ * Writes the mix into a new playlist of the listener's Deezer account, tracks in the order given.
+ * Every call creates another playlist: the screen offers it once per mix.
+ */
+export const writePlaylist = (title: string, description: string, ids: number[]) =>
+  call<{ id: number; lien: string }>('/compte/playlist', { titre: title, description, ids });
