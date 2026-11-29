@@ -21,7 +21,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 ## Connecting to abracadabra (the live server)
 
-`https://abracadabra.whimbean.com`, on Eugene's VPS, serves everything the app needs over HTTPS, so you don't have to run the engine or the media server on a Mac:
+`https://abracadabra.whimbean.com` serves everything the app needs over HTTPS, so you don't have to run the engine or the media server on a Mac:
 
 | Path | What answers | Access |
 |---|---|---|
