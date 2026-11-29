@@ -39,6 +39,7 @@ export default function RootLayout() {
           {/* The screen carries "Your mix" as its own big title: the bar keeps only the way back (the tab keeps the name). */}
           <Stack.Screen name="playlist" options={{ title: "Your mix", headerTitle: "" }} />
           <Stack.Screen name="explore" options={{ title: "Spyglass" }} />
+          <Stack.Screen name="call" options={{ title: "Mo", headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
           <Stack.Screen name="map" options={{ title: "Treasure map" }} />
           <Stack.Screen
             name="artist/[id]"

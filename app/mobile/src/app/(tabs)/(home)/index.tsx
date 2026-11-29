@@ -1,17 +1,20 @@
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CoverMosaic } from '@/components/cover-mosaic';
 import { Icon } from '@/components/icon';
 import { MINE, MoScene, MoStill, type Pose } from '@/components/mo';
+import { MoCalling } from '@/components/mo-calling';
 import { PicksBar } from '@/components/picks-bar';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
-import { T } from '@/components/ui';
+import { Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAsync } from '@/hooks/use-async';
 import { chartTracks } from '@/lib/deezer';
+import { callOffered, markCallOffered } from '@/lib/mo-call';
 import { MAX_PICKS, useStore } from '@/lib/store';
 
 /** One of the two ways Mo digs, with the pose that shows it. */
@@ -43,6 +46,23 @@ export default function Home() {
   const chart = useAsync('chart', chartTracks);
   const emerging = playlist?.tracks.filter((t) => t.emerging).length ?? 0;
 
+  // Mo calls once per visit, a moment after the opening: the notification he arrives by (components/mo-calling.tsx).
+  const [ringing, setRinging] = useState(false);
+  useEffect(() => {
+    if (callOffered()) return;
+    const id = setTimeout(() => setRinging(true), 6500);
+    return () => clearTimeout(id);
+  }, []);
+  const answer = () => {
+    markCallOffered();
+    setRinging(false);
+    router.push('/call');
+  };
+  const decline = () => {
+    markCallOffered();
+    setRinging(false);
+  };
+
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
@@ -58,6 +78,17 @@ export default function Home() {
             <T color="textSecondary" style={{ maxWidth: 420 }}>
               Down there, your vein leads to artists just starting out. Choose how he digs.
             </T>
+            {/* Or ask him: a call with Mo, who helps choose (live in the browser). */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Call Mo: he helps you choose how to dig"
+              onPress={() => router.push('/call')}
+              style={({ pressed }) => [styles.talk, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
+              <View style={styles.talkIcon}>
+                <Icon name="call" size={16} color="#FFFFFF" />
+              </View>
+              <T style={{ fontFamily: Fonts.strong }}>Talk to Mo</T>
+            </Pressable>
           </View>
         </View>
 
@@ -117,6 +148,7 @@ export default function Home() {
         })}
       </ScrollView>
       <PicksBar />
+      {ringing && <MoCalling onAnswer={answer} onDecline={decline} />}
     </View>
   );
 }
@@ -129,6 +161,8 @@ const styles = StyleSheet.create({
   heroMo: { flexGrow: 1, flexShrink: 1, flexBasis: 220, maxWidth: 280, minWidth: 160 },
   heroText: { flexGrow: 2, flexShrink: 1, flexBasis: 300, gap: Spacing.two },
   heroLine: { fontSize: 34, lineHeight: 38, letterSpacing: -0.9 },
+  talk: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingLeft: 6, paddingRight: 16, marginTop: Spacing.two, borderRadius: 22 },
+  talkIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#A238FF' },
   paths: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   path: {
     flexGrow: 1,

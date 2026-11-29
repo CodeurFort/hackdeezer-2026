@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `lancer(titres)` demande les analyses sans les attendre : une analyse déjà demandée n'est pas refaite, et la demande la plus récente passe devant ; `squelettes(titres)` les attend |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota, réponses gardées 10 minutes en mémoire), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 118 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le jeu de données (7), le compte Deezer (12, dont la playlist écrite par Maxence), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 126 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le jeu de données (7), le compte Deezer (12, dont la playlist écrite par Maxence), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -134,6 +134,7 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `GET /donnees/trait?nom=basse_descend&emergents=1` | | les morceaux qui ont ce trait, d'artistes émergents si `emergents=1` |
 | `GET /test` | | la page du test d'écoute |
 | `GET /recherche?q=…` | | la recherche Deezer, pour la page du test (destination fixe, lecture seule) |
+| `GET /mo/appel` | | Mo au téléphone (`keymotion/mo.py`) : `{"signed_url": "wss://…"}`, l'adresse signée d'une seule conversation avec l'agent vocal ElevenLabs ; la clé reste ici. 503 si Mo n'est pas installé (`ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`), 502 si ElevenLabs refuse |
 | `GET /voix?texte=…` | | la phrase dite par Gradium (WAV), avec la voix choisie par Eugene ; 600 caractères au plus. Chaque phrase n'est fabriquée qu'une fois (gardée dans `cache/voix/`). 400 si le texte manque, 503 sans `GRADIUM_API_KEY`, 502 si Gradium échoue |
 | `GET /artiste/<id>` | | `{"artiste": {id, name, picture_xl, picture_big, nb_fan}, "titres": [ses 5 titres les plus écoutés, avec extrait]}` : la page Verynext de la web app |
 | `GET /compte` | | `{"configure": bool, "connecte": bool}` : la Spyglass est-elle prête, l'auditeur connecté ? |
@@ -187,7 +188,8 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 118 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 126 tests, sans audio
+.venv/bin/python -m keymotion.mo --installer --env ../prive/ia.env   # une fois : la voix, le savoir, les outils et l'agent de Mo au téléphone
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```
@@ -197,6 +199,7 @@ Réglables par variables d'environnement :
 - `KEYMOTION_CANDIDATS` (16) ;
 - `KEYMOTION_PROCESSUS` (3) ;
 - `KEYMOTION_CACHE` (`engine/cache/`) ;
+- `ELEVENLABS_API_KEY` et `ELEVENLABS_AGENT_ID` (Mo au téléphone ; dans `prive/ia.env`, lus sans les afficher ; l'identifiant de l'agent y est écrit par `python -m keymotion.mo --installer`), `MO_VOICE_ID` (la voix dessinée pour lui), `MO_LLM` (`gemini-2.5-flash`).
 - `GRADIUM_API_KEY` (la voix de Mo ; à lire dans `prive/ia.env` sans l'afficher, voir `app/web/README.md`), `GRADIUM_VOICE_ID` (la voix d'Eugene par défaut), `GRADIUM_SESSIONS` (2 : la limite de Gradium par clé).
 
 Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré par Git et se supprime après le hackathon, comme le reste.

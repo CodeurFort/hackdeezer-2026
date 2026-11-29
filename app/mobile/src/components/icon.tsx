@@ -21,6 +21,11 @@ const ICONS = {
   downward: { ios: 'arrow.down', android: 'arrow_downward' },
   tune: { ios: 'slider.horizontal.3', android: 'tune' },
   music: { ios: 'music.note.house', android: 'home' },
+  call: { ios: 'phone.fill', android: 'call' },
+  hangup: { ios: 'phone.down.fill', android: 'call_end' },
+  mic: { ios: 'mic.fill', android: 'mic' },
+  micOff: { ios: 'mic.slash.fill', android: 'mic_off' },
+  send: { ios: 'paperplane.fill', android: 'send' },
   backing: { ios: 'heart.circle', android: 'volunteer_activism' },
 } as const satisfies Record<string, { ios: string; android: string }>;
 

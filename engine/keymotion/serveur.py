@@ -20,6 +20,7 @@ POST /grappes      {"ids": [ids], "seuil": 0.9}               → les veines de 
 GET  /retours                                                → le bilan du test d'écoute
 GET  /voix?texte=…                                         → la phrase dite par Gradium (WAV), pour présenter un artiste
 GET  /artiste/<id>                                           → l'artiste (fans, photo) et ses 5 titres les plus écoutés, pour Verynext
+GET  /mo/appel                                               → Mo au téléphone : l'adresse signée d'une conversation avec l'agent vocal (ElevenLabs)
 GET  /compte                                                 → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
 GET  /compte/connexion  puis  GET /callback                  → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
                    (?retour=keymotion://… ou http://localhost:8081/… : l'appli mobile récupère sa session dans l'adresse,
@@ -46,7 +47,7 @@ from pathlib import Path
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import cache, compte, deezer, donnees, grappes, veine, voix
+from . import cache, compte, deezer, donnees, grappes, mo, veine, voix
 from .squelette import LANGUES
 
 # 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
@@ -579,6 +580,12 @@ class Api(BaseHTTPRequestHandler):
                 self._repondre(400, {"erreur": str(e)})
             except voix.ErreurVoix as e:
                 self._repondre(502 if voix.configuree() else 503, {"erreur": str(e)})
+        elif url.path == "/mo/appel":
+            # Mo au téléphone : une adresse signée pour une conversation, la clé ElevenLabs reste ici.
+            try:
+                self._repondre(200, mo.url_signee())
+            except mo.ErreurMo as e:
+                self._repondre(502 if mo.configure() else 503, {"erreur": str(e)})
         elif url.path == "/compte":
             self._repondre(200, {"configure": compte.configure(), "connecte": compte.connecte(self._id_session())})
         elif url.path == "/compte/connexion":

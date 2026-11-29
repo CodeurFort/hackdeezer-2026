@@ -18,6 +18,9 @@ const SCENES = {
   mine: { video: require('../../assets/mo/mine.mp4'), still: require('../../assets/mo/mine.webp') },
   coherence: { video: require('../../assets/mo/coherence.mp4'), still: require('../../assets/mo/coherence.webp') },
   exploration: { video: require('../../assets/mo/exploration.mp4'), still: require('../../assets/mo/exploration.webp') },
+  // On the phone with the listener: the same framing talking and listening, cross-faded during a call (mo-call.web.tsx).
+  talk: { video: require('../../assets/mo/talk.mp4'), still: require('../../assets/mo/talk.webp') },
+  listen: { video: require('../../assets/mo/listen.mp4'), still: require('../../assets/mo/listen.webp') },
 } as const;
 
 export type Scene = keyof typeof SCENES;
@@ -80,6 +83,11 @@ function Loop({
       {inApp && !reduced && <VideoView player={player} style={[styles.fill, styles.over]} contentFit="cover" nativeControls={false} />}
     </View>
   );
+}
+
+/** A loop of Mo filling its box, playing while asked: during a call, two of them are stacked and cross-faded. */
+export function MoLoop({ scene, label, playing = true, style, onReady }: { scene: Scene; label: string; playing?: boolean; style?: ViewStyle; onReady?: () => void }) {
+  return <Loop scene={scene} width="100%" max={2000} label={label} playing={playing} style={style} onReady={onReady} />;
 }
 
 /** A scene of Mo at work, in a rounded window onto his mine. It plays while its screen is the one in front. */
