@@ -73,7 +73,7 @@ One small Node server, deployed on a single-node k3s on the team VPS by `app/ser
 
 Every result is cached on disk. Every route needs `?k=<token>`. Whatever the agent returns is checked: wrong shape, a text that is too long or an image that is not on Deezer's image host falls back to the app's own slide.
 
-For a local demo on this computer, run it next to the engine, kept to this computer since `.env.local` has no token: `cd app/server && HOST=127.0.0.1 PORT=8080 API_TOKEN=<the app's EXPO_PUBLIC_API_TOKEN> GRADIUM_API_KEY=<…> node server.mjs` (read both from the env files without printing them). Without it the app stays silent: no promo, no voiced recap, no Mo in the Mix, no Compare bass.
+For a local demo, run it next to the engine: `cd app/server && HOST=0.0.0.0 PORT=8080 API_TOKEN=<the app's EXPO_PUBLIC_API_TOKEN> GRADIUM_API_KEY=<…> node server.mjs` (read both from the env files without printing them). `mobile/.env.local` carries a random token and `EXPO_PUBLIC_API_URL=http://<this computer's IP>:8080`, so phones on the same Wi-Fi get the voice too, and anything without the token gets a 401. Without a token, keep it to this computer (`HOST=127.0.0.1`). Without the server the app stays silent: no promo, no voiced recap, no Mo in the Mix, no Compare bass.
 
 In development the app talks to `http://localhost:8080`. Point that at the deployed server with `ssh -N -L 8080:localhost:30080 ionos`, and for a phone over USB add `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:8081 tcp:8081`, then open `exp://localhost:8081`.
 
