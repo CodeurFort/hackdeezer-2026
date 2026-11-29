@@ -4,14 +4,14 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
-### L'appli prête pour iOS et Android (3 h 35 – 3 h 55)
+### L'appli prête pour iOS et Android (3 h 24 – 3 h 28)
 
 - **Demande d'Aurian** : « rendre l'appli mobile disponible sur iOS et Android ».
 - **Constaté** : ce Mac ne peut rien compiler en natif (Java 1.8, pas de SDK Android, pas de Xcode) ; aucun compte Expo n'est connecté ; les icônes étaient celles d'Expo (le « A » bleu) ; `expo-doctor` signalait `expo-asset` manquant (« l'appli peut planter hors d'Expo Go »).
 - **Fait** : icônes, icône adaptative Android et écran de lancement tirés de Mo (son image d'appel) ; `expo-asset` installé (20 vérifications sur 20) ; `eas.json` (un APK Android à installer depuis un lien, une version iOS interne, la production) avec l'adresse du moteur, que `.env.local` n'emporte pas ; les paquets iOS et Android se construisent, sans le SDK d'ElevenLabs dedans.
 - **Bloqué** : la compilation dans le nuage d'Expo demande la connexion au compte Expo de l'équipe (`npx eas-cli login`), et l'installation sur iPhone un compte Apple Developer. En attendant : Expo Go sur le même Wi-Fi.
 
-### Mo agit au lieu de parler, et ne se coupe plus (2 h 50 – 3 h 35)
+### Mo agit au lieu de parler, et ne se coupe plus (3 h 08 – 3 h 24)
 
 - **Retours d'Aurian** : « l'agent bugge, se coupe, et ne met pas en place des actions en autonomie, par exemple ajouter un son que l'user lui dit : il parle seulement » ; « il faut que l'agent fasse réellement l'action : l'user ne doit pas avoir à écrire encore alors qu'il l'a déjà donné ».
 - **Ce que disaient les vraies conversations** (journaux d'ElevenLabs, ses quatre appels de 2 h 38 à 3 h 07) : des voix autour de lui (en français) coupaient Mo au milieu d'un mot et étaient prises pour ses réponses (son bonjour coupé 3 fois sur 4) ; Aurian demandait « Love Me de Lil Wayne », puis « do it », et Mo répondait sans rien faire : il n'avait aucun outil pour agir ; « une carte à partir de Midnight Rendezvous » ouvrait une carte vide, où il aurait fallu rechercher le titre. Les fins étaient normales (« Client disconnected: 1000 »).
@@ -19,7 +19,7 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Trouvé en vérifiant** : le premier « Love Me de Lil Wayne » trouvé était une version karaoké : la recherche demande maintenant le titre et l'artiste séparément et écarte karaoké, versions d'accompagnement et hommages (2 tests). La détection de pièce bruyante n'est pas dans notre offre ElevenLabs (refusée, 403). L'installateur retrouve les outils par leur nom : relancé, il ne crée plus de doublons.
 - **Vérifié** : trois appels parlés (fichiers joués comme micro) : avec des paroles en français pendant le bonjour, Mo finit sa phrase, demande « Were you talking to me? », pose « Love Me » de Lil Wayne sur la carte, entend « Dig now » et ouvre le mix ; « Play Phone, Keys, Wallet » : il dit au revoir et le lecteur joue le titre. 44 tests de l'appli, typage, lint.
 
-### Le mix, c'est le défilement d'Eugene, partout (2 h 40 – 2 h 50)
+### Le mix, c'est le défilement d'Eugene, partout (2 h 35 – 3 h 08)
 
 - **Décision d'Aurian** : « quand on clique sur le mix, on part sur l'interface d'Eugene avec le scrolling : un testeur l'a beaucoup apprécié ». Sur le web, seul Play y menait.
 - **Fait** : « Dig » sur la carte au trésor, la carte « Your mix » de l'accueil et « Create my mix » ouvrent le Mix d'Eugene (une chanson par écran) ; la pilule « Your mix » du Mix garde la liste. Pendant la fouille, Mo (le nôtre, en 3D) trie ses gemmes, la scène du canon pour la carte ; sur la carte des découvertes, il parle pendant sa phrase (la règle d'Eugene). La mascotte à habiller d'Eugene garde son écran et sa tuile sur le téléphone.
