@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### L'appel avec Mo tient dans l'écran du téléphone (7 h 35 – 8 h 14)
+
+- **Demande d'Aurian** : « sur le chat avec Mo, réduis la taille des sous-titres, comme ça tout ne déborde pas ; vérifie sur mon téléphone directement ».
+- **Mesuré sur l'iPhone d'Aurian pendant un vrai appel** : le titre « Mo · Keymotion » passait sous la barre d'état (y = 26 ; la barre fait 47 px), les sous-titres de Mo prenaient 5 lignes de 22 px (145 px) et étaient coupés, et les boutons finissaient à 841 px, sur la barre du bas : l'écran demandait 19 px de plus que le téléphone. Une ligne « You: … » en plus les poussait hors de l'écran.
+- **Corrigé, sur téléphone seulement** (le navigateur garde sa mise en page, faite pour un ordinateur) : les sous-titres de Mo passent à 17 px et 4 lignes au plus (autant de mots que 5 lignes de 22 px, dans 92 px au lieu de 145), ceux de l'auditeur à une ligne ; la barre d'état et la barre du bas restent libres ; le visage de Mo prend la place qui reste quand les mots et les boutons sont au plus long.
+- **Vérifié sur l'iPhone** : titre à 55 px, sous-titres en 4 lignes de 23 px, boutons finis à 802 px (la barre du bas commence à 810), puis une vraie capture de l'écran (le module de capture d'Expo Go, appelé par la connexion de débogage) avec le cas le plus long : rien ne déborde. Dans le navigateur, l'appel n'a pas changé (1280 et 390 px, sans erreur). Typage, lint. Mise à jour publiée (groupe `6bcc04f7`), servie à Android comme à l'iPhone.
+
 ### L'accueil du téléphone comptait deux fois la barre d'état (7 h 26 – 7 h 35)
 
 - **Trouvé en relisant mon propre rapport** : j'avais écrit que le nom Keymotion, 47 px trop bas sur l'iPhone, venait d'un défilement resté d'avant un rechargement à chaud. C'était faux : l'appli du téléphone avait été relancée à 7 h 06, après ma modification, et un accueil ouvert à neuf sur l'iPhone avait le même vide.

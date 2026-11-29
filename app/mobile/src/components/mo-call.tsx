@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View, type TextStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type TextStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -11,8 +11,10 @@ import Animated, {
   withTiming,
   ZoomIn,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
+import { PHONE } from '@/constants/layout';
 import { account } from '@/lib/account';
 import { searchTracks, type Track } from '@/lib/deezer';
 import { bestSong, callContext, earOf, matchPick, MOODS, moodOf, signedUrl, songQueries, withoutTags, type Mood, type Path, type Target } from '@/lib/mo-call';
@@ -69,6 +71,13 @@ function Glow({ mood, on }: { mood: Mood; on: boolean }) {
 
 function Call({ onGo, onClose }: Props) {
   const { picks, liked, kept, learned, togglePick, play, quiet } = useStore();
+  // On a phone the call fills the whole glass: the status bar and the home bar stay clear, and Mo's face takes what is
+  // left once the words and the buttons are at their longest, so nothing is pushed off the screen as the call goes on
+  // (measured on Aurian's iPhone, 390 × 844: with 22 px captions the buttons ran into the home bar). The browser keeps
+  // its own layout, made for a laptop.
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const face = Math.max(FACE_MIN, Math.min(FACE, window.width * 0.78, window.height - insets.top - insets.bottom - PHONE_REST));
   // Mo's tools act on the app as it is when he calls them, not as it was when the call started.
   const app = useRef({ picks, togglePick, play });
   useEffect(() => {
@@ -305,7 +314,7 @@ function Call({ onGo, onClose }: Props) {
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, PHONE && { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
       <View style={styles.top}>
         <T style={styles.name}>Mo · Keymotion</T>
         <T type="small" style={styles.status} accessibilityLiveRegion="polite">
@@ -318,7 +327,7 @@ function Call({ onGo, onClose }: Props) {
         {(Object.keys(MOODS) as Mood[]).map((m) => (
           <Glow key={m} mood={m} on={m === mood && !failure} />
         ))}
-        <View style={styles.faceBox}>
+        <View style={[styles.faceBox, PHONE && { width: face, maxWidth: face }]}>
           <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: color }, ringing]} />
           <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: color }, ring]} />
           <View style={styles.face}>
@@ -382,11 +391,11 @@ function Call({ onGo, onClose }: Props) {
           </View>
         ) : (
           <>
-            <T style={styles.caption} numberOfLines={5}>
+            <T style={[styles.caption, PHONE && styles.captionPhone]} numberOfLines={PHONE ? 4 : 5}>
               {said || (phase === 'dialing' ? '' : '…')}
             </T>
             {!!heard && (
-              <T type="small" color="textSecondary" style={styles.center} numberOfLines={2}>
+              <T type="small" color="textSecondary" style={styles.center} numberOfLines={PHONE ? 1 : 2}>
                 You: {heard}
               </T>
             )}
@@ -460,6 +469,11 @@ async function findSong(query: unknown): Promise<Track | string> {
 }
 
 const FACE = 300;
+// A phone's call without Mo's face, at its longest (px): the top 8, his name and status 48, the stage around the face
+// 86, his captions 4 × 23 then yours 18 and two rows of songs 84 with their gaps 16, the field and the buttons 134,
+// the bottom 8, and the gaps between the four parts 36.
+const PHONE_REST = 8 + 48 + 86 + (4 * 23 + 18 + 84 + 16) + 134 + 8 + 36;
+const FACE_MIN = 140;
 const styles = StyleSheet.create({
   // Everything holds in 800 px of height (a laptop): measured 849 px with the first spacing.
   screen: { flex: 1, backgroundColor: MINE, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 26, paddingBottom: 22, gap: 12 },
@@ -478,6 +492,8 @@ const styles = StyleSheet.create({
   moodText: { color: '#E9E5EE', fontFamily: Fonts.strong, letterSpacing: 0.3 },
   words: { width: '100%', maxWidth: 640, minHeight: 104, alignItems: 'center', justifyContent: 'center', gap: 8 },
   caption: { fontFamily: Fonts.heading, fontSize: 22, lineHeight: 29, color: '#FDFCFE', textAlign: 'center' },
+  // Captions on a phone: four lines hold as many of Mo's words as five did at 22 px, in 92 px instead of 145.
+  captionPhone: { fontSize: 17, lineHeight: 23 },
   center: { textAlign: 'center' },
   map: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 4 },
   mapLabel: { color: '#B9B4C2', fontFamily: Fonts.strong },
