@@ -4,6 +4,24 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Les gemmes de la web app dans l'appli, centrées sur ordinateur (0 h 35 – 1 h 15)
+
+- **Demande d'Aurian** (suite de la fusion) : « on prend aussi les bons points qu'on avait dans notre interface » ; « sur ordi c'est plat ».
+- **Livré** : la carte gemme de la web app dans l'appli (`components/gem-card.tsx`) : l'arête de cristal (réservée aux émergents), l'étiquette « Emerging artist » sur la pochette, la lecture sur la pochette avec sa progression, les fans, les raisons de Mo à puces de gemme, **Support** au pied de la carte (vers la page Verynext de l'artiste) et le cœur à côté, puisque le like apprend à Mo. Dans le mix (« Artists you should », deux par rangée sur ordinateur) et dans la Spyglass (la plus proche en tête, seule sur sa rangée, les quatre autres deux par deux). Les deux écrans centrés à 1180 px comme la web app, leur titre en grand ; « Your mix » n'est plus répété dans la barre du haut.
+- **Aussi** : une mosaïque de pochettes commune (`components/cover-mosaic.tsx` : quatre pochettes, ou la première seule, jamais une case vide ; accueil et mix) ; la barre d'onglets du web avec les icônes du natif et l'onglet courant allumé en violet.
+- **Bug trouvé en regardant** : les cartes passaient sous le champ Remix et « Watch the recap ». Mesuré dans Chrome : chaque carte restait en `position: absolute`, top, left, largeur et hauteur fixées. Cause lue dans Reanimated (web) : pour une animation d'entrée avec des valeurs de départ (`withInitialValues`), sa routine de fin appelle `setElementPosition`, écrite pour les copies des éléments qui sortent. Corrigé : la montée des cartes (opacité 0,45 → 1, 18 px, courbe de la web app, décalées) est menée à la main. Les deux autres animations d'entrée de l'appli (épingles de la carte, gemmes du tableau) sont des préréglages : vérifié dans le code, elles ne passent pas par ce chemin. Le piège est consigné dans `app/README.md`.
+- **Corrigé aussi en regardant** : « Support Lauren Ala… » tronqué (le nom quitte le bouton quand il ne tient pas : largeur estimée contre la place mesurée) ; Support pas au pied de la carte la moins haute (`alignContent` de React Native) ; la case vide de la mosaïque, sur le mix puis sur l'accueil.
+- **Vérifié** : typage, lint, 26 tests ; captures regardées à 1280 px (mix, Spyglass, accueil, Settings), 390 px et 360 px (mix, Spyglass) ; la montée filmée sur le vrai chemin (accueil, puis la carte « Your mix ») et regardée à 10 images par seconde.
+- **Pas repris, décidé** : l'intro vocale de Mo de la web app (l'appli a déjà la promo parlée d'Eugene entre deux titres) ; l'oculaire de la Spyglass (le tunnel est l'animation du canon pour ce parcours) ; « Save to Deezer » : le moteur a `POST /compte/playlist`, mais l'appli n'a pas encore de connexion au compte Deezer.
+- **Pas vérifié** : sur un vrai téléphone.
+
+### L'accélération de Maxence fusionnée (0 h 13 – 0 h 25)
+
+- **Demande d'Aurian** : « mon camarade veut merge, il a diminué le temps d'attente ; ne change pas ce qu'on est en train de faire mais vois ce qui est positif à mettre ».
+- **Repris** : `POST /prechauffer`, le moteur commence l'analyse dès le premier titre choisi, aimé ou ajouté ; un budget de temps (`budget_s`, de 1 à 60 s) pour l'exploration, 8 s dans l'appli ; la Spyglass plus rapide (favoris lus en parallèle, analyses lancées d'un coup, budget de 10 s, préchauffage dès la connexion).
+- **Mesuré** : moteur chaud, un mix en 30,8 s sans départ anticipé, 20,7 s avec `/prechauffer` et 20 s de choix. Le premier mix après un redémarrage du moteur prend 82 s (les modèles se chargent) : **lancer un mix de chauffe avant le pitch**.
+- **Vérifié** : 114 tests du moteur, 26 de l'appli ; poussé (`6d25af0`).
+
 ### La fusion des deux interfaces : la carte au trésor revient, Keymotion en avant, le tableau du squelette (0 h – 0 h 30)
 
 - **Demandes d'Aurian** : c'est une fusion, nos interfaces étaient belles aussi ; garder la carte et la longue-vue comme avant (j'avais pris « cohérence » et « exploration », écrits sur son tableau, pour des noms : erreur corrigée) ; mettre Keymotion en valeur, l'ordinateur faisait plat ; choisir ses titres était moins clair chez Eugene (« y'a plus de carte ») ; un onglet de réglages avec un tableau immersif et animé de la pondération, fait avec un skill de visualisation, sans effet « généré par IA ».

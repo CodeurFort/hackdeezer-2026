@@ -20,6 +20,8 @@ const ICONS = {
   up: { ios: 'arrow.up', android: 'arrow_upward' },
   downward: { ios: 'arrow.down', android: 'arrow_downward' },
   tune: { ios: 'slider.horizontal.3', android: 'tune' },
+  music: { ios: 'music.note.house', android: 'home' },
+  backing: { ios: 'heart.circle', android: 'volunteer_activism' },
 } as const satisfies Record<string, { ios: string; android: string }>;
 
 export type IconName = keyof typeof ICONS;

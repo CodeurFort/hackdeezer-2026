@@ -22,7 +22,9 @@ No keys are needed to run it. Search, charts, artists and 30-second previews com
 The app opens on **Mo**, the mole, mining (about 2.5 s, a tap skips it). The home, titled **Keymotion**, says what it does with Mo at work, and offers his two ways of digging, as in the web app:
 
 - **Treasure map** (Mo holds his map): pick **1 to 3** songs you love on the parchment map, ported from the web app: search on one side, the covers land on the map's crosses on the other, and the dashed trail runs from the last one to the treasure. One is enough. While the engine builds the mix, Mo **sorts gems**: from a heap of every colour, a small pile of one colour, yours. The mix: your songs, then 2 emerging artists drawn from the 5 closest.
-- **Spyglass** (Mo looks through his spyglass): he looks far through everything you loved in the app (added, liked, heard to the end, then your picks), groups it into veins (Maxence's `POST /grappes`), draws one, and digs wide; meanwhile he **digs a tunnel**, a sack of gems on his back, in front of him gems of different colours and the same cut: different styles, the same skeleton. 5 emerging artists drawn from the 10 closest, and no song you already know.
+- **Spyglass** (Mo looks through his spyglass): he looks far through everything you loved in the app (added, liked, heard to the end, then your picks), groups it into veins (Maxence's `POST /grappes`), draws one, and digs wide; meanwhile he **digs a tunnel**, a sack of gems on his back, in front of him gems of different colours and the same cut: different styles, the same skeleton. 5 emerging artists drawn from the 10 closest, and no song you already know; on a large screen the closest leads, alone on its row, and the four others follow two by two.
+
+Each emerging artist, in both paths, is a **gem card** ported from the web app (`src/components/gem-card.tsx`): the crystal gradient as a cut edge (it belongs to emerging artists only), the "Emerging artist" tag on the cover, play on the cover with the preview's progress, the fans, Mo's reasons with gem bullets, **Support** at the foot of the card (it opens the artist's Verynext page) and the like beside it, since a like is what teaches Mo. Two cards side by side where both fit, one per row on a phone; the cards rise into place one after another, once. The mix and Spyglass screens are centred at the web app's width (1180 px) on a computer, with their title in large type.
 
 The two animations come from Aurian's whiteboard, where "cohérence" and "exploration" describe what each path does: they are not names. The text uses the brand's two faces, Bricolage Grotesque and Onest (`@expo-google-fonts`).
 
@@ -77,6 +79,14 @@ Not built: signing in with a Deezer account, and full-track playback through the
 
 ## Layout of `mobile/src`
 
-- `app/` screens (Expo Router): `(tabs)/` holds Music, Search and Verynext; `playlist`, `recap`, `artist/[id]` and `support` open on top.
-- `components/` track row, mini player, picks bar, buttons and text.
+- `app/` screens (Expo Router): `(tabs)/` holds Music, Search, Verynext and Settings; `map` (Treasure map), `explore` (Spyglass), `playlist`, `recap`, `artist/[id]` and `support` open on top.
+- `components/` Mo (`mo.tsx`), the parchment map, the gem card, the cover mosaic (four covers, or the first one alone), the Settings dashboard (`ear.tsx`), track row, mini player, picks bar, buttons and text; on the web, `app-tabs.web.tsx` stands in for the native tab bar with the same icons and the current tab lit.
 - `lib/` Deezer client, the seams above, `voice.ts` (clips from the server, with the phone voice as fallback) and `store.tsx` (picks, mix, likes, plays, supports, audio player; saved on the device).
+
+## Pitfalls already paid for (web build)
+
+- **Restart Expo after an edit** when it was started with `CI=1`: it does not watch the files then (and the typed routes are only regenerated at start).
+- **No size read from the window**: the web build is rendered on the server first, where there is none; a size read from the window breaks the hydration. Let the room decide (flex wrap); render the video on the client only.
+- **No `entering` animation with custom starting values** (`withInitialValues`, `Keyframe`) on an element that sits in the flow: on the web, Reanimated leaves it in `position: absolute` once the animation ends (its cleanup for custom animations saves the position), and what follows slides under it. Presets (`ZoomIn`, `FadeIn`…) do not take that path; for anything else, drive a shared value by hand (`gem-card.tsx`, the bars in `ear.tsx`).
+- **React Native flex is not the web's**: a box does not shrink below its basis without `flexShrink: 1`; a wrapping box's lines do not stretch without `alignContent: 'stretch'`; and on the web a grow factor below 1 hands out only part of the free space, so grow factors stay at 1 or more.
+- **The browser's focus ring** around a text field is removed with `outlineStyle: 'none'` (cast to `TextStyle`), and the field shows its focus with its own violet border instead.
