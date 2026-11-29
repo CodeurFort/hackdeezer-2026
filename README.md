@@ -19,6 +19,27 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 
 **Pourquoi c'est utile.** Les artistes qui débutent sont noyés : en juin 2026, les titres fabriqués par IA ont dépassé la moitié des nouveaux morceaux envoyés chaque jour à Deezer. Chez Deezer, un artiste est payé double dès qu'il atteint 1 000 écoutes par 500 personnes différentes en un mois : chaque nouvel auditeur compte. Et Deezer a déjà un programme pour ces artistes, Deezer Next, que notre idée pourrait prolonger. Tout est expliqué, avec les sources, dans [`docs/projet.md`](docs/projet.md).
 
+## Se brancher sur abracadabra (le serveur en ligne)
+
+`https://abracadabra.whimbean.com`, sur le VPS d'Eugene, sert en HTTPS tout ce dont l'appli a besoin, sans faire tourner le moteur ni le serveur média sur un Mac :
+
+| Chemin | Ce qui répond | Accès |
+|---|---|---|
+| `/voice`, `/bass`, `/recap` | le serveur média ([`app/server`](app/README.md)) | `?k=<EXPO_PUBLIC_API_TOKEN>`, sinon 401 |
+| `/engine/…` | le moteur ([`engine/`](engine/README.md)) : `/playlist`, `/grappes`… | libre |
+| `/deezer/…` | la connexion Deezer du téléphone | libre |
+
+Dans `app/mobile/.env.local` (ignoré par Git), puis relancer Metro avec `npx expo start -c` pour qu'il relise les variables :
+
+```sh
+EXPO_PUBLIC_API_URL=https://abracadabra.whimbean.com
+EXPO_PUBLIC_API_TOKEN=<le jeton partagé, à demander à Eugene>
+EXPO_PUBLIC_ENGINE_URL=https://abracadabra.whimbean.com/engine
+EXPO_PUBLIC_DEEZER_URL=https://abracadabra.whimbean.com/deezer
+```
+
+Pour vérifier que le serveur répond : `curl https://abracadabra.whimbean.com/engine/sante` doit renvoyer `{"ok": true, …}`. Le réglage côté serveur (Caddy, retour de connexion Deezer) est décrit dans [`engine/README.md`](engine/README.md).
+
 ## Où on en est (dimanche 29 novembre, 8 h 42)
 
 - [x] Le nom : **Keymotion**, choisi par Aurian.
