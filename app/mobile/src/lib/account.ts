@@ -47,6 +47,9 @@ async function call<T>(path: string, body?: object): Promise<T> {
 
 /** Is the engine set up for Deezer accounts, and is this listener logged in? */
 export async function account() {
+  // A build without the account address (a phone, until the HTTPS one is set) cannot log in: it says so plainly, so no
+  // screen offers a "Connect Deezer" that could do nothing.
+  if (!ACCOUNT_API) return { configure: false, connecte: false, mobile: false };
   const info = await call<{ configure: boolean; connecte: boolean; mobile?: boolean }>('/compte');
   return { ...info, configure: info.configure && (Platform.OS === 'web' || !!info.mobile) };
 }

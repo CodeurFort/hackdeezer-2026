@@ -100,14 +100,24 @@ export default function Explore() {
             <View style={styles.gate}>
               <MoStill scene="spyglass" size={220} label="Mo, the mole, looking far through a brass spyglass" style={styles.pose} />
               <View style={styles.gateText}>
+                {/* Where Deezer cannot be reached (a phone, until its HTTPS login is set), the songs loved here stand in for
+                    the Deezer likes, and the screen says so. */}
                 <T type="title" style={styles.gateTitle}>
-                  Look through your Deezer likes
+                  {deezer === 'unset' ? 'Look through the songs you love' : 'Look through your Deezer likes'}
                 </T>
                 <T color="textSecondary">
-                  Mo reads the songs you liked on Deezer, finds the ones that hold together, your vein, and digs wide from there: 5
-                  emerging artists, and nothing you already know.
+                  Mo reads the songs you {deezer === 'unset' ? 'love here' : 'liked on Deezer'}, finds the ones that hold together, your
+                  vein, and digs wide from there: 5 emerging artists, and nothing you already know.
                 </T>
                 {deezer === 'off' && <Button label="Connect Deezer" onPress={connect} style={styles.gateButton} />}
+                {deezer === 'unset' && loved.length === 0 && (
+                  <View style={styles.orApp}>
+                    <T type="small" color="textSecondary">
+                      Like a few songs, or put one on the Treasure map: Mo digs from there.
+                    </T>
+                    <Button label="Open the Treasure map" onPress={() => router.push('/map')} style={styles.gateButton} />
+                  </View>
+                )}
                 {loved.length > 0 && (
                   <View style={styles.orApp}>
                     <T type="small" color="textSecondary">
