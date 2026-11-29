@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### Keymotion dessiné, une pioche qui frappe la gemme ; l'accueil sans barre ; la Spyglass réparée sur téléphone (6 h 35 – 6 h 57)
+
+- **Retours d'Aurian** : « transformer le point du i de Keymotion en gemme et le t en pioche » ; « il ne faut pas utiliser le logo » ; « garde exactement la même police en changeant des petits détails » ; « le t doit être une vraie pioche qui tape sur le diamant, oublie le côté lettre » ; « je ne sais pas si avant Keymotion était opaque au point d'être au-dessus de tout » ; « quand j'appuie sur Spyglass c'est toujours fucked up » (capture : les mots écrasés dans une colonne de 110 px qui sort de l'écran).
+- **Fait** : le mot Keymotion dessiné dans la police de l'appli (Bricolage Grotesque ExtraBold : les contours des lettres viennent du fichier de la police), le t remplacé par une vraie pioche dont la pointe frappe la gemme posée comme point du i, avec des éclats. Il ouvre l'accueil et l'ouverture ; plus de barre fixe au-dessus de l'accueil, le nom défile avec la page (comme le grand titre d'avant), « Talk to Mo » à côté sur téléphone. Le logo de `docs/logo/` n'est pas utilisé. **La Spyglass sur téléphone** : React Native ne passait pas à la ligne une rangée de blocs qui peuvent rétrécir, il les écrasait ; la même cause touchait les cartes gemmes, les chemins de l'accueil, les deux colonnes de la Treasure map, l'en-tête de la liste du mix et le tableau des réglages. Sur téléphone, ces rangées sont maintenant des colonnes, posées une fois dans `constants/layout.ts`.
+- **Vérifié** : la pioche et la gemme en grand puis aux tailles réelles (26 et 46 px) ; l'ouverture et l'accueil dans Chrome à 390 et 1280 px ; le haut de l'accueil du téléphone sur une page d'essai (supprimée ensuite) ; plus d'erreur d'hydratation sur l'accueil web (l'erreur venait d'un cache périmé d'Expo après le retour de `app-tabs.web.tsx`, vidé par un redémarrage avec `--clear`, et d'identifiants SVG) ; le code iOS et Android se construit ; 48 tests, typage, lint.
+- **Pas vérifié** : la Spyglass, la Treasure map et les cartes gemmes sur l'iPhone lui-même, après la correction.
+
 ### « Save to Deezer » sur le téléphone : la connexion Deezer dans l'appli (6 h 27 – 6 h 35)
 
 - **Retour d'Aurian** : « l'envoi vers Deezer de la playlist n'est pas reporté je crois ».
