@@ -28,8 +28,11 @@ type Saved = {
   listens: Record<number, Listen>;
   /** The listener's own playlist: the tracks they added. */
   kept: Track[];
+  /** Mixes already written into the listener's Deezer account: the mix's track ids → the playlist's link. Each write
+   *  creates a new playlist on Deezer, so a mix is written once. */
+  exported: Record<string, string>;
 };
-const EMPTY: Saved = { picks: [], playlist: null, liked: {}, plays: {}, supports: {}, promosHeard: 0, listens: {}, kept: [] };
+const EMPTY: Saved = { picks: [], playlist: null, liked: {}, plays: {}, supports: {}, promosHeard: 0, listens: {}, kept: [], exported: {} };
 const STORAGE_KEY = 'store-v1';
 
 type Store = Saved & {
@@ -38,6 +41,8 @@ type Store = Saved & {
   toggleLike: (t: Track) => void;
   /** Adds a track to the listener's playlist, or takes it out. */
   toggleKeep: (t: Track) => void;
+  /** Remembers that this mix (its track ids) is now a playlist in the listener's Deezer account. */
+  rememberExport: (key: string, link: string) => void;
   /** How much each layer of the skeleton counts for the next mix, learned from what the listener does. {}: all the same. */
   learned: Weights;
   /** Forgets what Mo learned of the listener's ear: every layer counts the same again. */
@@ -268,6 +273,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!was) warm([t.id]);
       note(t, () => ({ added: !was }));
     },
+    rememberExport: (key, link) => patch((s) => ({ exported: { ...s.exported, [key]: link } })),
     learned,
     forgetEar: () => patch(() => ({ listens: {} })),
     support: (artistId, name, s) => {

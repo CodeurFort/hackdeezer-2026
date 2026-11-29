@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Animated, AppState, Pressable, StyleSheet, View, type DimensionValue, type ImageStyle, type ViewStyle } from 'react-native';
+import { Animated, AppState, Platform, Pressable, StyleSheet, View, type DimensionValue, type ImageStyle, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { Spacing } from '@/constants/theme';
@@ -126,11 +126,51 @@ export function MoEmpty({ title, line }: { title: string; line: string }) {
   );
 }
 
+// expo-video's web player starts a <video> with play() and never waits for it: when a loop leaves the screen before it
+// has started (the opening dropped on a reload, a scene replaced by the results), the browser rejects that play() with
+// an AbortError that nobody handles, and the development tools report it as an error. It is harmless: on the web,
+// every play() gets a handler for that one rejection, at the source; any other failure still surfaces.
+if (Platform.OS === 'web' && typeof HTMLMediaElement !== 'undefined') {
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+    const started = play.call(this);
+    started?.catch((e: { name?: string }) => {
+      if (e?.name !== 'AbortError') throw e;
+    });
+    return started;
+  };
+}
+
 let opened = false; // once per start of the app, not on every screen
+// On the web a reload starts the app again: there the opening is remembered for the tab's session, so it comes once,
+// not on every reload. On a phone the app only reloads in development (each restart of Metro).
+const SEEN = 'keymotion:opened';
+function seenThisSession() {
+  if (Platform.OS !== 'web') return false;
+  try {
+    return sessionStorage.getItem(SEEN) === '1';
+  } catch {
+    return false;
+  }
+}
+function markSeen() {
+  if (Platform.OS !== 'web') return;
+  try {
+    sessionStorage.setItem(SEEN, '1');
+  } catch {
+    // private window or storage blocked: the opening simply comes again next time
+  }
+}
+// Read once as the app starts, before the opening marks itself seen; on the server there is no session (false).
+const SEEN_BEFORE = typeof window !== 'undefined' && seenThisSession();
+const unchanging = () => () => {};
 
 /** The opening: Mo mining, the name and what it does, for a moment; a tap goes straight in. */
 export function MoIntro() {
   const [visible, setVisible] = useState(!opened);
+  // The server renders the opening; once in the browser, a tab that has seen it drops it (no mismatch while hydrating).
+  const seen = useSyncExternalStore(unchanging, () => SEEN_BEFORE, () => false);
+  const show = visible && !seen;
   const [fade] = useState(() => new Animated.Value(1));
   const [ready, setReady] = useState(false);
 
@@ -140,13 +180,14 @@ export function MoIntro() {
 
   // The moment counts from when Mo can be seen; if his picture is slow to come, the app opens anyway.
   useEffect(() => {
-    if (!visible) return;
+    if (!show) return;
     opened = true;
+    markSeen();
     const id = setTimeout(close, ready ? 2600 : 4500);
     return () => clearTimeout(id);
-  }, [visible, ready, close]);
+  }, [show, ready, close]);
 
-  if (!visible) return null;
+  if (!show) return null;
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.intro, { opacity: fade }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Keymotion" onPress={close} style={styles.introInner}>

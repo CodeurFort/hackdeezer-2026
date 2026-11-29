@@ -72,7 +72,7 @@ export default function Home() {
           <Path
             pose="spyglass"
             title="Spyglass"
-            line="Mo looks far through everything you loved, then digs a tunnel to artists you have never heard."
+            line="Mo looks through the songs you liked on Deezer, then digs a tunnel to artists you have never heard."
             label="Mo, the mole, looking far through a brass spyglass"
             onPress={() => router.push('/explore')}
           />

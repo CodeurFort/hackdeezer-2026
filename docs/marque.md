@@ -16,7 +16,7 @@ Mis à jour le samedi 28 novembre 2026. Chaque chose se dit d'une seule façon, 
 | La pub | « la pub audio » (nom de travail) ; à l'écran de la web app : « Mo is introducing … » | la présentation d'un artiste émergent, dite par une voix Gradium (celle choisie par Eugene), avec seulement ce qui est mesuré ; dans la web app, juste avant son premier titre ; dans l'appli d'Eugene, la petite pub après un titre aimé et le **récap** de fin de playlist | |
 | La page de soutien | « la page de soutien » ; dans l'appli d'Eugene, **Verynext** (« Deezer Verynext ») ; Aurian dit aussi « plateforme de rémunération » | là où l'auditeur peut aider l'artiste présenté | |
 
-L'appli est en anglais : ses mots sont « Your mix » et « Create my mix » pour la playlist, « Watch the recap » pour le récap, Verynext pour la page de soutien, et les onglets Music, Search, Verynext et Settings. Les documents restent en français.
+L'appli est en anglais : ses mots sont « Your mix » et « Create my mix » pour la playlist, « Connect Deezer » et « Save to Deezer » pour le compte Deezer (la Spyglass part de tes titres likés sur Deezer), « Watch the recap » pour le récap, Verynext pour la page de soutien, et les onglets Music, Search, Verynext et Settings. Les documents restent en français.
 
 ## La voix
 

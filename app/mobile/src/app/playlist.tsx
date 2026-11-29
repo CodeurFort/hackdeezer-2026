@@ -6,6 +6,7 @@ import { CoverMosaic } from '@/components/cover-mosaic';
 import { GemCard } from '@/components/gem-card';
 import { MiniPlayer } from '@/components/mini-player';
 import { MoEmpty, MoScene } from '@/components/mo';
+import { SaveToDeezer } from '@/components/save-to-deezer';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
@@ -118,6 +119,12 @@ export default function Playlist() {
                   </View>
                 </View>
                 <Button label="Play" onPress={() => play(tracks[0], tracks)} style={styles.playAll} />
+                <SaveToDeezer
+                  tracks={tracks}
+                  title={`Keymotion: inspired by ${(playlist?.seeds ?? []).map((p) => p.artist.name).slice(0, 3).join(', ')}`}
+                  description={`Your songs, then emerging artists Mo, the mole, found under their style: ${emerging.map((t) => t.artist.name.trim()).join(', ')}.`}
+                  style={styles.playAll}
+                />
               </View>
 
               <T type="heading" style={styles.section}>
@@ -169,12 +176,13 @@ const styles = StyleSheet.create({
   // Centred on a large screen, at the web app's width; the room decides the columns, never a width read from the window.
   page: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: Spacing.three },
   digging: { alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four },
-  // The mosaic and the title on the left, Play on the right; on a phone Play wraps under them and fills the width.
+  // The mosaic and the title on the left, Play and Save on the right; on a phone they wrap under them and share the width.
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: Spacing.three, paddingTop: Spacing.three },
   headMain: { flexGrow: 1000, flexShrink: 1, flexBasis: 320, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   headText: { flex: 1, minWidth: 0, gap: Spacing.one },
   h1: { fontSize: 40, lineHeight: 44, letterSpacing: -1 },
-  playAll: { flexGrow: 1, flexBasis: 160 },
+  // 200 px: room for "Save to Deezer" on one line.
+  playAll: { flexGrow: 1, flexBasis: 200 },
   section: { paddingTop: Spacing.five, paddingBottom: Spacing.three },
   // Three across where they fit (the web app's known list), one under the other on a phone.
   known: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.three },

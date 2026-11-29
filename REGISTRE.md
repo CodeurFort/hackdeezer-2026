@@ -4,7 +4,17 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
-### La connexion Deezer de Maxence dans l'appli, fusionnée (1 h 15 – 1 h 30)
+### La Spyglass part de Deezer, « Save to Deezer », l'ouverture une seule fois (1 h 10 – 1 h 25)
+
+- **Retours d'Aurian** : « il faut connecter à Deezer, parce que là je ne sais d'où les likes sortent : j'ai rien liké et pourtant la longue-vue me donne un résultat » ; « on veut aussi créer des playlists directement dans Deezer (il a possiblement déjà fait ce taf) » ; « le chargement initial revient beaucoup dans l'appli alors que c'est pas censé revenir (c'est peut-être aussi comme tu codes en même temps) ».
+- **D'où venaient les résultats** : sans connexion, la Spyglass creusait dans ce qui avait été fait dans l'appli (titres choisis sur la carte, likés, ajoutés, écoutés jusqu'au bout), sans le dire. **Maintenant** (le canon le disait déjà : la Spyglass part de tes favoris Deezer) : l'écran s'ouvre sur Mo à la longue-vue et **Connect Deezer** ; la fouille dans l'appli n'a lieu que si l'auditeur la demande, et l'écran nomme ses titres (« 1 picked on the map, 1 liked ») ; les résultats disent d'où ils viennent.
+- **Les playlists dans Deezer** : Maxence avait fait le moteur (`POST /compte/playlist`), rien ne l'appelait dans l'appli. **Save to Deezer** est à côté de Play sur le mix et sur la Spyglass ; sans connexion, le geste ouvre d'abord la connexion. Chaque appel crée une nouvelle playlist chez Deezer : l'appli retient ce qu'elle a écrit (`exported`, dans le store) et le bouton devient **Open in Deezer**.
+- **L'ouverture qui revenait** : deux causes. La mienne : Expo lancé avec `CI=1` ne surveille pas les fichiers, donc chaque modification demandait un redémarrage, qui rechargeait l'appli sur ton téléphone et rejouait l'ouverture ; Expo tourne maintenant en surveillance (la modification arrive sur le téléphone sans recharger l'appli ; vérifié : Metro ne recompile que le fichier touché). Celle de l'appli : sur le web, chaque rechargement de la page rejouait l'ouverture ; elle est maintenant retenue pour la session de l'onglet.
+- **Trouvé en vérifiant** : quand une boucle de Mo quitte l'écran avant d'avoir démarré, le lecteur vidéo d'Expo sur le web laisse une erreur sans gestionnaire (`play()` interrompu) ; traitée à la source, pour cette seule erreur.
+- **Vérifié** : typage, lint, 26 tests ; dans Chrome, l'ouverture montrée au premier chargement et absente après un rechargement (1280 et 390 px) ; la porte de la Spyglass, la fouille demandée puis ses résultats, et Save to Deezer sur le mix, captures regardées à 1280 px et 390 px ; plus aucune erreur `play()` dans le journal de Metro.
+- **Pas vérifié** : l'écriture d'une vraie playlist et la fouille dans de vrais likes, faute de compte Deezer connecté ici (identifiant et mot de passe : à faire par l'équipe) ; la connexion marche dans le navigateur et le simulateur iOS de cet ordinateur, pas sur un téléphone.
+
+### La connexion Deezer de Maxence dans l'appli, fusionnée (1 h 03 – 1 h 08)
 
 - **Constaté** : Maxence a poussé deux commits sur sa branche après la fusion de 0 h 25 (`b8f35ef`, `e9f9684`) : la Spyglass de l'appli peut creuser dans les titres likés sur Deezer. Même règle que pour sa première fusion : garder ce qui est positif sans changer ce qu'on construit.
 - **Repris tel quel** : `lib/account.ts` (connexion dans une fenêtre, par le serveur de la web app, puisque Deezer n'accepte que `http://localhost:3000/callback` ; session gardée sur l'appareil et envoyée dans l'en-tête `X-Keymotion-Session` ; la fouille suivie étape par étape) ; côté moteur, l'adresse de retour après la connexion, **limitée à l'appli elle-même (`keymotion://`, `exp://`) ou à cet ordinateur** (pas de redirection ouverte vers un autre site), et ses 4 tests.
@@ -12,7 +22,7 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 - **Vérifié** : 118 tests du moteur, typage de l'appli ; la connexion jusqu'à la porte de Deezer, sans identifiants : retour vers l'appli → `oauth.deezer.com/authorize` avec PKCE et le retour `localhost:3000/callback` ; retour vers un autre site → refusé (« adresse de retour refusée ») ; captures regardées à 1280 px et 390 px, invitation et gemmes.
 - **Pas vérifié** : la connexion avec un vrai compte Deezer (il faut un identifiant et un mot de passe : à faire par l'équipe) ; marche dans le navigateur et le simulateur iOS de cet ordinateur, pas sur un téléphone.
 
-### Les gemmes de la web app dans l'appli, centrées sur ordinateur (0 h 35 – 1 h 15)
+### Les gemmes de la web app dans l'appli, centrées sur ordinateur (0 h 35 – 1 h 03)
 
 - **Demande d'Aurian** (suite de la fusion) : « on prend aussi les bons points qu'on avait dans notre interface » ; « sur ordi c'est plat ».
 - **Livré** : la carte gemme de la web app dans l'appli (`components/gem-card.tsx`) : l'arête de cristal (réservée aux émergents), l'étiquette « Emerging artist » sur la pochette, la lecture sur la pochette avec sa progression, les fans, les raisons de Mo à puces de gemme, **Support** au pied de la carte (vers la page Verynext de l'artiste) et le cœur à côté, puisque le like apprend à Mo. Dans le mix (« Artists you should », deux par rangée sur ordinateur) et dans la Spyglass (la plus proche en tête, seule sur sa rangée, les quatre autres deux par deux). Les deux écrans centrés à 1180 px comme la web app, leur titre en grand ; « Your mix » n'est plus répété dans la barre du haut.
