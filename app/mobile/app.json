@@ -2,7 +2,7 @@
   "expo": {
     "name": "Keymotion",
     "slug": "keymotion",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "keymotion",
@@ -12,6 +12,7 @@
       "bundleIdentifier": "com.keymotion.app"
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#0C0516",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -47,7 +48,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "# Expo creates GLView through reflection.\n-keep class expo.modules.gl.GLView {\n    public <init>(android.content.Context, expo.modules.kotlin.AppContext);\n}\n# Expo's native GL code looks up flush by name.\n-keepclassmembers class expo.modules.gl.GLContext {\n    public void flush();\n}"
           }
         }
       ]

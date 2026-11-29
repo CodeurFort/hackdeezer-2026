@@ -1,19 +1,18 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Gradients, Spacing } from '@/constants/theme';
 import { MIN_PICKS, useStore } from '@/lib/store';
 
 import { openFromHome, Paths } from './home-parts';
+import { HomeVeinCanvas } from './home-vein-canvas';
 import { Icon } from './icon';
 import { Mascot } from './mascot';
 import { T } from './ui';
 
 // The top of the home on a phone: Eugene's Your mix banner, in front (Aurian, 29 November), in the app's flow gradient,
-// with Mo in its corner as the listener dressed him (a tap on him opens his wardrobe). Nothing moves in 3D while the
-// home scrolls: a phone that streams music wants a light home. Talk to Mo sits in the title bar, where it stays in reach
-// as the home scrolls. The browser keeps the web app's opening (home-top.web.tsx).
+// with the listener's 2D Mo sitting still while the veins move behind him. A tap on him opens the wardrobe.
 
 /** What the mix holds, said exactly: the listener's own songs, then the artists just starting out. */
 function mixLine(tracks: { emerging?: boolean }[]) {
@@ -23,13 +22,16 @@ function mixLine(tracks: { emerging?: boolean }[]) {
 }
 
 export function HomeTop() {
-  const { picks, playlist, mascot } = useStore();
+  const { picks, playlist, mascot, current, playing } = useStore();
+  const focused = useIsFocused();
   const ready = !!playlist || picks.length >= MIN_PICKS;
   return (
     <>
       {/* Two buttons side by side, not one in the other: the banner opens the mix, Mo in its corner opens his wardrobe. */}
       <View style={styles.banner}>
-        <LinearGradient colors={Gradients.flow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fill}>
+        <View style={styles.fill}>
+          <LinearGradient pointerEvents="none" colors={Gradients.flow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          {focused && <HomeVeinCanvas track={current} playing={playing} />}
           {/* A veil at the foot of the gradient keeps the words legible where it is lightest. */}
           <LinearGradient pointerEvents="none" colors={['rgba(12,5,22,0)', 'rgba(12,5,22,0.38)']} style={StyleSheet.absoluteFill} />
           <Pressable
@@ -47,9 +49,9 @@ export function HomeTop() {
           </View>
           {/* Mo's own touch area, the whole of his square and above the banner's: a tap anywhere on him dresses him. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Dress Mo" hitSlop={10} onPress={() => router.push('/mascot')} style={styles.mo}>
-            <Mascot pose={mascot.pose ?? 'telescope'} size={124} />
+            <Mascot pose={mascot.pose ?? 'telescope'} size={124} still />
           </Pressable>
-        </LinearGradient>
+        </View>
       </View>
       <Paths spyglass="Mo looks through the songs you love here, then digs a tunnel to artists you have never heard." />
     </>
