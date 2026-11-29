@@ -1,11 +1,10 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
-import { SupportBlock } from '@/components/support-block';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,12 +12,12 @@ import { useStore } from '@/lib/store';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/** Full-screen player: cover, why the track is here, transport, and for an emerging artist the way to back them. */
+/** Full-screen player: cover, why the track is here, and transport. */
 export default function Player() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { current, promo, playing, liked, playlist, hearing, togglePlay, toggleLike, skip, progress, seek, compareBass } = useStore();
-  const track = promo?.track ?? current;
+  const focused = useIsFocused();
+  const { current: track, playing, liked, playlist, hearing, togglePlay, toggleLike, skip, progress, seek, compareBass } = useStore();
   const [{ time, duration }, setProgress] = useState({ time: 0, duration: 0 });
   const [barWidth, setBarWidth] = useState(1);
 
@@ -27,6 +26,10 @@ export default function Player() {
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progress only reads the player
   }, []);
+
+  useEffect(() => {
+    if (!track && focused && router.canGoBack()) router.back();
+  }, [track, focused]);
 
   if (!track) return null;
   const mine = playlist?.seeds.find((s) => s.id === track.viaId) ?? playlist?.seeds[0];
@@ -85,7 +88,7 @@ export default function Player() {
 
       <View style={styles.transport}>
         {control('previous', 'Previous track', () => skip(-1))}
-        {control(promo ? 'next' : playing ? 'pause' : 'play', promo ? 'Skip' : playing ? 'Pause' : 'Play', togglePlay, 44)}
+        {control(playing ? 'pause' : 'play', playing ? 'Pause' : 'Play', togglePlay, 44)}
         {control('next', 'Next track', () => skip(1))}
       </View>
 
@@ -113,7 +116,6 @@ export default function Player() {
         </View>
       )}
 
-      {track.emerging && <SupportBlock artist={track.artist} text={promo?.text} />}
     </ScrollView>
   );
 }

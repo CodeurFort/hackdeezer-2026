@@ -1,39 +1,26 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MiniPlayer } from '@/components/mini-player';
-import { Status } from '@/components/status';
-import { SupportBlock } from '@/components/support-block';
 import { TrackRow } from '@/components/track-row';
 import { Button, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { useAsync } from '@/hooks/use-async';
 import { usePriorities } from '@/hooks/use-priorities';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/lib/deezer';
+import { EMERGING_SHOWN, redraw } from '@/lib/emerging';
 import { layer } from '@/lib/priorities';
-import { agentRecap, buildRecap } from '@/lib/recap';
 import { recommend } from '@/lib/recommend';
-import { MIN_PICKS, useStore } from '@/lib/store';
-
-const keyOf = (tracks: Track[] = []) => tracks.map((t) => t.id).join(',');
+import { useStore } from '@/lib/store';
 
 export default function Playlist() {
-  const { picks, playlist, setPlaylist, liked, plays, supports, toggleLike, play } = useStore();
+  const insets = useSafeAreaInsets();
+  const { playlist, setPlaylist, liked, current, toggleLike, play } = useStore();
   const priorities = usePriorities();
-
-  // Build a mix only from enough picks, and only when they, or the listener's priorities, differ from the ones
-  // the stored mix came from. Otherwise the stored mix stays on screen.
-  const stale =
-    picks.length >= MIN_PICKS && (keyOf(picks) !== keyOf(playlist?.seeds) || priorities.key !== priorities.builtWith);
-  const gen = useAsync(stale ? `mix:${keyOf(picks)}:${priorities.key}` : null, async () => {
-    const tracks = await recommend(picks, priorities.weights);
-    if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
-    setPlaylist({ seeds: picks, tracks });
-    priorities.markBuilt(priorities.key);
-  });
+  const tracks = playlist?.tracks ?? [];
+  const popular = tracks.filter((t) => !t.emerging);
+  const emerging = tracks.filter((t) => t.emerging);
   const matching = priorities.ranking
     .flat()
     .map((id) => `${layer(id).label} ${Math.round((priorities.weights[id] ?? 0) * 100)}%`)
@@ -42,38 +29,34 @@ export default function Playlist() {
   const theme = useTheme();
   const [command, setCommand] = useState('');
   const [remixing, setRemixing] = useState(false);
+  // What the last Remix could not do: the engine's error, or the instructions it could not hold.
+  const [notice, setNotice] = useState('');
   // The listener says what to change; the engine keeps the vein and the listener's priorities, and reshapes the mix
   // (needs EXPO_PUBLIC_ENGINE_URL).
   const remix = async () => {
     if (!command.trim() || !playlist || remixing) return;
     setRemixing(true);
+    setNotice('');
     try {
-      const next = await recommend(playlist.seeds, priorities.weights, command.trim());
-      if (next.length > 0) setPlaylist({ seeds: playlist.seeds, tracks: next });
+      const { tracks: next, pool, veine, unkept } = await recommend(playlist.seeds, priorities.weights, command.trim());
+      if (next.length === 0) return setNotice('Mo found nothing for that. Your mix is unchanged.');
+      setPlaylist({ seeds: playlist.seeds, tracks: next, pool, veine });
+      if (unkept.length > 0) setNotice(`Mo could not keep “${unkept.join('”, “')}”: too few artists left in your vein.`);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Mo hit a rock. Try again.');
     } finally {
       setRemixing(false);
     }
   };
 
-  const tracks = stale ? [] : (playlist?.tracks ?? []);
-  // The recap agent takes about 20 s, so it is started here, ahead of the recap being opened: once the listener has
-  // played or liked an emerging track, and once that has stopped changing for a few seconds (each change is a new job).
-  const recapKey = JSON.stringify(buildRecap(tracks, { liked, plays, supports }));
-  useEffect(() => {
-    const slides = JSON.parse(recapKey);
-    if (slides.length < 3) return;
-    const id = setTimeout(() => agentRecap(slides), 4000);
-    return () => clearTimeout(id);
-  }, [recapKey]);
-
-  const popular = tracks.filter((t) => !t.emerging);
-  const emerging = tracks.filter((t) => t.emerging);
-
   const row = (t: Track) => (
     <View key={t.id}>
       <TrackRow
         track={t}
-        queue={tracks}
+        onPress={() => {
+          if (current?.id !== t.id) play(t, tracks);
+          router.back();
+        }}
         badge={
           t.emerging && (
             <T type="small" color="accent" style={styles.badge}>
@@ -88,94 +71,85 @@ export default function Playlist() {
           onPress: () => toggleLike(t),
         }}
       />
-      {/* Liking an emerging artist's track is the moment to offer supporting them. */}
-      {t.emerging && liked[t.id] && (
-        <View style={styles.promo}>
-          <SupportBlock artist={t.artist} text={`You liked ${t.artist.name}. Help them make the next one.`} />
-        </View>
-      )}
     </View>
   );
 
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 120 }}>
-        <Status loading={gen.loading} error={gen.error} label="Finding artists that sound like your picks" />
-        {tracks.length === 0 && !gen.loading && !gen.error && (
-          <Status loading={false} label={`Pick at least ${MIN_PICKS} songs in Search to build a mix.`} />
+    <ScrollView contentContainerStyle={{ paddingTop: Spacing.four, paddingBottom: insets.bottom + Spacing.four }}>
+      <View style={styles.header}>
+        <T type="heading">Your mix</T>
+        <T type="small" color="textSecondary">
+          Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
+        </T>
+        <Button
+          secondary
+          label={matching ? 'Change what we match' : 'Choose what we match'}
+          onPress={() => router.push('/preferences')}
+          style={styles.match}
+        />
+        {matching !== '' && (
+          <T type="small" color="textSecondary">
+            Matching on {matching}
+          </T>
         )}
-        {tracks.length > 0 && (
-          <>
-            <View style={styles.header}>
-              <View style={styles.mosaic}>
-                {tracks.slice(0, 4).map((t) => (
-                  <Image key={t.id} source={t.album.cover_medium} style={styles.tile} transition={200} />
-                ))}
-              </View>
-              <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
-                Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
-              </T>
-              <Button label="Play" onPress={() => play(tracks[0], tracks)} style={{ alignSelf: 'stretch' }} />
-              <Button
-                secondary
-                label={matching ? 'Change what we match' : 'Choose what we match'}
-                onPress={() => router.push('/preferences')}
-                style={{ alignSelf: 'stretch' }}
-              />
-              {matching !== '' && (
-                <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
-                  Matching on {matching}
-                </T>
-              )}
-            </View>
+      </View>
 
-            <T type="heading" style={styles.section}>
-              Names you know
-            </T>
-            {popular.map(row)}
+      <T type="heading" style={styles.section}>
+        Names you know
+      </T>
+      {popular.map(row)}
 
-            <T type="heading" style={styles.section}>
-              Artists you should
-            </T>
-            {emerging.map(row)}
+      <T type="heading" style={styles.section}>
+        Artists you should
+      </T>
+      {emerging.map(row)}
+      {/* The engine ranked more emerging artists than the mix shows: another draw costs nothing. */}
+      {playlist?.pool && playlist.pool.filter((t) => t.emerging).length > EMERGING_SHOWN && (
+        <Button
+          secondary
+          label="Other artists"
+          onPress={() => setPlaylist({ ...playlist, tracks: redraw(playlist.pool!, tracks) })}
+          style={styles.others}
+        />
+      )}
 
-            <View style={styles.remix}>
-              <T type="small" color="textSecondary">
-                Tell Keymotion what to change
-              </T>
-              <TextInput
-                value={command}
-                onChangeText={setCommand}
-                onSubmitEditing={remix}
-                placeholder="Keep this bass, try something slower"
-                placeholderTextColor={theme.textSecondary}
-                returnKeyType="go"
-                style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
-              />
-              <Button label={remixing ? 'Remixing…' : 'Remix'} onPress={remix} disabled={remixing || !command.trim()} />
-            </View>
-
-            <View style={styles.footer}>
-              <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
-                {emerging.length} emerging artists in this mix. See who they are.
-              </T>
-              <Button label="Watch the recap" onPress={() => router.push('/recap')} />
-            </View>
-          </>
+      <View style={styles.remix}>
+        <T type="small" color="textSecondary">
+          Tell Mo what to change
+        </T>
+        <TextInput
+          value={command}
+          onChangeText={setCommand}
+          onSubmitEditing={remix}
+          placeholder="Keep this bass, try something slower"
+          placeholderTextColor={theme.textSecondary}
+          returnKeyType="go"
+          style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
+        />
+        <Button label={remixing ? 'Remixing…' : 'Remix'} onPress={remix} disabled={remixing || !command.trim()} />
+        {notice !== '' && (
+          <T type="small" color="textSecondary" accessibilityLiveRegion="polite">
+            {notice}
+          </T>
         )}
-      </ScrollView>
-      <MiniPlayer floating />
-    </View>
+      </View>
+
+      <View style={styles.footer}>
+        <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
+          {emerging.length} emerging artists in this mix. See who they are.
+        </T>
+        <Button label="Watch the recap" onPress={() => router.push('/recap')} />
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
-  mosaic: { width: 200, height: 200, borderRadius: 12, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' },
-  tile: { width: 100, height: 100 },
+  header: { gap: Spacing.one, paddingHorizontal: Spacing.three },
+  others: { alignSelf: 'stretch', marginHorizontal: Spacing.three, marginTop: Spacing.two },
+  match: { alignSelf: 'stretch', marginTop: Spacing.two },
   section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },
   badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  promo: { marginHorizontal: Spacing.three, marginBottom: Spacing.two },
   footer: { padding: Spacing.four, gap: Spacing.three },
   remix: { paddingHorizontal: Spacing.three, paddingTop: Spacing.four, gap: Spacing.two },
   input: { minHeight: 50, borderRadius: 25, paddingHorizontal: Spacing.four, fontSize: 16 },

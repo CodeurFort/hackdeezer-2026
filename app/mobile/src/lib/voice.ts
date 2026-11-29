@@ -1,52 +1,64 @@
-import { createAudioPlayer } from 'expo-audio';
-import * as Speech from 'expo-speech';
+import { createAudioPlayer, type AudioStatus } from 'expo-audio';
 
 import { apiUrl } from './api';
 
 /** Asks the server to synthesize `text` now, so that saying it later starts at once. */
 export const prepare = (text: string) => void fetch(apiUrl('voice', { text })).catch(() => {});
 
-let stop = () => {};
-/** Cuts off whatever `say` or `playBass` is playing. */
-export const stopSpeaking = () => stop();
+let active: (() => void) | undefined;
+/** Cuts off whichever clip currently owns playback. */
+export const stopSpeaking = () => active?.();
 
-/** Plays a short clip from the server and resolves when it ends or is stopped. `spoken` is said by the phone if the server is silent. */
-function playClip(url: string, spoken?: string) {
-  stop();
-  return new Promise<void>((resolve) => {
-    const player = createAudioPlayer(url);
+type ClipOptions = { startWithin?: number; endWithin?: number; onStart?: () => void; onProgress?: (fraction: number) => void };
+type ClipEnd = 'ended' | 'unavailable' | 'stopped';
+
+/** The returned stop belongs to this clip only, even after another clip has taken over. */
+function playClip(url: string, { startWithin = 8000, endWithin = 20000, onStart, onProgress }: ClipOptions = {}) {
+  stopSpeaking();
+  let stop = () => {};
+  const finished = new Promise<ClipEnd>((resolve) => {
+    const player = createAudioPlayer(url, { updateInterval: 100 });
     let started = false;
-    let over = false;
-    const finish = () => {
-      if (over) return;
-      over = true;
-      clearTimeout(late);
+    const finish = (reason: ClipEnd) => {
+      if (active !== stop) return;
+      active = undefined;
+      clearTimeout(startup);
       clearTimeout(cap);
+      clearInterval(webEnd);
       sub.remove();
+      // Android releases the player asynchronously. Stop audio before handing playback to the next clip.
+      player.pause();
       player.remove();
-      Speech.stop();
-      stop = () => {};
-      resolve();
+      resolve(reason);
     };
-    const sub = player.addListener('playbackStatusUpdate', (s) => {
-      if (s.playing) started = true;
-      if (s.didJustFinish) finish();
-    });
-    // Server or Gradium unreachable: the phone's own voice says it, so the moment is not lost.
-    const late = setTimeout(() => {
-      if (started) return;
-      if (spoken) Speech.speak(spoken, { language: 'en-US', onDone: finish, onError: finish });
-      else finish();
-    }, 8000);
-    // Some devices never report the end; this cap keeps the playlist moving.
-    const cap = setTimeout(finish, 45000);
-    stop = finish;
+    stop = () => finish('stopped');
+    const update = (s: AudioStatus) => {
+      if (active !== stop) return;
+      if (s.didJustFinish) return finish('ended');
+      if (s.error) return finish('unavailable');
+      // Web can report `playing` when play is requested, before any audio has advanced.
+      if (s.playing && s.currentTime > 0 && !started) {
+        started = true;
+        clearTimeout(startup);
+        onStart?.();
+      }
+      if (started && s.duration > 0) onProgress?.(Math.min(1, s.currentTime / s.duration));
+    };
+    const sub = player.addListener('playbackStatusUpdate', update);
+    const startup = setTimeout(() => finish('unavailable'), startWithin);
+    const cap = setTimeout(() => finish('unavailable'), endWithin);
+    // Expo web's final timeupdate can be throttled; read the real ended flag for timed slides.
+    const webEnd = onProgress && typeof document !== 'undefined'
+      ? setInterval(() => { if (player.currentStatus.didJustFinish) finish('ended'); }, 100)
+      : undefined;
+    active = stop;
     player.play();
   });
+  return { finished, stop };
 }
 
 /** Says `text` in the Gradium voice. */
-export const say = (text: string) => playClip(apiUrl('voice', { text }), text);
+export const say = (text: string, options?: ClipOptions) => playClip(apiUrl('voice', { text }), options);
 
 /** Plays 8 seconds of a track with only its bass line. */
-export const playBass = (trackId: number) => playClip(apiUrl('bass', { id: trackId }));
+export const playBass = (trackId: number) => playClip(apiUrl('bass', { id: trackId })).finished;

@@ -16,6 +16,9 @@ const ICONS = {
   next: { ios: 'forward.end.fill', android: 'skip_next' },
   previous: { ios: 'backward.end.fill', android: 'skip_previous' },
   down: { ios: 'chevron.down', android: 'keyboard_arrow_down' },
+  list: { ios: 'list.bullet', android: 'format_list_bulleted' },
+  up: { ios: 'chevron.up', android: 'keyboard_arrow_up' },
+  back: { ios: 'chevron.left', android: 'arrow_back' },
 } as const satisfies Record<string, { ios: string; android: string }>;
 
 export type IconName = keyof typeof ICONS;

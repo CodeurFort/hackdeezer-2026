@@ -144,6 +144,12 @@ def noter_artistes(artistes):
                       [(a["id"], a["name"], a.get("nb_fan"), _maintenant()) for a in artistes])
 
 
+def fans():
+    """{id d'artiste: nombre de fans vu sur Deezer}."""
+    with connexion() as c:
+        return {r["id"]: r["nb_fan"] for r in c.execute("SELECT id, nb_fan FROM artistes")}
+
+
 def noms_celebres(fans_min):
     """Les noms (simplifiés) des artistes vus avec au moins fans_min fans : une autre fiche du même nom n'est pas émergente."""
     from .deezer import nom_simple

@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 : "${GRADIUM_API_KEY:?missing in app/mobile/.env.local}" "${EXPO_PUBLIC_API_TOKEN:?missing in app/mobile/.env.local}"
 
 ssh ionos 'mkdir -p /opt/keymotion/server'
-scp -q -r server.mjs Dockerfile k8s.yaml agent ionos:/opt/keymotion/server/
+scp -q -r server.mjs recap-facts.mjs Dockerfile k8s.yaml agent ionos:/opt/keymotion/server/
 # The secret travels over ssh's stdin, so it never appears in a command line or a file on the VPS.
 printf 'GRADIUM_API_KEY=%s\nAPI_TOKEN=%s\n' "$GRADIUM_API_KEY" "$EXPO_PUBLIC_API_TOKEN" | ssh ionos '
   set -eu

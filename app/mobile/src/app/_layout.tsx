@@ -28,7 +28,17 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="playlist" options={{ title: "Your mix" }} />
+          <Stack.Screen name="mix" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="playlist"
+            options={{
+              presentation: "formSheet",
+              sheetAllowedDetents: [1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+              headerShown: false,
+            }}
+          />
           <Stack.Screen name="preferences" options={{ title: "What to match", presentation: "modal" }} />
           <Stack.Screen
             name="artist/[id]"
@@ -36,6 +46,16 @@ export default function RootLayout() {
           />
           <Stack.Screen
             name="player" // A sheet over the current screen, not a new page: swipe down to put it away.
+            options={{
+              presentation: "formSheet",
+              sheetAllowedDetents: [1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="mascot"
             options={{
               presentation: "formSheet",
               sheetAllowedDetents: [1],

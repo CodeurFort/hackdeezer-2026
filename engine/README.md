@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `squelettes(titres)` analyse en parallèle ce qui manque dans le jeu de données |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 84 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le jeu de données (7) et le compte Deezer (12, dont la playlist écrite par Maxence) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 87 tests, sans audio : la logique (68, dont les pannes réseau et la voix), le jeu de données (7) et le compte Deezer (12, dont la playlist écrite par Maxence) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -106,6 +106,23 @@ L'idée et l'écran sont de Vadim. Dans l'appli, l'écran « What should the new
 - **Rien de classé** : l'appli n'envoie pas de poids, et chaque couche compte autant. C'est la règle d'Aurian : on ne suppose pas ce qui touche une personne.
 - **Les raisons suivent l'ordre choisi** : pour chaque couche classée, de la plus haute à la plus basse, un trait de ta veine s'il y en a un, sinon sa ressemblance ; puis les autres traits de ta veine. Une couche hors du classement n'est pas citée pour sa ressemblance.
 
+## La sélection préparée
+
+Idée d'Eugene, le 28 novembre à 23 h : au lieu de ne chercher que parmi 16 artistes proches, analyser une fois pour toutes les titres des 12 playlists de découvertes de Deezer (1 138 titres avec extrait, 1 018 artistes), puis les classer à chaque playlist.
+
+- **Préparer** : `python -m keymotion.serveur --next <ids de playlists>` lit chaque playlist page par page (un lien d'extrait ne vaut que 15 minutes), analyse ce qui manque, note les fans de chaque artiste, et range les titres dans la liste `next` du jeu de données. Relancée, la commande reprend où elle s'est arrêtée. Le serveur peut tourner pendant ce temps ; il voit la liste dès qu elle est écrite, sans redémarrage.
+- **Classer** : à chaque playlist, les titres préparés concourent avec les candidats habituels, sans rien réécouter (1 200 titres se notent en moins de 0,1 s). On ne garde que les artistes dont on connaît les fans, sous le seuil, et jamais ceux de l'auditeur ; avec la Spyglass, aucun artiste de ses favoris.
+- **La priorité** : un titre de la sélection gagne 0,05 au classement (`veine.BONUS_PRIORITAIRE`). À ressemblance proche il passe devant ; un titre bien plus proche garde sa place. Le `score` renvoyé reste la ressemblance mesurée, sans le bonus.
+- **Limites** : un titre préparé peut venir d'un tout autre genre que les titres de l'auditeur (choix d'Eugene : on essaie d'abord sans filtre de genre) ; l'homonyme célèbre n'est pas cherché sur Deezer pour ces titres ; un titre retiré de Deezer depuis la préparation'est sauté, et la playlist a alors un émergent de moins ; le test d'écoute n'utilise pas la sélection.
+
+### Moteur de démo sur le VPS
+
+`engine/deploy/keymotion-engine.service` lance le moteur sur `127.0.0.1:8787` avec `--demo`. Ce mode ne sert que `POST /playlist` (et son preflight), limite les requêtes à trois titres et traite un seul mix à la fois. Le fragment Caddy publie cette route sur le domaine de démo. Le jeton `KEYMOTION_DEMO_TOKEN`, configuré dans `/etc/keymotion-engine.env`, ne donne accès qu’à cette route. Sa copie `EXPO_PUBLIC_ENGINE_TOKEN` dans l’APK de démo est extractible : ne jamais réutiliser un secret d’un autre service.
+
+Le moteur renvoie un identifiant aléatoire lors du premier mix. L’appli le conserve localement et le renvoie pour ses prochains mixes. Le journal du moteur permet de distinguer les installations, pas les personnes. Cet identifiant n’est pas un justificatif d’identité et ne donne aucun accès à des données privées.
+
+La base du VPS (`/var/lib/keymotion-engine/keymotion.sqlite`) a été initialisée avec les listes `next` (1 141 entrées) et `base` (100), sans les retours d’écoute. Appliquer la même règle de suppression après l’événement qu’au cache local.
+
 ## Ta veine, le calcul
 
 Un trait entre dans ta veine s'il est présent dans au moins 2 de tes titres et au moins la moitié, et si le hasard l'expliquerait au plus une fois sur cinq. Le hasard se calcule avec la loi binomiale, à partir de la part du trait dans la base de comparaison (les 100 premiers titres du classement Deezer). Le poids d'un trait vaut `−log10(hasard)`, plafonné à 3 : plus un trait est rare, plus il est cité en premier dans les raisons. Depuis le 28 novembre à 16 h 45, la veine ne sert plus au classement, à la demande d'Aurian : elle supposait que le trait rare est celui qui touche la personne, et un seul trait pouvait écraser tout le reste. La basse pesait trois fois plus que le reste pour ses 5 titres.
@@ -124,7 +141,7 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | Route | Entrée | Sortie |
 | --- | --- | --- |
 | `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 50000, "voix": true}` (`voix` : la clé Gradium est-elle là ?) |
-| `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…", "poids": {…}, "n_emergents": 2}` ou `"reglages": {…}`. `n_emergents` (de 1 à 10, 2 par défaut, idée de Maxence) demande plus d'émergents, classés du plus proche au moins proche, pour en tirer 2 au sort | `veine`, `profil`, `poids`, `reglages`, `tracks` (3 titres aimés puis `n_emergents` émergents, des objets `Track` Deezer, avec `emerging`, `raisons`, `score` et `similarites`), `candidats_analyses`, `duree_s` |
+| `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…", "poids": {…}, "n_emergents": 2}` ou `"reglages": {…}`. `n_emergents` (de 1 à 10, 2 par défaut, idée de Maxence) demande plus d'émergents, classés du plus proche au moins proche, pour en tirer 2 au sort | `veine`, `profil`, `poids`, `reglages`, `tracks` (3 titres aimés puis `n_emergents` émergents, des objets `Track` Deezer, avec `emerging`, `raisons`, `score` et `similarites`), `candidats_analyses`, `candidats_prepares` (les titres de la sélection préparée qui ont concouru), `duree_s` |
 | `POST /similarites` | `{"seeds": [ids], "ids": [ids], "poids": {…}}` | pour chaque titre de `ids` : `score` et `similarites`, couche par couche |
 | `POST /squelette` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
 | `POST /test-ecoute` | `{"seeds": [ids Deezer], "poids": {…}}` | une paire « squelette » et des paires « couche », voir le test d'écoute |
@@ -185,8 +202,9 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 84 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 87 tests, sans audio
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
+.venv/bin/python -m keymotion.serveur --next 3187943682 1389164505 8639817662 13323081463 13322884123 1282537185 13097828523 2294931926 7533732522 13103861683 3932845322 2474259102   # une fois : la sélection préparée, 40 à 50 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787
 ```
 

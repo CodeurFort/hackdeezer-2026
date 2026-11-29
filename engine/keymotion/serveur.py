@@ -2,6 +2,7 @@
 
     python -m keymotion.serveur              # http://localhost:8787
     python -m keymotion.serveur --base 100   # analyse les 100 premiers titres du classement Deezer, puis quitte
+    python -m keymotion.serveur --next 3187943682 1389164505   # prépare la sélection « next » (playlists Deezer), puis quitte
 
 GET  /sante
 POST /squelette    {"ids": [3135556]}                       → le squelette de chaque titre
@@ -35,6 +36,7 @@ import time
 import traceback
 from pathlib import Path
 import urllib.parse
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import cache, compte, deezer, donnees, veine, voix
@@ -43,6 +45,7 @@ from .squelette import LANGUES
 # 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
 EMERGENT_MAX = int(os.environ.get("KEYMOTION_EMERGENT_MAX", "50000"))
 N_CANDIDATS = int(os.environ.get("KEYMOTION_CANDIDATS", "16"))
+_mix_en_cours = threading.BoundedSemaphore(1)
 
 
 def base():
@@ -54,6 +57,38 @@ def construire_base(n):
     cache.squelettes(titres)
     donnees.definir_liste("base", [t["id"] for t in titres])
     return len(base())
+
+
+def construire_next(ids_playlists):
+    """Prépare la sélection « next » : analyse une fois tous les titres de ces playlists Deezer, et note les fans
+    de leurs artistes. Ensuite `composer` les classe sans rien réécouter. Relancer la commande reprend où elle s'est arrêtée."""
+    ids, connus = [], donnees.fans()
+    for p in ids_playlists:
+        for page in deezer.pages_playlist(p):
+            titres = [t for t in page if t.get("preview")]
+            fiches = []
+            for a in {t["artist"]["id"] for t in titres} - set(connus):
+                try:
+                    fiches.append(deezer.appel(f"/artist/{a}"))
+                except deezer.ErreurDeezer:
+                    continue  # sans nombre de fans, cet artiste ne sera pas proposé
+            donnees.noter_artistes(fiches)
+            connus.update({f["id"]: f.get("nb_fan") for f in fiches})
+            cache.squelettes(titres)
+            ids += [t["id"] for t in titres]
+            print(f"playlist {p} : {len(set(ids))} titres vus", flush=True)
+    donnees.definir_liste("next", dict.fromkeys(ids))
+    return len(donnees.liste("next"))
+
+
+def candidats_next(titres_seeds):
+    """Les titres préparés d'artistes émergents (fans connus, sous EMERGENT_MAX), hors artistes de l'auditeur
+    et hors noms portés par une fiche connue. Renvoie aussi les ids de toute la sélection, pour la priorité."""
+    prepares, fans = donnees.liste("next"), donnees.fans()
+    exclus = {deezer.nom_simple(t["artist"]["name"]) for t in titres_seeds} | donnees.noms_celebres(EMERGENT_MAX)
+    ids_seeds = {t["id"] for t in titres_seeds}
+    return ([s for s in prepares if s["id"] not in ids_seeds and deezer.nom_simple(s["artiste"]["nom"]) not in exclus
+             and (fans.get(s["artiste"]["id"]) or EMERGENT_MAX) < EMERGENT_MAX], {s["id"] for s in prepares})
 
 
 def choisir_artistes(listes, titres_seeds, celebres=()):
@@ -169,21 +204,33 @@ def route_playlist(corps):
     return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut)
 
 
-def composer(titres, corps, n_emergents, langue, debut):
-    """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici."""
+def composer(titres, corps, n_emergents, langue, debut, connus=()):
+    """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici.
+    `connus` : d'autres titres que l'auditeur connaît déjà (tous ses favoris), à ne pas lui proposer parmi les préparés."""
     candidats, _ = candidats_emergents(titres)
     sq = cache.squelettes(titres + candidats)
     seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
     cands = [sq[t["id"]] for t in candidats if "erreur" not in sq[t["id"]]]
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
-    res = veine.playlist(seeds, cands, base(), reglages, langue=langue, poids=corps.get("poids"), n_emergents=n_emergents)
+    prepares, ids_next = candidats_next(titres + list(connus))
+    prepares = [s for s in prepares if s["id"] not in {c["id"] for c in cands}]
+    res = veine.playlist(seeds, cands + prepares, base(), reglages, langue=langue, poids=corps.get("poids"),
+                         n_emergents=n_emergents, prioritaires=ids_next)
     par_id = {t["id"]: t for t in titres + candidats}
+    for e in res["emergents"]:  # un titre préparé retenu : sa fiche Deezer du moment (lien d'extrait frais) et ses fans
+        if e["id"] not in par_id:
+            try:
+                t = deezer.titre(e["id"])
+            except deezer.ErreurDeezer:
+                continue  # titre retiré de Deezer depuis la préparation : la playlist part sans lui
+            t["artist"]["nb_fan"] = donnees.fans().get(t["artist"]["id"])
+            par_id[e["id"]] = t
     tracks = [{**par_id[a["id"]], "emerging": False, "raisons": [], "score": a["score"], "similarites": a["similarites"]}
               for a in res["aimes"]]
     tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"], "score": e["score"],
-                "similarites": e["similarites"]} for e in res["emergents"]]
+                "similarites": e["similarites"]} for e in res["emergents"] if e["id"] in par_id]
     return {"veine": res["veine"], "profil": res["profil"], "poids": res["poids"], "reglages": res["reglages"], "tracks": tracks,
-            "candidats_analyses": len(cands), "base": len(base()), "duree_s": round(time.monotonic() - debut, 1)}
+            "candidats_analyses": len(cands), "candidats_prepares": len(prepares), "base": len(base()), "duree_s": round(time.monotonic() - debut, 1)}
 
 
 def route_test(corps):
@@ -262,7 +309,7 @@ def _longue_vue(fouille, id_session, corps, n_emergents, langue):
         t3 = veine.trio(mesures, base())
         par_id = {t["id"]: t for t in titres}
         fouille.update(etape="exploration")
-        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut)
+        mix = composer([par_id[i] for i in t3["ids"]], corps, n_emergents, langue, debut, connus=titres)
         fouille.update(etape="fini", resultat={**mix, "trio": t3, "favoris": {"total": fav["total"], "ecoutes": len(mesures)}})
     except compte.ErreurCompte as e:
         fouille.update(etape="erreur", erreur=str(e), reconnecter=True)
@@ -446,14 +493,75 @@ class Api(BaseHTTPRequestHandler):
             self._repondre(502, {"erreur": str(e)})
 
 
+class ApiDemo(Api):
+    """Ne publie que la playlist et borne le travail sur le VPS de démo."""
+
+    timeout = 10
+
+    def _entetes(self, code, longueur=0):
+        self.send_response(code)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(longueur))
+        self.end_headers()
+
+    def do_GET(self):
+        self._repondre(404, {"erreur": "route inconnue"})
+
+    def do_OPTIONS(self):
+        self._entetes(204 if self.path == "/playlist" else 404)
+
+    def _post(self):
+        if self.path != "/playlist":
+            return self._repondre(404, {"erreur": "route inconnue"})
+        fourni = self.headers.get("Authorization", "").encode()
+        attendu = f"Bearer {os.environ['KEYMOTION_DEMO_TOKEN']}".encode()
+        if not secrets.compare_digest(fourni, attendu):
+            return self._repondre(401, {"erreur": "accès refusé"})
+        try:
+            longueur = int(self.headers.get("Content-Length", "0"))
+            corps = json.loads(self.rfile.read(longueur)) if 0 < longueur <= 4096 else None
+            seeds = corps.get("seeds") if isinstance(corps, dict) else None
+            if not isinstance(seeds, list) or not 1 <= len(seeds) <= 3 or any(type(i) is not int or i <= 0 for i in seeds):
+                raise ValueError("il faut de 1 à 3 identifiants Deezer")
+            installation = corps.get("installation_id")
+            if installation is None:
+                installation = str(uuid.uuid4())
+            elif not isinstance(installation, str) or len(installation) != 36 or str(uuid.UUID(installation, version=4)) != installation:
+                raise ValueError("identifiant d’installation invalide")
+        except (ValueError, UnicodeError) as e:
+            return self._repondre(400, {"erreur": str(e)})
+        if not _mix_en_cours.acquire(blocking=False):
+            return self._repondre(503, {"erreur": "un mix est déjà en cours"})
+        try:
+            mix = route_playlist(corps)
+            self.log_message("demo mix installation=%s", installation)
+            self._repondre(200, {**mix, "installation_id": installation})
+        except (ValueError, KeyError, TypeError) as e:
+            self._repondre(400, {"erreur": str(e)})
+        except deezer.ErreurDeezer as e:
+            self._repondre(502, {"erreur": str(e)})
+        finally:
+            _mix_en_cours.release()
+
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--port", type=int, default=8787)
+    a.add_argument("--demo", action="store_true", help="n'écoute que sur localhost et ne sert que /playlist avec un jeton")
     a.add_argument("--base", type=int, help="analyse les N premiers titres du classement Deezer pour la base, puis quitte")
+    a.add_argument("--next", type=int, nargs="+", metavar="PLAYLIST",
+                   help="prépare la sélection « next » : analyse les titres de ces playlists Deezer, puis quitte")
     args = a.parse_args()
-    if args.base:
+    if args.next:
+        print(f"next : {construire_next(args.next)} titres prêts")
+    elif args.base:
         print(f"base : {construire_base(args.base)} titres analysés")
     else:
+        if args.demo and not os.environ.get("KEYMOTION_DEMO_TOKEN"):
+            a.error("KEYMOTION_DEMO_TOKEN est nécessaire avec --demo")
         print(f"{donnees.recalculer()} morceaux du jeu de données remis aux règles du moment")
         print(f"Moteur Keymotion sur http://localhost:{args.port} (base : {len(base())} titres)")
-        ThreadingHTTPServer(("0.0.0.0", args.port), Api).serve_forever()
+        ThreadingHTTPServer(("127.0.0.1" if args.demo else "0.0.0.0", args.port), ApiDemo if args.demo else Api).serve_forever()

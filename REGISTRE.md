@@ -2,7 +2,37 @@
 
 Chaque étape a ici une entrée datée, la plus récente en haut. La préparation (24 au 26 novembre) est dans [`docs/preparation/registre.md`](docs/preparation/registre.md).
 
+## 29 novembre 2026
+
+### Le récap suit la voix, le soutien laisse la musique jouer
+
+- La carte lue avance à la fin du clip Gradium, avec une barre calée sur l'audio. Les cartes silencieuses gardent leur temps de lecture.
+- Un like sur un titre émergent découvre un lien vers l'objectif de l'artiste : ni coupure parlée, ni carte de soutien intercalée, ni don implicite.
+- La veine mesurée s'affiche dans l'interlude et à l'ouverture du récap si deux titres distincts partagent un trait.
+
+### Un seul chapitre pour passer des titres familiers aux découvertes
+
+- **Demande d'Eugene** : ne plus montrer Mo avant chaque titre ni sans voix, et retirer le flou plein écran.
+- **Fait** : une carte sépare les titres familiers des artistes émergents dans le défilement. Mo ne s'affiche que pendant sa phrase ; une voix indisponible ne bloque pas l'écoute. Les morceaux et les portraits restent nets sur des fonds unis ou en dégradé.
+
+### Mo laisse place à la musique ; un seul temps fort est lu dans le récap
+
+- **Demande d'Eugene** : empêcher les voix de se chevaucher, raccourcir l'intro avant le titre en montrant Mo, et ne lire qu'environ un quart des diapos du récap.
+- **Fait** : l'ancien clip est mis en pause avant de céder la place au suivant. On retire le synthé de secours du téléphone : Android pouvait garder une phrase en attente même après l'arrêt. Mo n'a qu'une phrase et ne retarde pas le titre de plus de quatre secondes. Dans le récap, seule la première découverte peut être lue, pas l'ouverture ni l'appel au soutien.
+- **Vérifié** : typage, lint et 26 tests de l'appli, dont l'arrêt suivi d'un nouveau clip et les limites de durée de l'intro.
+
 ## 28 novembre 2026
+
+### Le récap donne un fait par artiste et se lit à voix haute en entier (23 h 31 – 23 h 55)
+
+- **Demande d'Eugene** : se servir des jobs k3s pour un récap « agentique » avec la voix Gradium, et des faits sur les artistes.
+- **Fait** :
+  - le serveur lit sur Deezer ce qu'il sait de chaque artiste (année de la première sortie, nombre de sorties par type, dernière sortie, titre en tête) et le donne à l'agent, qui en glisse un par diapo. Deezer n'a pas de biographie : ce ne sont que des faits de catalogue, et l'agent n'a toujours pas le droit d'en ajouter (`app/server/recap-facts.mjs`) ;
+  - une diapo reformulée qui contient un nombre absent de la diapo et de ses faits est refusée : la phrase de l'appli reste ;
+  - dans l'appli, chaque diapo du récap est lue par la voix Gradium et dure le temps de sa voix ; la voix de la diapo suivante se prépare pendant la diapo en cours (deux voix à la fois au plus, la limite de Gradium).
+- **Pas fait** : une vraie vidéo (mp4) fabriquée dans le job : trop lente et trop risquée avant dimanche 10 h, pour le même résultat à l'écran.
+- **Vérifié** : 3 tests du serveur (`node --test app/server/*.test.mjs`), les 19 tests de l'appli, le typage et le lint.
+- **Pas vérifié** : rien n'est déployé ; le job avec ses faits et la voix sur chaque diapo n'ont pas encore tourné pour de vrai, ni sur le VPS ni sur un téléphone.
 
 ### La playlist de Maxence dans `main`, la branche d'Eugene en attente, la vitesse mesurée (22 h 47 – 23 h 05)
 

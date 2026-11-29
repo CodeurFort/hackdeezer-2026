@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { drawEmerging, EMERGING_POOL, EMERGING_SHOWN } from './emerging.ts';
+import { drawEmerging, EMERGING_POOL, EMERGING_SHOWN, redraw } from './emerging.ts';
 
 const known = [1, 2, 3].map((id) => ({ id, emerging: false }));
 const pool = [10, 11, 12, 13, 14].map((id) => ({ id, emerging: true }));
@@ -38,6 +38,20 @@ test('every artist of the pool can be drawn: the mix varies', () => {
 test('a pool no bigger than what is shown is kept whole, and a stuck generator still ends', () => {
   assert.deepEqual(drawEmerging([...known, ...pool.slice(0, 2)], 2, () => 0), [...known, ...pool.slice(0, 2)]);
   assert.equal(drawEmerging([...known, ...pool], 2, () => 0.999).length, 5);
+});
+
+test('another draw differs from the one on screen, and keeps the known tracks', () => {
+  for (let s = 1; s < 50; s++) {
+    const shown = drawEmerging([...known, ...pool], 2, seeded(s));
+    const next = redraw([...known, ...pool], shown, seeded(s + 100));
+    assert.deepEqual(next.slice(0, 3), known);
+    assert.notDeepEqual(next.slice(3), shown.slice(3));
+  }
+});
+
+test('a pool with nothing else to draw gives the same mix back', () => {
+  const all = [...known, ...pool.slice(0, 2)];
+  assert.deepEqual(redraw(all, all), all);
 });
 
 test('the app asks the engine for more than it shows, within its limit of 10', () => {

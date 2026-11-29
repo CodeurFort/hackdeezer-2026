@@ -330,9 +330,13 @@ def trio(squelettes, base):
     return {"ids": [squelettes[x]["id"] for x in meilleur], "cohesion": round(min(paires(meilleur)), 3)}
 
 
-def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, langue="fr", poids=None):
+BONUS_PRIORITAIRE = 0.05  # ajouté au score pour classer seulement : le score renvoyé reste la ressemblance mesurée
+
+
+def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, langue="fr", poids=None, prioritaires=()):
     """Les 3 titres de l'auditeur qui représentent le mieux son squelette, puis les 2 candidats qui lui
-    ressemblent le plus, toutes couches pondérées (au point zéro, à égalité). Chaque titre porte ses ressemblances."""
+    ressemblent le plus, toutes couches pondérées (au point zéro, à égalité). Chaque titre porte ses ressemblances.
+    Un candidat dont l'id est dans `prioritaires` (la sélection préparée) passe devant à ressemblance proche."""
     ve = veine(seeds, frequences(base), langue=langue)
     prof = profil(seeds)
     pc, ech, pw = profil_complet(seeds), echelles(base), normaliser_poids(poids)
@@ -344,7 +348,8 @@ def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, la
     notes_seeds = {s["id"]: evaluer(s) for s in seeds}
     aimes = [s["id"] for s in sorted(seeds, key=lambda s: -notes_seeds[s["id"]][0])[:n_aimes]]
     retenus, notes = appliquer(candidats, ve, prof, reglages or {}, langue)
-    classes = sorted(((evaluer(c), c) for c in retenus), key=lambda x: -x[0][0])
+    classes = sorted(((evaluer(c), c) for c in retenus),
+                     key=lambda x: -(x[0][0] + BONUS_PRIORITAIRE * (x[1]["id"] in prioritaires)))
     emergents, artistes = [], set()
     for (score, sims), c in classes:
         if nom_simple(c["artiste"]["nom"]) in artistes:

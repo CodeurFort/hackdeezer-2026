@@ -11,11 +11,11 @@ import { T } from './ui';
 // Web has no native tab bar; this is a plain bottom bar so the demo also runs in a browser.
 export default function AppTabs() {
   const theme = useTheme();
-  const { current, promo } = useStore();
+  const { current } = useStore();
   return (
     <Tabs>
       <TabSlot style={{ flex: 1 }} />
-      {(current || promo) && (
+      {current && (
         <View style={{ height: 56, backgroundColor: theme.backgroundElement }}>
           <MiniPlayer />
         </View>

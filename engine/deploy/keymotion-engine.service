@@ -1,0 +1,25 @@
+[Unit]
+Description=Keymotion demo recommendation engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=keymotion-engine
+WorkingDirectory=/opt/keymotion/engine
+EnvironmentFile=/etc/keymotion-engine.env
+Environment=KEYMOTION_CACHE=/var/lib/keymotion-engine
+Environment=XDG_CACHE_HOME=/var/lib/keymotion-engine/models
+Environment=NUMBA_CPU_NAME=generic
+Environment=NUMBA_CACHE_DIR=/var/lib/keymotion-engine/numba
+Environment=KEYMOTION_PROCESSUS=1
+Environment=KEYMOTION_CANDIDATS=6
+ExecStart=/opt/keymotion/engine/.venv/bin/python -m keymotion.serveur --demo
+Restart=on-failure
+MemoryMax=1600M
+CPUQuota=200%
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

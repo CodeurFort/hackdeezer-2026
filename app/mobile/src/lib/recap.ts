@@ -1,7 +1,7 @@
 import { apiUrl } from './api';
 import { formatFans, type Artist, type Track } from './deezer';
-import { recapPicks, type RecapKind, type Signals } from './signals';
-import { verynextProfile } from './verynext';
+import type { VeinTrait } from './recommend';
+import { recapPicks, sharedVein, spokenLine, type RecapKind, type Signals } from './signals';
 
 export type Slide = {
   title: string;
@@ -11,12 +11,17 @@ export type Slide = {
   artist?: Artist;
 };
 
+/**
+ * What the voice reads of the highlight: its text without the title, as many whole sentences as fit in 15 words.
+ * Null when even the first sentence is longer.
+ */
+export const slideLine = (slide: Slide) => spokenLine(slide.text, 15);
+
 const LINE: Record<RecapKind, (t: Track) => string> = {
   likedPlayed: (t) => `You played "${t.title}" and liked it. ${formatFans(t.artist.nb_fan)} fans on Deezer so far. You are early.`,
   finished: (t) => `You played "${t.title}" to the end. ${formatFans(t.artist.nb_fan)} fans on Deezer so far.`,
   liked: (t) => `You liked "${t.title}". Give it a full listen: every different listener counts for them.`,
   started: (t) => `You discovered "${t.title}". Worth another listen?`,
-  backed: (t) => `You back ${t.artist.name}. Their goal, ${verynextProfile(t.artist.id).goal.title.toLowerCase()}, is closer because of you.`,
 };
 
 /**
@@ -37,14 +42,17 @@ export async function agentRecap(slides: Slide[]): Promise<Slide[] | null> {
  * Slides about what the listener actually did with the mix. Which slides exist and every fact come from here;
  * the agent may only reword them.
  */
-export function buildRecap(tracks: Track[], signals: Signals): Slide[] {
+export function buildRecap(tracks: Track[], signals: Signals, veine?: VeinTrait[]): Slide[] {
   const emerging = tracks.filter((t) => t.emerging);
   if (emerging.length === 0) return [];
   const picks = recapPicks(emerging, signals);
   const played = tracks.filter((t) => signals.plays[t.id]).length;
+  const vein = sharedVein(veine);
   const intro: Slide = {
-    title: 'Your mix, in short',
-    text: `${tracks.length} tracks, ${played} played. ${emerging.length} are by artists most people have not found yet.`,
+    title: vein ? 'Your vein' : 'Your mix, in short',
+    text: vein
+      ? `What your picks share: ${vein.phrase.trim().replace(/[.!?]$/, '')}.`
+      : `${tracks.length} tracks, ${played} played. ${emerging.length} are by artists most people have not found yet.`,
     image: tracks[0].album.cover_xl,
   };
   if (picks.length === 0) {
@@ -59,7 +67,6 @@ export function buildRecap(tracks: Track[], signals: Signals): Slide[] {
       },
     ];
   }
-  const ask = picks.find((p) => p.kind !== 'backed');
   return [
     intro,
     ...picks.map(({ track: t, kind }) => ({
@@ -68,13 +75,6 @@ export function buildRecap(tracks: Track[], signals: Signals): Slide[] {
       image: t.artist.picture_xl ?? t.album.cover_xl,
       artist: t.artist,
     })),
-    ask
-      ? {
-          title: 'Streams pay cents',
-          text: `A few euros a month from you does more for ${ask.track.artist.name} than thousands of plays.`,
-          image: ask.track.artist.picture_xl ?? ask.track.album.cover_xl,
-          artist: ask.track.artist,
-        }
-      : { title: 'Thank you', text: 'You already back every artist you played here.', image: tracks[0].album.cover_xl },
+    { title: 'Keep digging', text: 'Try a new pick to see where your taste takes you next.', image: tracks[0].album.cover_xl },
   ];
 }
