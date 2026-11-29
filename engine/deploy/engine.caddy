@@ -1,0 +1,14 @@
+# Include inside the abracadabra.whimbean.com site, before the default media proxy.
+# Keep access logging off on this site: the engine also handles account requests.
+# The backend also checks the route/method and limits paid/expensive requests.
+@keymotionEngine {
+	host abracadabra.whimbean.com
+	path /engine/*
+}
+handle @keymotionEngine {
+	uri strip_prefix /engine
+	request_body {
+		max_size 4KB
+	}
+	reverse_proxy 127.0.0.1:8788
+}

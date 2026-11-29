@@ -9,6 +9,7 @@ import { useStore } from '@/lib/store';
 
 import { Icon, type IconName } from './icon';
 import { MiniPlayer } from './mini-player';
+import { NavGlass } from './nav-glass';
 import { Fonts, T } from './ui';
 
 // The browser has no native tab bar; this bottom bar stands in for it, with the native bar's icons (Material Symbols,
@@ -43,7 +44,8 @@ export default function AppTabs() {
           <MiniPlayer />
         </View>
       )}
-      <TabList style={[styles.list, { backgroundColor: theme.backgroundElement, paddingBottom: Math.max(Spacing.three, insets.bottom) }]}>
+      <TabList style={[styles.list, { paddingBottom: Math.max(Spacing.three, insets.bottom) }]}>
+        <NavGlass edge="top" />
         <TabTrigger name="home" href="/" asChild>
           <TabButton icon="music" label="Music" />
         </TabTrigger>
@@ -53,8 +55,8 @@ export default function AppTabs() {
         <TabTrigger name="verynext" href="/verynext" asChild>
           <TabButton icon="backing" label="Verynext" />
         </TabTrigger>
-        <TabTrigger name="settings" href="/settings" asChild>
-          <TabButton icon="tune" label="Settings" />
+        <TabTrigger name="stats" href="/stats" asChild>
+          <TabButton icon="stats" label="Stats" />
         </TabTrigger>
       </TabList>
     </Tabs>
@@ -65,10 +67,10 @@ const styles = StyleSheet.create({
   list: {
     justifyContent: 'center',
     gap: Spacing.two,
-    paddingTop: Spacing.two,
+    // Let the glass catch the edge of the current screen without changing the controls' layout.
+    marginTop: -Spacing.two,
+    paddingTop: Spacing.three,
     paddingBottom: Spacing.three,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#2A2234',
   },
   tab: { flexGrow: 1, flexBasis: 0, maxWidth: 132, alignItems: 'center', gap: 2, paddingVertical: Spacing.one },
   // The lit tab: a soft violet pill behind its icon (Material's active indicator, in Mo's colour).

@@ -51,7 +51,7 @@ Un morceau a un **squelette** : ce qui le tient debout sous son style. Il a cinq
 - [x] Les branches de Maxence (playlist écrite dans Deezer, veines des favoris, le moteur qui commence dès le premier titre : 30,8 s → 20,7 s mesurés) et d'Eugene (le mix lancé dès le choix d'un titre, appels Deezer en parallèle) sont dans `main`.
 - [ ] La connexion au compte Deezer est branchée dans la web app (Spyglass, sur `localhost:3000`) et dans l'appli (Maxence : la Spyglass part désormais de là, et creuse dans tes titres likés) : à essayer avec un vrai compte.
 - [ ] Prendre les candidats dans le jeu de données d'Unaite (aujourd'hui : les artistes proches selon Deezer).
-- [x] Écrire la playlist dans le compte Deezer de l'auditeur : `POST /compte/playlist` (Maxence, testé sur le compte de l'équipe) ; le bouton **Save to Deezer** est dans l'appli, en haut du Mix, dans sa liste et sur la Spyglass (à essayer avec un vrai compte).
+- [x] Écrire la playlist dans le compte Deezer de l'auditeur : `POST /account/playlist` (Maxence, testé sur le compte de l'équipe) ; le bouton **Save to Deezer** est dans l'appli, en haut du Mix, dans sa liste et sur la Spyglass (à essayer avec un vrai compte).
 - [ ] La pub audio : la voix Gradium dans le récap de fin de playlist (sa place est prête dans l'appli).
 - [ ] Le pitch et la démo, puis le rendu sur Discord avant dimanche midi.
 

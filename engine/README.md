@@ -85,10 +85,10 @@ C'est le contrat avec le code de pondération de l'équipe.
 - **Les poids**, toujours ramenés à une somme de 1 (le moteur renvoie ceux qu'il a utilisés) :
   - sans poids, ou avec que des zéros, chaque couche vaut 0,2 : c'est le point zéro, pour l'auditeur qui ne sait pas ce qu'il aime dans un son ;
   - avec des poids, une couche absente vaut 0 : `"poids": {"rythme": 0.75, "basse": 0.25}` ne regarde que le rythme et la basse ;
-  - `POST /playlist`, `POST /test-ecoute` et `POST /similarites` les acceptent. Une couche inconnue ou un poids négatif sont refusés (400), avant tout appel à Deezer.
+  - `POST /playlist`, `POST /listening-test` et `POST /similarities` les acceptent. Une couche inconnue ou un poids négatif sont refusés (400), avant tout appel à Deezer.
 - **Ce que le moteur renvoie** :
   - chaque titre de `/playlist` porte son `score` et ses `similarites`, couche par couche ;
-  - `POST /similarites {"seeds": [...], "ids": [...]}` note n'importe quels titres, par exemple ceux qu'un auditeur a aimés ou passés ;
+  - `POST /similarities {"seeds": [...], "ids": [...]}` note n'importe quels titres, par exemple ceux qu'un auditeur a aimés ou passés ;
   - chaque réponse du test d'écoute garde, dans la table `retours`, les favoris de la personne (`seeds`) et les ressemblances des deux titres (`similarites`).
 
   C'est de quoi apprendre, personne par personne, quelle couche la touche le plus.
@@ -123,30 +123,39 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 
 | Route | Entrée | Sortie |
 | --- | --- | --- |
-| `GET /sante` | | `{"ok": true, "base": 100, "emergent_max": 50000, "voix": true}` (`voix` : la clé Gradium est-elle là ?) |
-| `POST /playlist` | `{"seeds": [ids Deezer], "langue": "fr" ou "en", "commande": "…", "poids": {…}, "n_emergents": 2}` ou `"reglages": {…}`. `n_emergents` (de 1 à 10, 2 par défaut, idée de Maxence) demande plus d'émergents, classés du plus proche au moins proche, pour en tirer 2 au sort | `veine`, `profil`, `poids`, `reglages`, `tracks` (3 titres aimés puis `n_emergents` émergents, des objets `Track` Deezer, avec `emerging`, `raisons`, `score` et `similarites`), `candidats_analyses`, `duree_s` |
-| `POST /similarites` | `{"seeds": [ids], "ids": [ids], "poids": {…}}` | pour chaque titre de `ids` : `score` et `similarites`, couche par couche |
-| `POST /squelette` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
-| `POST /test-ecoute` | `{"seeds": [ids Deezer], "poids": {…}}` | une paire « squelette » et des paires « couche », voir le test d'écoute |
-| `POST /retour` | `{"personne": "P1", "trait": "squelette", "avec": id, "sans": id, "garde": id ou null, "seeds": [ids], "similarites": {…}}` | le bilan du test d'écoute ; 400 si `garde` n'est pas un titre de la paire |
-| `GET /retours` | | `{"essais", "avec", "sans", "aucun", "personnes"}` |
-| `GET /donnees` | | le résumé du jeu de données : morceaux, artistes, fréquence de chaque trait, bilan du test |
-| `GET /donnees/trait?nom=basse_descend&emergents=1` | | les morceaux qui ont ce trait, d'artistes émergents si `emergents=1` |
+| `GET /health` | | `{"ok": true, "base": 100, "emergent_max": 50000, "voix": true}` (`voix` : la clé Gradium est-elle là ?) |
+| `POST /playlist` | `{"seeds": [1 à 3 ids Deezer], "langue": "fr" ou "en", "commande": "…", "poids": {…}, "n_emergents": 2}` ou `"reglages": {…}`. `n_emergents` (1 à 10, 2 par défaut) est le plafond de candidats classés | `veine`, `profil`, `poids`, `reglages`, `tracks` (titres choisis analysés, puis candidats analysés classés, objets Deezer avec `emerging`, `raisons`, `score`, `similarites`), `stats` (facultatif), `candidats_analyses`, `duree_s` |
+| `POST /warmup` | `{"ids": [1 à 40 ids Deezer]}` | lance les analyses de titres et de candidats sans les attendre |
+| `POST /clusters` | `{"ids": [1 à 40 ids Deezer], "seuil": 0.9}` | les veines formées par des titres qui se ressemblent |
+| `POST /similarities` | `{"seeds": [ids], "ids": [ids], "poids": {…}}` | pour chaque titre de `ids` : `score` et `similarites`, couche par couche |
+| `POST /analysis` | `{"ids": [ids Deezer]}` | le squelette de chaque titre |
+| `POST /listening-test` | `{"seeds": [ids Deezer], "poids": {…}}` | une paire « squelette » et des paires « couche », voir le test d'écoute |
+| `POST /feedback` | `{"personne": "P1", "trait": "squelette", "avec": id, "sans": id, "garde": id ou null, "seeds": [ids], "similarites": {…}}` | le bilan du test d'écoute ; 400 si `garde` n'est pas un titre de la paire |
+| `GET /feedback` | | `{"essais", "avec", "sans", "aucun", "personnes"}` |
+| `GET /dataset` | | le résumé du jeu de données : morceaux, artistes, fréquence de chaque trait, bilan du test |
+| `GET /dataset/trait?nom=basse_descend&emergents=1` | | les morceaux qui ont ce trait, d'artistes émergents si `emergents=1` |
 | `GET /test` | | la page du test d'écoute |
-| `GET /recherche?q=…` | | la recherche Deezer, pour la page du test (destination fixe, lecture seule) |
-| `GET /mo/appel` | | Mo au téléphone (`keymotion/mo.py`) : `{"signed_url": "wss://…"}`, l'adresse signée d'une seule conversation avec l'agent vocal ElevenLabs ; la clé reste ici. 503 si Mo n'est pas installé (`ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`), 502 si ElevenLabs refuse |
-| `GET /voix?texte=…` | | la phrase dite par Gradium (WAV), avec la voix choisie par Eugene ; 600 caractères au plus. Chaque phrase n'est fabriquée qu'une fois (gardée dans `cache/voix/`). 400 si le texte manque, 503 sans `GRADIUM_API_KEY`, 502 si Gradium échoue |
-| `GET /artiste/<id>` | | `{"artiste": {id, name, picture_xl, picture_big, nb_fan}, "titres": [ses 5 titres les plus écoutés, avec extrait]}` : la page Verynext de la web app |
-| `GET /compte` | | `{"configure": bool, "connecte": bool}` : la Spyglass est-elle prête, l'auditeur connecté ? |
-| `GET /compte/connexion` | | redirige vers Deezer (PKCE, scope `all`) ; Deezer revient sur `GET /callback`, qui pose la session (un cookie) et renvoie vers `/spyglass` |
-| `POST /longue-vue` | `{"langue": "en", "n_emergents": 5, "poids": {…}}` | `{"fouille": id}` : la Spyglass démarre en arrière-plan |
-| `POST /compte/playlist` | `{"titre": "…", "description": "…", "ids": [1 à 100 ids Deezer]}` | écrit la playlist dans le compte Deezer connecté (Maxence, testé sur le compte de l'équipe), titres dans l'ordre donné : `{"id", "lien"}`. Chaque appel crée une nouvelle playlist, **publique** ; 401 sans connexion |
-| `GET /longue-vue/<id>` | | où en est la fouille (`etape`, `fait`, `total`, `favoris_total`, `pochettes`), puis `resultat` (la playlist, `trio`, `favoris`) ou `erreur` ; seule la session qui l'a lancée la lit |
+| `GET /search?q=…` | | la recherche Deezer, pour la page du test (destination fixe, lecture seule) |
+| `GET /mo/call` | | Mo au téléphone (`keymotion/mo.py`) : `{"signed_url": "wss://…"}`, l'adresse signée d'une seule conversation avec l'agent vocal ElevenLabs ; la clé reste ici. 503 si Mo n'est pas installé (`ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`), 502 si ElevenLabs refuse |
+| `GET /voice?text=…` | | la phrase dite par Gradium (WAV), 600 caractères au plus, gardée dans `cache/voix/`. 400 si le texte manque, 503 sans `GRADIUM_API_KEY`, 502 si Gradium échoue |
+| `GET /artists/<id>` | | `{"artiste": {id, name, picture_xl, picture_big, nb_fan}, "titres": [ses 5 titres les plus écoutés, avec extrait]}` : la page Verynext de la web app |
+| `GET /account` | | `{"configure": bool, "connecte": bool}` : la Spyglass est-elle prête, l'auditeur connecté ? |
+| `GET /account/login` | | redirige vers Deezer (PKCE, scope `all`) ; Deezer revient sur `GET /callback`, qui pose la session (un cookie) et renvoie vers `/spyglass` |
+| `GET /account/mobile/login` | `?defi=…` | lance la connexion mobile avec le défi de l'appli |
+| `POST /account/mobile` | `{"code": "…", "verificateur": "…"}` | échange le code à usage unique contre la session mobile |
+| `POST /account/logout` | | ferme la session Deezer |
+| `POST /spyglass` | `{"langue": "en", "n_emergents": 5, "poids": {…}}` | `{"fouille": id}` : la Spyglass démarre en arrière-plan |
+| `POST /account/playlist` | `{"titre": "…", "description": "…", "ids": [1 à 100 ids Deezer]}` | écrit la playlist dans le compte Deezer connecté (Maxence, testé sur le compte de l'équipe), titres dans l'ordre donné : `{"id", "lien"}`. Chaque appel crée une nouvelle playlist, **publique** ; 401 sans connexion |
+| `GET /spyglass/<id>` | | où en est la fouille (`etape`, `fait`, `total`, `favoris_total`, `pochettes`), puis `resultat` (la playlist, `trio`, `favoris`) ou `erreur` ; seule la session qui l'a lancée la lit |
 
-La même demande à `POST /playlist`, en cours ou faite il y a moins de 10 minutes, n'est calculée qu'une fois. L'appli s'en sert : elle envoie la demande dès qu'on choisit un titre, et « Create my mix » retrouve ce calcul au lieu de le recommencer.
+Les anciens chemins français restent des alias sans redirection ; les champs JSON existants et l'adresse OAuth `/callback` ne changent pas. Déployer le moteur et les nouvelles règles du proxy avant les clients ; appliquer les mêmes limites aux routes payantes et à leurs alias.
+
+La même demande à `POST /playlist` partage le calcul en cours ou un résultat de moins de 10 minutes avec au moins un émergent. Un mix sans émergent n'est pas gardé : les analyses en cours peuvent alimenter une demande suivante.
+
+Le mix attend les analyses des candidats pendant au plus `budget_s` secondes (8 par défaut, de 1 à 60), une fois les fiches Deezer et les analyses des titres choisis prêtes. Seuls les candidats analysés à temps sont classés. Les `stats` sont des lignes `{layer, label, detail}` en anglais ; `layer` est `scale`, `chords`, `bass`, `rhythm` ou `tempo`. Elles résument les mesures disponibles des titres choisis analysés, jamais les candidats ni les poids de ressemblance.
 
 ```bash
-curl -X POST localhost:8787/playlist -d '{"seeds": [4273247042, 3757199932, 4358409682, 4382329891, 4049283551], "commande": "garde cette basse, plus lent"}'
+curl -X POST localhost:8787/playlist -d '{"seeds": [4273247042, 3757199932, 4358409682], "commande": "garde cette basse, plus lent"}'
 ```
 
 Les objets `tracks` ont la forme du type `Track` de l'appli (`app/mobile/src/lib/deezer.ts`), avec en plus `raisons`, une liste de phrases. Le CORS est ouvert pour l'appli web. Pour un téléphone, il faut l'adresse de l'ordinateur sur le même Wi-Fi, port 8787.
@@ -170,14 +179,14 @@ Pour la connexion sur téléphone, enregistrer `https://abracadabra.whimbean.com
 La page `http://localhost:8787/test` fait passer le test proposé par Codex : est-ce que les gens gardent le titre qui partage leur veine ?
 
 1. La personne se donne un repère (P1, P2… jamais son vrai nom) et choisit 3 à 5 morceaux qu'elle aime vraiment.
-2. Le moteur prépare des paires sur **tout le squelette** (`POST /test-ecoute`), chacune de deux titres d'artistes émergents du même voisinage (genre proche) :
+2. Le moteur prépare des paires sur **tout le squelette** (`POST /listening-test`), chacune de deux titres d'artistes émergents du même voisinage (genre proche) :
    - **la paire « squelette »** : le titre le plus proche de tout son squelette, chaque couche comptant autant, face au plus éloigné. Elle teste l'idée entière ;
    - **les paires « couche »** : deux titres qui se ressemblent partout sauf sur une couche (la basse, le tempo…). Elles disent quelle couche touche cette personne : c'est la matière de la pondération.
 
    Aucun titre ne sert dans deux paires.
 3. Elle écoute « Titre A » et « Titre B » **à l'aveugle**, dans un ordre tiré au hasard, et garde l'un des deux, ou aucun.
 4. **Après son choix seulement**, la page révèle lequel était le plus proche de ses favoris, et sur quoi.
-5. Chaque réponse entre dans la table `retours`, et l'écran final montre le bilan de toutes les personnes (`GET /retours`).
+5. Chaque réponse entre dans la table `retours`, et l'écran final montre le bilan de toutes les personnes (`GET /feedback`).
 
 Si les gens reconnaissent la ressemblance mais gardent souvent l'autre titre, Codex propose de changer le point de départ du produit : laisser l'auditeur montrer le passage qu'il aime, puis chercher autre chose avec ça.
 
@@ -205,6 +214,14 @@ Réglables par variables d'environnement :
 - `GRADIUM_API_KEY` (la voix de Mo ; à lire dans `prive/ia.env` sans l'afficher, voir `app/web/README.md`), `GRADIUM_VOICE_ID` (la voix d'Eugene par défaut), `GRADIUM_SESSIONS` (2 : la limite de Gradium par clé).
 
 Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré par Git et se supprime après le hackathon, comme le reste.
+
+## Démo sur le VPS
+
+`sh engine/deploy/deploy.sh` déploie le moteur complet sur `ssh ionos`, dans le service `keymotion-full` (port 8788 en loopback). Le script réutilise le Python et les modèles du VPS, initialise l'état avec une sauvegarde SQLite privée et conserve cet état entre versions. Il vérifie `/health` avant de modifier Caddy. Le moteur historique sur `/playlist` et le serveur média Kubernetes restent en place.
+
+- API de l'appli : `https://abracadabra.whimbean.com/engine` (vérifier `/engine/health`). L'option `--public-demo` expose uniquement les routes utiles à l'appli et limite les requêtes coûteuses. Ces quotas partagés conviennent à une démo, pas à un service public en production.
+- Gradium est configuré à partir du secret du serveur média. Pour l'appel, renseigner `ELEVENLABS_API_KEY` et `ELEVENLABS_AGENT_ID` dans `/etc/keymotion-full.env` (mode `0600`), puis redémarrer `keymotion-full`.
+- Pour Deezer, ajouter `DEEZER_CLIENT_ID` et `DEEZER_MOBILE_REDIRECT_URI=https://abracadabra.whimbean.com/deezer/callback` à ce même fichier, après avoir enregistré l'adresse exacte côté Deezer. Les routes de compte `/deezer` utilisent le même processus que `/engine`. Garder les journaux d'accès Caddy désactivés sur ce site : le callback transporte un code OAuth.
 
 ## Ce qui a été vérifié, le 28 novembre
 
@@ -242,7 +259,7 @@ Le cache contient nos mesures, qui viennent des extraits Deezer : il est ignoré
 - Les réponses de Deezer sont gardées 10 minutes en mémoire, et un lien d'extrait vaut 15 minutes (mesuré le 28 novembre). L'appli redemande un lien frais au moment de jouer ; la page du test d'écoute, elle, joue ceux du moteur : écouter une paire dans les 5 minutes.
 - **« Émergent » veut dire « peu suivi sur Deezer », pas « qui débute ».** Kacey Musgraves (81 981 fans) et Lainey Wilson (58 498), stars de la country américaine, passaient sous l'ancien seuil de 100 000. Le rang de popularité de Deezer ne les distingue pas non plus : 644 504 pour Kacey Musgraves, contre 708 113 pour Fallon et 943 762 pour miki (Deezer Next). Aurian a fixé le seuil à 50 000 le 28 novembre ; on vérifie quand même à la main les 2 artistes proposés. Plus tard : un signal extérieur à Deezer, par exemple le nombre de langues de Wikipédia qui ont une page sur l'artiste.
 - Dans le test d'écoute, le genre est approché par le voisinage d'artistes, pas mesuré. Si aucun titre du même voisinage ne convient, la paire prend le plus proche ailleurs, et le signale (`meme_voisinage: false`).
-- `/voix` dit n'importe quel texte de 600 caractères au plus : sur une adresse publique, n'importe qui pourrait dépenser le crédit Gradium. À fermer avant de publier le moteur.
+- `/voice` (alias `/voix`) consomme du crédit Gradium ; `/mo/call` (alias `/mo/appel`) donne accès à l'agent ElevenLabs. Ne pas exposer ces routes sans contrôle d'accès ou garde-fous de débit et de quota côté serveur.
 
 ## Les pièges qui ont déjà mordu
 

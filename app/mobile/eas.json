@@ -10,14 +10,18 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_ENGINE_URL": "http://192.168.16.149:8787"
+        "EXPO_PUBLIC_ENGINE_URL": "https://abracadabra.whimbean.com/engine",
+        "EXPO_PUBLIC_DEEZER_URL": "https://abracadabra.whimbean.com/deezer",
+        "EXPO_PUBLIC_API_URL": "https://abracadabra.whimbean.com"
       },
       "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_ENGINE_URL": "http://192.168.16.149:8787"
+        "EXPO_PUBLIC_ENGINE_URL": "https://abracadabra.whimbean.com/engine",
+        "EXPO_PUBLIC_DEEZER_URL": "https://abracadabra.whimbean.com/deezer",
+        "EXPO_PUBLIC_API_URL": "https://abracadabra.whimbean.com"
       },
       "channel": "production"
     }

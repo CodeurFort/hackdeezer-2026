@@ -35,7 +35,7 @@ export function markCallOffered() {
 /** A signed address for one conversation with Mo, from the engine: the ElevenLabs key never reaches the app. */
 export async function signedUrl(): Promise<string> {
   if (!ENGINE) throw new Error('no-engine');
-  const res = await fetch(`${ENGINE}/mo/appel`);
+  const res = await fetch(`${ENGINE}/mo/call`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok || typeof data.signed_url !== 'string') throw new Error(res.status === 503 ? 'not-installed' : 'unreachable');
   return data.signed_url;

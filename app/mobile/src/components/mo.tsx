@@ -1,5 +1,6 @@
-import { useFocusEffect } from 'expo-router';
+import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
+import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Animated, AppState, Platform, Pressable, StyleSheet, View, type DimensionValue, type ImageStyle, type ViewStyle } from 'react-native';
@@ -13,8 +14,8 @@ import { T } from './ui';
 
 // Mo, the mole: the Keymotion mascot. He shows up when he is doing something for the listener (docs/marque.md):
 // mining when the app opens; on the Treasure map he holds his map, and sorts gems while the mix is built; through
-// the Spyglass he looks far, and digs a tunnel, a sack of gems on his back, while he explores. Each scene is a 5 s loop with its first frame as a still: the still is there at once, and is all
-// there is when motion is reduced. A loop plays only while it can be seen.
+// the Spyglass he looks far, and digs a tunnel, a sack of gems on his back, while he explores. The mining
+// clip plays once and returns to the still; other scenes loop only while they can be seen.
 
 const SCENES = {
   mine: { video: require('../../assets/mo/mine.mp4'), still: require('../../assets/mo/mine.webp') },
@@ -67,24 +68,34 @@ function Loop({
   const reduced = useReducedMotion();
   const active = useAppActive();
   const inApp = useInApp();
-  const player = useVideoPlayer(SCENES[scene].video, (p) => {
-    p.loop = true;
-    p.muted = true;
-  });
-  // Asked again once the video exists (it appears only after the first render): an order given before it does not reach it.
-  const moving = playing && active && !reduced && inApp;
-  useEffect(() => {
-    if (moving) player.play();
-    else player.pause();
-  }, [moving, player]);
-
+  const [settled, setSettled] = useState(false);
+  const mine = scene === 'mine';
+  const showVideo = inApp && !reduced && !(mine && settled);
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={[{ width, maxWidth: max, aspectRatio: 1, backgroundColor: MINE }, style]}>
-      <Image source={SCENES[scene].still} style={styles.fill} contentFit="cover" transition={250} onLoad={onReady} />
-      {/* A video does not stretch between offsets like a box: it is given its size, or it keeps its own (720 px). */}
-      {inApp && !reduced && <VideoView player={player} style={[styles.fill, styles.over]} contentFit="cover" nativeControls={false} />}
+      <Image source={SCENES[scene].still} style={styles.fill} contentFit="cover" transition={reduced ? 0 : 250} onLoad={onReady} />
+      {showVideo && (
+        <SceneVideo key={scene} scene={scene} playing={playing && active} onSettle={mine ? () => setSettled(true) : undefined} />
+      )}
     </View>
   );
+}
+
+function SceneVideo({ scene, playing, onSettle }: { scene: Scene; playing: boolean; onSettle?: () => void }) {
+  const player = useVideoPlayer(SCENES[scene].video, (p) => {
+    p.loop = scene !== 'mine';
+    p.muted = true;
+  });
+  useEventListener(player, 'playToEnd', () => onSettle?.());
+  useEventListener(player, 'statusChange', ({ status }) => {
+    if (status === 'error') onSettle?.();
+  });
+  useEffect(() => {
+    if (playing) player.play();
+    else player.pause();
+  }, [playing, player]);
+
+  return <VideoView player={player} style={[styles.fill, styles.over]} contentFit="cover" nativeControls={false} playsInline />;
 }
 
 /** A loop of Mo filling its box, playing while asked: during a call, two of them are stacked and cross-faded. */
@@ -199,6 +210,7 @@ const unchanging = () => () => {};
 
 /** The opening: Mo mining, the name and what it does, for a moment; a tap goes straight in. */
 export function MoIntro() {
+  const reduced = useReducedMotion();
   const [visible, setVisible] = useState(!opened);
   // The server renders the opening; once in the browser, a tab that has seen it drops it (no mismatch while hydrating).
   const seen = useSyncExternalStore(unchanging, () => SEEN_BEFORE, () => false);
@@ -207,8 +219,9 @@ export function MoIntro() {
   const [ready, setReady] = useState(false);
 
   const close = useCallback(() => {
-    Animated.timing(fade, { toValue: 0, duration: 420, useNativeDriver: true }).start(() => setVisible(false));
-  }, [fade]);
+    if (reduced) setVisible(false);
+    else Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: Platform.OS !== 'web' }).start(() => setVisible(false));
+  }, [fade, reduced]);
 
   // The moment counts from when Mo can be seen; if his picture is slow to come, the app opens anyway.
   useEffect(() => {

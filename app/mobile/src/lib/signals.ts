@@ -36,13 +36,13 @@ export const ARTIST_GOAL_LINE = 'Liked that? See what this artist is working tow
 /** A full recap has 3–5 cards. Voice only the top discovery, never the opening or closing card. */
 export const recapVoiceIndex = (count: number) => count >= 3 ? 1 : -1;
 
-/** A like reveals a link, never an automatic prompt or pledge. */
+/** A like can reveal a goal link; backing the artist is always a separate action. */
 export const showArtistGoal = (emerging?: boolean, liked?: boolean, backed?: boolean) =>
   !!emerging && !!liked && !backed;
 
-// A swipe or tap may reveal the goal, but cannot trigger a spoken reminder.
-export const canSpeakArtistGoal = (finishedInMix: boolean, alreadySpoken: boolean, emerging?: boolean, liked?: boolean, backed?: boolean) =>
-  finishedInMix && !alreadySpoken && showArtistGoal(emerging, liked, backed);
+// Spoken only on a new like of the current track in the mix, not from playback or browsing alone.
+export const canSpeakArtistGoal = (currentInMix: boolean, alreadySpoken: boolean, emerging?: boolean, newLike?: boolean, backed?: boolean) =>
+  currentInMix && !alreadySpoken && showArtistGoal(emerging, newLike, backed);
 
 /** Only use measured traits shared by at least two distinct picks. */
 export const sharedVein = (veine: { phrase: string; chez: number[] }[] = []) =>

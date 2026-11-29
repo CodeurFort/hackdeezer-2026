@@ -7,6 +7,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useStore } from "@/lib/store";
 
 import { MiniPlayer } from "./mini-player";
+import { NAV_TINT } from "./nav-glass";
 
 export default function AppTabs() {
   const theme = useTheme();
@@ -17,8 +18,14 @@ export default function AppTabs() {
   return (
     <>
       <BlurTargetView ref={screens} style={{ flex: 1 }}>
-        {/* Same color as the screens, which fade into it (BottomFade): no band between content and tabs. */}
-        <NativeTabs tintColor={theme.accent} backgroundColor={theme.background} minimizeBehavior="onScrollDown">
+        {/* iOS 26 draws its own Liquid Glass; older iOS uses dark material, and Android uses the tint. */}
+        <NativeTabs
+          tintColor={theme.accent}
+          backgroundColor={NAV_TINT}
+          blurEffect="systemThinMaterialDark"
+          shadowColor="rgba(202,151,255,0.23)"
+          disableTransparentOnScrollEdge
+          minimizeBehavior="onScrollDown">
           {/* iOS 26+ only; older systems show the floating player on the playlist and artist screens. */}
           {current && (
             <NativeTabs.BottomAccessory>
@@ -46,9 +53,9 @@ export default function AppTabs() {
               md="volunteer_activism"
             />
           </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="settings">
-            <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf="slider.horizontal.3" md="tune" />
+          <NativeTabs.Trigger name="stats">
+            <NativeTabs.Trigger.Label>Stats</NativeTabs.Trigger.Label>
+            <NativeTabs.Trigger.Icon sf="chart.bar.xaxis" md="bar_chart" />
           </NativeTabs.Trigger>
         </NativeTabs>
       </BlurTargetView>

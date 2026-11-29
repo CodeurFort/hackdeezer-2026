@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -6,7 +5,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useStore } from '@/lib/store';
 
 import { CoverMosaic } from './cover-mosaic';
-import { Paths, TalkToMo } from './home-parts';
+import { openFromHome, Paths } from './home-parts';
 import { Icon } from './icon';
 import { MoScene } from './mo';
 import { T } from './ui';
@@ -32,10 +31,6 @@ export function HomeTop() {
           <T color="textSecondary" style={{ maxWidth: 420 }}>
             Down there, your vein leads to artists just starting out. Choose how he digs.
           </T>
-          {/* Or ask him: a call with Mo, who helps choose. */}
-          <View style={{ marginTop: Spacing.two }}>
-            <TalkToMo />
-          </View>
         </View>
       </View>
 
@@ -45,7 +40,7 @@ export function HomeTop() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Open your mix"
-          onPress={() => router.push('/mix')}
+          onPress={() => openFromHome('/mix')}
           style={({ pressed }) => [styles.mix, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.85 }]}>
           <CoverMosaic tracks={playlist.tracks} size={72} radius={12} />
           <View style={{ flex: 1, gap: Spacing.one }}>

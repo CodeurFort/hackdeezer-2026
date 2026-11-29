@@ -19,6 +19,7 @@ export type Track = {
 
 /** A trait the listener's songs share far more often than the Deezer chart does: their vein. */
 export type VeinTrait = { trait: string; couche: Layer; phrase: string; chez: number[]; poids: number }
+export type MixStat = { layer: 'scale' | 'chords' | 'bass' | 'rhythm' | 'tempo'; label: string; detail: string }
 
 export type Mix = {
   tracks: Track[]
@@ -26,6 +27,7 @@ export type Mix = {
   poids: Record<Layer, number>
   reglages: { reglage: string; tenu: boolean }[]
   duree_s: number
+  stats?: MixStat[]
 }
 
 export type SpyglassResult = Mix & { trio: { ids: number[]; cohesion: number }; favoris: { total: number; ecoutes: number } }
@@ -84,7 +86,7 @@ export const POOL = 5
 export const WIDE_POOL = 10
 
 export const searchTracks = (q: string, signal?: AbortSignal) =>
-  call<{ titres: Track[] }>(`/recherche?q=${encodeURIComponent(q)}`, undefined, signal).then((r) => r.titres.filter((t) => t.preview))
+  call<{ titres: Track[] }>(`/search?q=${encodeURIComponent(q)}`, undefined, signal).then((r) => r.titres.filter((t) => t.preview))
 
 export const buildMix = (seeds: number[], weights: Partial<Record<Layer, number>>, command?: string, pool = POOL) =>
   call<Mix>('/playlist', {
@@ -99,14 +101,14 @@ export type ArtistPage = { artiste: Artist; titres: Track[] }
 const artists = new Map<number, Promise<ArtistPage>>()
 /** An artist and their 5 most played songs. Kept for the visit, so the support page opens at once; a failure is not kept. */
 export function artist(id: number) {
-  if (!artists.has(id)) artists.set(id, call<ArtistPage>(`/artiste/${id}`).catch((e) => (artists.delete(id), Promise.reject(e))))
+  if (!artists.has(id)) artists.set(id, call<ArtistPage>(`/artists/${id}`).catch((e) => (artists.delete(id), Promise.reject(e))))
   return artists.get(id)!
 }
 
-export const account = () => call<{ configure: boolean; connecte: boolean }>('/compte')
-export const startSpyglass = () => call<{ fouille: string }>('/longue-vue', { langue: 'en', n_emergents: WIDE_POOL })
-export const spyglass = (id: string) => call<Dig>(`/longue-vue/${id}`)
-export const disconnect = () => call<{ connecte: false }>('/compte/deconnexion', {})
+export const account = () => call<{ configure: boolean; connecte: boolean }>('/account')
+export const startSpyglass = () => call<{ fouille: string }>('/spyglass', { langue: 'en', n_emergents: WIDE_POOL })
+export const spyglass = (id: string) => call<Dig>(`/spyglass/${id}`)
+export const disconnect = () => call<{ connecte: false }>('/account/logout', {})
 
 /** A full-page visit: the engine redirects to Deezer, then Deezer back to /callback, then the engine to /spyglass. */
-export const CONNECT_URL = '/api/compte/connexion'
+export const CONNECT_URL = '/api/account/login'

@@ -1,19 +1,55 @@
-// Demo data: Verynext has no backend yet, so every artist gets a stable made-up profile derived from its id.
+// These are fictional examples, not artist plans or fundraising records.
 // No imports, so node can test it.
-const GOALS = [
-  { title: 'Record the first EP in a real studio', target: 3000 },
-  { title: 'Press 300 vinyl copies', target: 2400 },
-  { title: 'Fund a 6-date club tour', target: 5000 },
-  { title: 'Buy a touring van', target: 8000 },
-  { title: 'Shoot the next music video', target: 1800 },
-];
-
-const PAST = [
-  { title: 'A proper microphone', when: 'March 2025' },
-  { title: 'First single mixed and mastered', when: 'September 2025' },
-  { title: 'Cover art by a real illustrator', when: 'February 2026' },
-  { title: 'Rehearsal room for six months', when: 'June 2026' },
-];
+const PROJECTS = [
+  {
+    photo: 'studio', title: 'Record a four-track EP', target: 3000,
+    costs: 'Three days in a live room, a recording engineer and the final masters.',
+    history: [
+      { title: 'Rehearsed the four songs with a live drummer', when: 'June 2026' },
+      { title: 'Recorded a first set of rough EP demos', when: 'January 2026' },
+    ],
+  },
+  {
+    photo: 'vinyl', title: 'Press 150 seven-inch singles', target: 2400,
+    costs: 'The cutting lathe, test pressings and the first run of records in kraft sleeves.',
+    history: [
+      { title: 'Finished the sleeve artwork', when: 'August 2026' },
+      { title: 'Mastered both sides of the single', when: 'April 2026' },
+    ],
+  },
+  {
+    photo: 'club', title: 'Play four independent clubs', target: 3200,
+    costs: 'Rehearsal time, fuel, backline rental and a sound engineer for all four shows.',
+    history: [
+      { title: 'Tested the full set at a hometown show', when: 'September 2026' },
+      { title: 'Put together a 30-minute live set', when: 'May 2026' },
+    ],
+  },
+  {
+    photo: 'van', title: 'Rent a van for the tour', target: 2100,
+    costs: 'A week with a van big enough for the band and its gear, plus insurance and fuel.',
+    history: [
+      { title: 'Packed the touring rig into road cases', when: 'October 2026' },
+      { title: 'Played the first two out-of-town dates', when: 'July 2026' },
+    ],
+  },
+  {
+    photo: 'video', title: 'Film a video for the next single', target: 1800,
+    costs: 'One day in a warehouse, a small camera and lighting crew, and the edit.',
+    history: [
+      { title: 'Shot a lighting test for the warehouse set', when: 'August 2026' },
+      { title: 'Made a storyboard for the single', when: 'March 2026' },
+    ],
+  },
+  {
+    photo: 'home-studio', title: 'Set up a home vocal booth', target: 1250,
+    costs: 'Acoustic panels, a vocal mic and a quiet interface for recording at home.',
+    history: [
+      { title: 'Tested the room with borrowed acoustic panels', when: 'September 2026' },
+      { title: 'Cleared space for a permanent recording corner', when: 'June 2026' },
+    ],
+  },
+] as const;
 
 /** Monthly tiers: giving at least `amount` a month unlocks the perk, and every perk below it. */
 export const TIERS = [
@@ -33,13 +69,14 @@ export type Support = { amount: number; monthly: boolean };
 export const tierFor = (s: Support) => (s.monthly ? TIERS.findLast((t) => s.amount >= t.amount) : undefined);
 
 export function verynextProfile(artistId: number) {
-  const goal = GOALS[artistId % GOALS.length];
+  // shortcut: artists share fictional scenarios until Verynext can load verified artist goals.
+  const { history, ...goal } = PROJECTS[artistId % PROJECTS.length];
   return {
     goal: { ...goal, raised: Math.round((goal.target * (20 + (artistId % 55))) / 100) },
     supporters: 12 + (artistId % 140),
-    /** Different listeners this month, out of the DOUBLE_AT that double the artist's royalties. */
+    /** Fictional count toward the monthly listener threshold. */
     listeners: 180 + (artistId % 300),
-    history: [PAST[artistId % PAST.length], PAST[(artistId + 1) % PAST.length]],
+    history,
   };
 }
 

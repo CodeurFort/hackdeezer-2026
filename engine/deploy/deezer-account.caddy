@@ -1,12 +1,14 @@
 # Include inside the existing abracadabra.whimbean.com site, before its default handler.
-# Keep this engine on loopback. Do not send the callback query to proxy access logs.
-@deezerAccount path /deezer/callback /deezer/compte /deezer/compte/connexion-mobile /deezer/compte/mobile /deezer/compte/playlist /deezer/compte/deconnexion /deezer/longue-vue /deezer/longue-vue/*
-log_skip @deezerAccount
+# Keep this engine on loopback and access logging off on this site (OAuth callback).
+@deezerAccount {
+	host abracadabra.whimbean.com
+	path /deezer/callback /deezer/account /deezer/account/mobile/login /deezer/account/mobile /deezer/account/playlist /deezer/account/logout /deezer/spyglass /deezer/spyglass/* /deezer/compte /deezer/compte/connexion-mobile /deezer/compte/mobile /deezer/compte/playlist /deezer/compte/deconnexion /deezer/longue-vue /deezer/longue-vue/*
+}
 handle @deezerAccount {
 	uri strip_prefix /deezer
 	request_body {
 		max_size 16KB
 	}
 	header Cache-Control "no-store"
-	reverse_proxy 127.0.0.1:8787
+	reverse_proxy 127.0.0.1:8788
 }

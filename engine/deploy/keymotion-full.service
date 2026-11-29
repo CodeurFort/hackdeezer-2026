@@ -1,0 +1,30 @@
+[Unit]
+Description=Keymotion full recommendation engine (demo)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=keymotion-full
+WorkingDirectory=/opt/keymotion/full/current
+EnvironmentFile=-/etc/keymotion-full.env
+Environment=KEYMOTION_CACHE=/var/lib/keymotion-full
+Environment=XDG_CACHE_HOME=/var/lib/keymotion-full/models
+Environment=NUMBA_CPU_NAME=generic
+Environment=NUMBA_CACHE_DIR=/var/lib/keymotion-full/numba
+Environment=KEYMOTION_PROCESSUS=1
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=OMP_NUM_THREADS=2
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/keymotion/engine/.venv/bin/python -m keymotion.serveur --bind 127.0.0.1 --port 8788 --public-demo
+Restart=on-failure
+RestartSec=3
+MemoryMax=1700M
+CPUQuota=200%
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

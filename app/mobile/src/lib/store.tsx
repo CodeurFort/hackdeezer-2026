@@ -7,8 +7,8 @@ import { AppState, Platform } from 'react-native';
 import { getTrack, type Track } from './deezer';
 import { learnedWeights, newListen, QUICK_EXIT_S, weightsKey, type Listen, type Weights } from './learning';
 import { DEFAULT_LOOK, validLook, type Look } from './mascot';
-import { recommendMix, warm, type VeinTrait } from './recommend';
-import { ARTIST_GOAL_LINE, canSpeakArtistGoal, showArtistGoal, type Play } from './signals';
+import { recommendMix, warm, type MixStat, type VeinTrait } from './recommend';
+import { ARTIST_GOAL_LINE, canSpeakArtistGoal, type Play } from './signals';
 import type { Support } from './verynext';
 import { playBass, prepare, say, stopSpeaking } from './voice';
 
@@ -20,7 +20,7 @@ export const MAX_PICKS = 3;
 type Saved = {
   picks: Track[];
   /** A generated mix and the picks it was generated from, with the engine's pool to draw other emerging artists from and the listener's vein. */
-  playlist: { seeds: Track[]; tracks: Track[]; pool?: Track[]; veine?: VeinTrait[] } | null;
+  playlist: { seeds: Track[]; tracks: Track[]; pool?: Track[]; veine?: VeinTrait[]; stats?: MixStat[]; artistGoalSpoken?: true } | null;
   liked: Record<number, true>;
   plays: Record<number, Play>;
   supports: Record<number, Support & { name: string }>;
@@ -35,7 +35,7 @@ const STORAGE_KEY = 'store-v1';
 
 type Store = Saved & {
   togglePick: (t: Track) => void;
-  setPlaylist: (p: NonNullable<Saved['playlist']>) => void;
+  setPlaylist: (p: NonNullable<Saved['playlist']>, sameMix?: boolean) => void;
   toggleLike: (t: Track) => void;
   toggleKeep: (t: Track) => void;
   rememberExport: (key: string, link: string) => void;
@@ -46,6 +46,7 @@ type Store = Saved & {
   current: Track | null;
   playing: boolean;
   promo: { track: Track; text: string } | null;
+  dismissPromo: () => void;
   play: (t: Track, queue?: Track[], mix?: boolean) => void;
   /** The chapter card isn't a song and must not show the previous song in the mini-player. */
   pauseForChapter: () => void;
@@ -86,11 +87,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [hearing, setHearing] = useState<Store['hearing']>(null);
   const player = useRef<AudioPlayer | null>(null);
   const queue = useRef<Track[]>([]);
+  const goal = useRef<{ trackId: number; stop: () => void } | null>(null);
   // What the audio callbacks need to read. `turn` grows each time something new starts, so a slow step can tell it was overtaken.
-  const live = useRef({ saved, current: null as Track | null, turn: 0, finished: 0, loaded: false, heard: 0, mix: false, promoHeard: false });
+  const live = useRef({ saved, current: null as Track | null, turn: 0, finished: 0, loaded: false, heard: 0, mix: false });
 
   useEffect(() => {
-    live.current.saved = saved;
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved)).catch(() => {});
   }, [saved, loaded]);
 
@@ -108,12 +109,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key represents the picks
   }, [picksKey, loaded]);
 
-  // Returns the changed fields, or nothing to leave the state (and the screen) untouched.
-  const patch = (change: (s: Saved) => Partial<Saved> | undefined) =>
-    setSaved((s) => {
-      const delta = change(s);
-      return delta ? { ...s, ...delta } : s;
-    });
+  const mayHearGoal = !!saved.playlist?.tracks.some((t) => t.emerging) && !saved.playlist?.artistGoalSpoken;
+  useEffect(() => {
+    if (mayHearGoal) prepare(ARTIST_GOAL_LINE);
+  }, [mayHearGoal]);
+
+  // The next tap or audio event must see the change even before React commits it to the screen.
+  const patch = (change: (s: Saved) => Partial<Saved> | undefined) => {
+    const s = live.current.saved;
+    const delta = change(s);
+    if (delta) setSaved(live.current.saved = { ...s, ...delta });
+  };
 
   const note = (t: Track, change: (l: Listen) => Partial<Listen>) => patch((s) => {
     const was = s.listens[t.id] ?? newListen();
@@ -129,6 +135,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const dismissPromo = () => goal.current?.stop();
+
+  const narrateLike = (track: Track, p: AudioPlayer) => {
+    const volume = p.volume;
+    const turn = live.current.turn;
+    let ducked = false;
+    const clip = say(ARTIST_GOAL_LINE, {
+      startWithin: 1200,
+      endWithin: 4500,
+      onStart: () => {
+        if (goal.current !== cue || turn !== live.current.turn || !p.playing) return cue.stop();
+        p.volume = volume * 0.25;
+        ducked = true;
+        patch(({ playlist }) => playlist ? { playlist: { ...playlist, artistGoalSpoken: true } } : undefined);
+        setPromo({ track, text: ARTIST_GOAL_LINE });
+      },
+    });
+    const clear = () => {
+      if (goal.current !== cue) return;
+      goal.current = null;
+      if (ducked) p.volume = volume;
+      setPromo(null);
+    };
+    const cue = { trackId: track.id, stop: () => { clip.stop(); clear(); } };
+    goal.current = cue;
+    void clip.finished.then(clear, clear);
+  };
+
   // start, afterTrack and neighbour touch only refs and setters, so the audio listener can keep the first render's copies.
   const start = async (t: Track) => {
     const prev = live.current.current;
@@ -138,8 +172,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     live.current.heard = 0;
     const turn = ++live.current.turn;
+    dismissPromo();
     stopSpeaking();
-    setPromo(null);
     setHearing(null);
     live.current.current = t;
     setCurrent(t);
@@ -158,22 +192,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const neighbour = (t: Track, by: number) => queue.current[queue.current.findIndex((x) => x.id === t.id) + by];
 
-  const afterTrack = async (t: Track) => {
-    const s = live.current.saved;
-    if (canSpeakArtistGoal(live.current.mix, live.current.promoHeard, t.emerging, s.liked[t.id], !!s.supports[t.artist.id])) {
-      const turn = live.current.turn;
-      const clip = say(ARTIST_GOAL_LINE, {
-        startWithin: 650,
-        endWithin: 3500,
-        onStart: () => {
-          live.current.promoHeard = true;
-          setPromo({ track: t, text: ARTIST_GOAL_LINE });
-        },
-      });
-      await clip.finished;
-      if (turn !== live.current.turn) return;
-      setPromo(null);
-    }
+  const afterTrack = (t: Track) => {
+    // The cue never advances the queue. A song that ends cuts the cue off and hands off as usual.
+    dismissPromo();
     const next = neighbour(t, 1);
     if (next) start(next);
     else {
@@ -190,8 +211,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const quiet = () => {
     // Neither a pending handoff nor a queued preview-end event may start audio after pausing.
     live.current.finished = ++live.current.turn;
+    dismissPromo();
     stopSpeaking();
-    setPromo(null);
     setHearing(null);
     player.current?.pause();
   };
@@ -207,7 +228,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const s: Saved = { ...EMPTY, ...JSON.parse(raw) };
-        setSaved({ ...s, mascot: validLook(s.mascot) });
+        patch(() => ({ ...s, mascot: validLook(s.mascot) }));
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
@@ -220,10 +241,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPlaying(s.playing);
       const t = live.current.current;
       if (!t || !live.current.loaded) return;
+      if (s.didJustFinish) {
+        // A finish queued for the previous source must not end the replacement.
+        const now = p.currentStatus;
+        if (now.playing || (!now.didJustFinish && !(now.duration > 0 && now.currentTime >= now.duration - 0.25))) return;
+        if (live.current.finished === live.current.turn) return;
+      }
       const before = live.current.heard;
       live.current.heard = Math.max(before, s.currentTime);
       if (s.didJustFinish) {
-        if (live.current.finished === live.current.turn) return; // the end is reported more than once
         live.current.finished = live.current.turn;
         live.current.heard = Math.max(live.current.heard, s.duration || 0);
         settle(t);
@@ -245,8 +271,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const skip: Store['skip'] = (by) => {
-    if (!current) return;
-    const to = neighbour(current, by);
+    const t = live.current.current;
+    if (!t) return;
+    dismissPromo();
+    const to = neighbour(t, by);
     if (to) start(to);
   };
 
@@ -255,7 +283,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!mine) return;
     const turn = ++live.current.turn;
     live.current.finished = turn;
-    setPromo(null);
+    dismissPromo();
     player.current?.pause();
     setHearing('yours');
     await playBass(mine.id);
@@ -274,19 +302,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (s.picks.length < MAX_PICKS) return { picks: [...s.picks, t] };
       });
     },
-    setPlaylist: (playlist) => {
-      live.current.promoHeard = false;
-      patch(() => ({ playlist }));
+    setPlaylist: (playlist, sameMix) => {
+      dismissPromo();
+      patch((s) => ({ playlist: sameMix ? { ...playlist, artistGoalSpoken: s.playlist?.artistGoalSpoken } : playlist }));
     },
     toggleLike: (t) => {
       haptic();
-      patch(({ liked }) => {
-        const { [t.id]: was, ...rest } = liked;
-        return { liked: was ? rest : { ...rest, [t.id]: true } };
-      });
-      if (!saved.liked[t.id]) {
+      const { liked, playlist, supports } = live.current.saved;
+      const { [t.id]: was, ...rest } = liked;
+      patch(() => ({ liked: was ? rest : { ...rest, [t.id]: true } }));
+      if (was) {
+        if (goal.current?.trackId === t.id) dismissPromo();
+      } else {
         warm([t.id]);
-        if (showArtistGoal(t.emerging, true, !!saved.supports[t.artist.id]) && !live.current.promoHeard) prepare(ARTIST_GOAL_LINE);
+        const p = player.current;
+        const now = live.current;
+        const currentInMix = now.mix && now.current?.id === t.id && !!playlist?.tracks.some((x) => x.id === t.id);
+        if (p?.playing && now.loaded && now.finished !== now.turn && !goal.current &&
+          canSpeakArtistGoal(currentInMix, !!playlist?.artistGoalSpoken, t.emerging, true, !!supports[t.artist.id])) narrateLike(t, p);
       }
       note(t, () => ({}));
     },
@@ -302,6 +335,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     forgetEar: () => patch(() => ({ listens: {} })),
     support: (artistId, name, s) => {
       haptic('success');
+      if (goal.current && live.current.current?.artist.id === artistId) dismissPromo();
       patch((p) => ({ supports: { ...p.supports, [artistId]: { ...s, name } } }));
     },
     setMascot: (mascot) => {
@@ -311,6 +345,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     current,
     playing,
     promo,
+    dismissPromo,
     play: (t, q, mix = false) => {
       haptic();
       if (q) queue.current = q;
@@ -326,13 +361,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     togglePlay: () => {
       if (promo) {
-        stopSpeaking();
+        dismissPromo();
       } else if (hearing) {
         live.current.finished = ++live.current.turn;
         stopSpeaking();
         setHearing(null);
       } else if (live.current.loaded) {
-        if (playing) player.current?.pause();
+        if (playing) {
+          dismissPromo();
+          player.current?.pause();
+        }
         else {
           live.current.finished = 0;
           player.current?.play();

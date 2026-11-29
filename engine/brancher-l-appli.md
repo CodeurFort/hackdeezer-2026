@@ -140,7 +140,7 @@ index c84b43c..4f669b7 100644
 1. Sur le Mac qui fait tourner le moteur, lancer `python -m keymotion.serveur` (voir [`README.md`](README.md#lancer)), puis noter son adresse avec `ipconfig getifaddr en0`.
 2. Dans `app/mobile/.env.local` (ignoré par Git) : `EXPO_PUBLIC_ENGINE_URL=http://<adresse du Mac>:8787`.
 3. Relancer Expo en vidant son cache, pour qu'il relise la variable : `npx expo start -c`.
-4. **Contrôle depuis le téléphone** : ouvrir `http://<adresse du Mac>:8787/sante` dans son navigateur. Il doit afficher `{"ok": true, …, "emergent_max": 50000}`. Si la page ne charge pas, le Wi-Fi invité isole sans doute les appareils entre eux : passer par le partage de connexion d'un téléphone, ou lancer la version web sur le Mac du moteur.
+4. **Contrôle depuis le téléphone** : ouvrir `http://<adresse du Mac>:8787/health` dans son navigateur. Il doit afficher `{"ok": true, …, "emergent_max": 50000}`. Si la page ne charge pas, le Wi-Fi invité isole sans doute les appareils entre eux : passer par le partage de connexion d'un téléphone, ou lancer la version web sur le Mac du moteur.
 
 ## Ce qu'on a vu en jouant l'appel de l'appli contre le moteur
 

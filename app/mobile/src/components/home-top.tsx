@@ -1,40 +1,19 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Gradients, Spacing } from '@/constants/theme';
-import { markCallOffered } from '@/lib/mo-call';
 import { MIN_PICKS, useStore } from '@/lib/store';
 
-import { Paths } from './home-parts';
+import { openFromHome, Paths } from './home-parts';
 import { Icon } from './icon';
 import { Mascot } from './mascot';
-import { Fonts, T } from './ui';
+import { T } from './ui';
 
 // The top of the home on a phone: Eugene's Your mix banner, in front (Aurian, 29 November), in the app's flow gradient,
 // with Mo in its corner as the listener dressed him (a tap on him opens his wardrobe). Nothing moves in 3D while the
 // home scrolls: a phone that streams music wants a light home. Talk to Mo sits in the title bar, where it stays in reach
 // as the home scrolls. The browser keeps the web app's opening (home-top.web.tsx).
-
-/** The call with Mo, in the home's title bar. */
-function TalkToMoButton() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Talk to Mo: he helps you choose how to dig"
-      hitSlop={8}
-      onPress={() => {
-        markCallOffered(); // called by the listener: Mo will not ring on top of it
-        router.push('/call');
-      }}
-      style={({ pressed }) => [styles.call, pressed && { opacity: 0.75 }]}>
-      <Icon name="call" size={15} color="#FFFFFF" />
-      <T type="small" style={styles.callText}>
-        Talk to Mo
-      </T>
-    </Pressable>
-  );
-}
 
 /** What the mix holds, said exactly: the listener's own songs, then the artists just starting out. */
 function mixLine(tracks: { emerging?: boolean }[]) {
@@ -48,7 +27,6 @@ export function HomeTop() {
   const ready = !!playlist || picks.length >= MIN_PICKS;
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <TalkToMoButton /> }} />
       {/* Two buttons side by side, not one in the other: the banner opens the mix, Mo in its corner opens his wardrobe. */}
       <View style={styles.banner}>
         <LinearGradient colors={Gradients.flow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fill}>
@@ -57,7 +35,7 @@ export function HomeTop() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={playlist ? `Open your mix. ${mixLine(playlist.tracks)}` : 'Build your mix on the Treasure map'}
-            onPress={() => router.push(ready ? '/mix' : '/map')}
+            onPress={() => openFromHome(ready ? '/mix' : '/map')}
             style={({ pressed }) => [StyleSheet.absoluteFill, pressed && styles.pressed]}
           />
           <View pointerEvents="none" style={styles.words}>
@@ -87,6 +65,4 @@ const styles = StyleSheet.create({
   mo: { position: 'absolute', right: Spacing.two, top: Spacing.one, width: 124, height: 124, zIndex: 2, elevation: 2 },
   onGradient: { color: '#FFFFFF' },
   line: { opacity: 0.94 },
-  call: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: '#A238FF' },
-  callText: { color: '#FFFFFF', fontFamily: Fonts.strong },
 });

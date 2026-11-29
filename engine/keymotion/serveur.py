@@ -3,35 +3,35 @@
     python -m keymotion.serveur              # http://localhost:8787
     python -m keymotion.serveur --base 100   # analyse les 100 premiers titres du classement Deezer, puis quitte
 
-GET  /sante
-POST /squelette    {"ids": [3135556]}                       → le squelette de chaque titre
+GET  /health
+POST /analysis     {"ids": [3135556]}                       → le squelette de chaque titre
 POST /playlist     {"seeds": [ids], "commande": "garde cette basse, plus lent", "poids": {"rythme": 0.75, "basse": 0.25}}
                    → la veine et 5 titres : 3 que tu aimes + 2 d'artistes émergents, avec leurs raisons
                    (poids : facultatif ; une couche absente vaut 0 ; sans poids, chaque couche compte autant ;
                     n_emergents : 2 par défaut, de 1 à 10, classés du plus proche au moins proche ;
-                    budget_s : facultatif, n'attendre les analyses des candidats que ce nombre de secondes)
-POST /prechauffer  {"ids": [ids]}                            → répond tout de suite ; en arrière-plan, analyse ces titres
+                    budget_s : 8 par défaut, attente maximale des analyses des candidats ; stats : valeurs mesurées des seeds)
+POST /warmup       {"ids": [ids]}                            → répond tout de suite ; en arrière-plan, analyse ces titres
                    et les candidats émergents de leurs artistes : le mix ou l'exploration qui suit les trouve prêts
-POST /test-ecoute  {"seeds": [ids]}                          → des paires pour le test d'écoute
-POST /retour       {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
-POST /similarites  {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
-POST /grappes      {"ids": [ids], "seuil": 0.9}               → les veines de ces titres : familles qui se ressemblent,
+POST /listening-test {"seeds": [ids]}                        → des paires pour le test d'écoute
+POST /feedback     {"personne", "trait", "avec", "sans", "garde", "seeds", "similarites"} → note un essai du test
+POST /similarities {"seeds": [ids], "ids": [ids], "poids": {...}}  → la ressemblance de titres avec ces favoris
+POST /clusters     {"ids": [ids], "seuil": 0.9}               → les veines de ces titres : familles qui se ressemblent,
                    avec leur trio, leurs traits communs et un nom (la Spyglass s'en sert sur les favoris)
-GET  /retours                                                → le bilan du test d'écoute
-GET  /voix?texte=…                                         → la phrase dite par Gradium (WAV), pour présenter un artiste
-GET  /artiste/<id>                                           → l'artiste (fans, photo) et ses 5 titres les plus écoutés, pour Verynext
-GET  /mo/appel                                               → Mo au téléphone : l'adresse signée d'une conversation avec l'agent vocal (ElevenLabs)
-GET  /compte                                                 → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
-GET  /compte/connexion  puis  GET /callback                  → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
+GET  /feedback                                              → le bilan du test d'écoute
+GET  /voice?text=…                                           → la phrase dite par Gradium (WAV), pour présenter un artiste
+GET  /artists/<id>                                          → l'artiste (fans, photo) et ses 5 titres les plus écoutés, pour Verynext
+GET  /mo/call                                               → Mo au téléphone : l'adresse signée d'une conversation avec l'agent vocal (ElevenLabs)
+GET  /account                                               → la Spyglass : le moteur est-il configuré, l'auditeur connecté ?
+GET  /account/login  puis  GET /callback                    → la connexion Deezer (PKCE), par le serveur de Vite sur le port 3000
                    (?retour=keymotion://… ou http://localhost:8081/… : l'appli mobile récupère sa session dans l'adresse,
                     puis l'envoie dans l'en-tête X-Keymotion-Session au lieu du cookie)
-POST /longue-vue   {"n_emergents": 5, "langue": "en", "veine": 0} → lance la Spyglass sur les favoris ; GET /longue-vue/<id> la suit
+POST /spyglass     {"n_emergents": 5, "langue": "en", "veine": 0} → lance la Spyglass sur les favoris ; GET /spyglass/<id> la suit
                    (veine : facultatif, le numéro de la veine à creuser ; sinon une veine tirée au sort, les grandes plus souvent)
-POST /compte/playlist {"titre": "…", "description": "…", "ids": [ids]} → écrit la playlist dans le compte Deezer connecté
+POST /account/playlist {"titre": "…", "description": "…", "ids": [ids]} → écrit la playlist dans le compte Deezer connecté
                    (titres dans l'ordre donné ; chaque appel crée une nouvelle playlist) → {"id", "lien"}
-GET  /donnees                                                → le résumé du jeu de données
-GET  /donnees/trait?nom=basse_descend&emergents=1            → les morceaux qui ont ce trait
-GET  /recherche?q=…                                          → la recherche Deezer (pour la page du test)
+GET  /dataset                                               → le résumé du jeu de données
+GET  /dataset/trait?nom=basse_descend&emergents=1             → les morceaux qui ont ce trait
+GET  /search?q=…                                            → la recherche Deezer (pour la page du test)
 GET  /test                                                   → la page du test d'écoute
 """
 import argparse
@@ -53,6 +53,7 @@ from .squelette import LANGUES
 # 50 000 fans sur Deezer : à 100 000, Kacey Musgraves (81 981) et Lainey Wilson (58 498) passaient pour émergentes.
 EMERGENT_MAX = int(os.environ.get("KEYMOTION_EMERGENT_MAX", "50000"))
 N_CANDIDATS = int(os.environ.get("KEYMOTION_CANDIDATS", "16"))
+PLAYLIST_BUDGET_S = 8
 # Les appels à Deezer en parallèle : chacun attend surtout le réseau, et deezer.appel garde le rythme de 8 par seconde.
 # Ne jamais l'appeler depuis une de ses propres tâches : elle attendrait une place qu'elle occupe.
 _reseau = ThreadPoolExecutor(8)
@@ -167,6 +168,13 @@ def _seeds(ids):
     return dedoublonner(list(_reseau.map(deezer.titre, [int(i) for i in ids])))
 
 
+def _ids(ids, nom, maximum):
+    if (not isinstance(ids, list) or not 1 <= len(ids) <= maximum
+            or not all(type(i) is int and i > 0 for i in ids)):
+        raise ValueError(f"{nom} : une liste de 1 à {maximum} identifiants de titres Deezer")
+    return ids
+
+
 def route_squelette(corps):
     return {"morceaux": cache.squelettes([deezer.titre(int(i)) for i in corps.get("ids", [])])}
 
@@ -190,11 +198,19 @@ def route_playlist(corps):
             _playlists[cle] = (maintenant, calcul)
     if a_moi:
         try:
-            calcul.set_result(calculer_playlist(corps))
+            resultat = calculer_playlist(corps)
         except Exception as e:  # une erreur ne se garde pas : la demande suivante recommence
             with _verrou_playlists:
-                _playlists.pop(cle, None)
+                if _playlists.get(cle, (None, None))[1] is calcul:
+                    del _playlists[cle]
             calcul.set_exception(e)
+        else:
+            if not any(t.get("emerging") for t in resultat["tracks"]):
+                # Les candidats peuvent encore finir : la même demande doit pouvoir les retrouver.
+                with _verrou_playlists:
+                    if _playlists.get(cle, (None, None))[1] is calcul:
+                        del _playlists[cle]
+            calcul.set_result(resultat)
     return calcul.result()
 
 
@@ -205,10 +221,12 @@ def calculer_playlist(corps):
     # au moins proche, pour en tirer 2 au sort et varier la playlist sans sortir de la veine. Vérifié lui aussi avant Deezer.
     n_emergents = max(1, min(int(corps.get("n_emergents", 2)), 10))
     langue = _langue(corps)
-    budget = corps.get("budget_s")  # l'Exploration : mieux vaut un mix un peu moins fouillé tout de suite
-    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float)) or not 1 <= budget <= 60):
+    budget = corps.get("budget_s")
+    if budget is None:
+        budget = PLAYLIST_BUDGET_S
+    if isinstance(budget, bool) or not isinstance(budget, (int, float)) or not 1 <= budget <= 60:
         raise ValueError("budget_s : un nombre de secondes entre 1 et 60")
-    return composer(_seeds(corps.get("seeds")), corps, n_emergents, langue, debut, budget=budget)
+    return composer(_seeds(_ids(corps.get("seeds"), "seeds", 3)), corps, n_emergents, langue, debut, budget=budget)
 
 
 def _prechauffer_titres(ids):
@@ -225,11 +243,9 @@ def _prechauffer_titres(ids):
 
 def route_prechauffer(corps):
     """Dès qu'un titre est choisi, aimé ou ajouté : le travail commence avant même « Start the mix »."""
-    ids = corps.get("ids")
-    if not isinstance(ids, list) or not ids or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
-        raise ValueError("ids : une liste d'identifiants de titres Deezer")
-    threading.Thread(target=_prechauffer_titres, args=(ids[:40],), daemon=True).start()
-    return {"lance": len(ids[:40])}
+    ids = _ids(corps.get("ids"), "ids", 40)
+    threading.Thread(target=_prechauffer_titres, args=(ids,), daemon=True).start()
+    return {"lance": len(ids)}
 
 
 def au_plus_un_deja_aime(candidats, aimes):
@@ -245,30 +261,30 @@ def au_plus_un_deja_aime(candidats, aimes):
     return garde
 
 
-def composer(titres, corps, n_emergents, langue, debut, budget=None, aimes=None):
+def composer(titres, corps, n_emergents, langue, debut, budget, aimes=None):
     """La playlist 3 + n à partir de titres Deezer déjà choisis ; les favoris de la Spyglass passent aussi par ici.
-    Avec un `budget` (la Spyglass), on n'attend les candidats que ce nombre de secondes, s'il y en a assez de prêts.
+    Le mix garde ce qui est prêt à la fin du budget ; la Spyglass attend plus si son lot est trop petit.
     `aimes` : les titres que l'auditeur aime déjà (ses favoris Deezer) ; au plus un d'entre eux peut être proposé."""
-    cache.lancer(titres)  # les titres choisis s'analysent pendant qu'on cherche les candidats
+    futurs_seeds = cache.lancer(titres)  # les titres choisis s'analysent pendant qu'on cherche les candidats
     candidats, _ = candidats_emergents(titres)
-    if budget is None:
-        sq = cache.squelettes(titres + candidats)
-    else:
-        sq = cache.squelettes(titres)
-        sq.update(attendre(cache.lancer(candidats), budget, min(len(candidats), n_emergents + 2)))
-    seeds = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
+    seeds = [f.result() for f in futurs_seeds.values()]
+    seeds = [s for s in seeds if "erreur" not in s]
+    minimum = min(len(candidats), n_emergents + 2) if aimes is not None else 0
+    sq = attendre(cache.lancer(candidats), budget, minimum) if seeds else {}
     cands = [sq[t["id"]] for t in candidats if "erreur" not in sq.get(t["id"], {"erreur": True})]
     if aimes:
         cands = au_plus_un_deja_aime(cands, aimes)
     reglages = corps.get("reglages") or (veine.lire_commande(corps["commande"]) if corps.get("commande") else {})
-    res = veine.playlist(seeds, cands, base(), reglages, langue=langue, poids=corps.get("poids"), n_emergents=n_emergents)
+    reference = base()
+    res = veine.playlist(seeds, cands, reference, reglages, langue=langue, poids=corps.get("poids"), n_emergents=n_emergents)
     par_id = {t["id"]: t for t in titres + candidats}
     tracks = [{**par_id[a["id"]], "emerging": False, "raisons": [], "score": a["score"], "similarites": a["similarites"]}
               for a in res["aimes"]]
     tracks += [{**par_id[e["id"]], "emerging": True, "raisons": e["raisons"], "score": e["score"],
                 "similarites": e["similarites"]} for e in res["emergents"]]
     return {"veine": res["veine"], "profil": res["profil"], "poids": res["poids"], "reglages": res["reglages"], "tracks": tracks,
-            "candidats_analyses": len(cands), "base": len(base()), "duree_s": round(time.monotonic() - debut, 1)}
+            **({"stats": res["stats"]} if res.get("stats") else {}),
+            "candidats_analyses": len(cands), "base": len(reference), "duree_s": round(time.monotonic() - debut, 1)}
 
 
 def route_grappes(corps):
@@ -277,7 +293,7 @@ def route_grappes(corps):
     seuil = corps.get("seuil")  # facultatif : sans lui, le seuil est trouvé pour ces titres (grappes.seuil_auto)
     if seuil is not None and (isinstance(seuil, bool) or not isinstance(seuil, (int, float)) or not 0 <= seuil <= 1):
         raise ValueError("seuil : un nombre entre 0 et 1")
-    titres = [t for t in _seeds(corps.get("ids")) if t.get("preview")]
+    titres = [t for t in _seeds(_ids(corps.get("ids"), "ids", 40)) if t.get("preview")]
     sq = cache.squelettes(titres)
     mesures = [sq[t["id"]] for t in titres if "erreur" not in sq[t["id"]]]
     r = grappes.grappes(mesures, base(), seuil, langue)
@@ -347,8 +363,10 @@ def attendre(futurs, budget, minimum, suivre=None):
         bons = sum("erreur" not in s for s in prets.values())
         maintenant = time.monotonic()
         if maintenant >= fin and bons >= minimum:
-            break
-        finis, reste = attente(reste, timeout=None if maintenant >= fin else fin - maintenant, return_when=FIRST_COMPLETED)
+            finis = {f for f in reste if f.done()}
+            reste = set()
+        else:
+            finis, reste = attente(reste, timeout=None if maintenant >= fin else fin - maintenant, return_when=FIRST_COMPLETED)
         for f in finis:
             prets[ids[f]] = f.result()
         if finis and suivre:
@@ -471,12 +489,21 @@ def route_playlist_deezer(corps, id_session):
 
 
 # Les routes qui ont besoin de la session du navigateur (le cookie posé à la connexion Deezer).
-ROUTES_COMPTE = {"/longue-vue": route_longue_vue, "/compte/deconnexion": route_deconnexion,
-                 "/compte/playlist": route_playlist_deezer}
+ROUTES_COMPTE = {"/spyglass": route_longue_vue, "/account/logout": route_deconnexion,
+                 "/account/playlist": route_playlist_deezer}
 
-ROUTES = {"/squelette": route_squelette, "/playlist": route_playlist, "/test-ecoute": route_test, "/retour": route_retour,
-          "/similarites": route_similarites, "/grappes": route_grappes,
-          "/prechauffer": route_prechauffer}
+ROUTES = {"/analysis": route_squelette, "/playlist": route_playlist, "/listening-test": route_test, "/feedback": route_retour,
+          "/similarities": route_similarites, "/clusters": route_grappes, "/warmup": route_prechauffer}
+
+# Installed clients still use these paths. Dispatch directly so methods, bodies and sessions survive.
+LEGACY_ROUTES = {
+    "/sante": "/health", "/squelette": "/analysis", "/prechauffer": "/warmup", "/test-ecoute": "/listening-test",
+    "/similarites": "/similarities", "/grappes": "/clusters",
+    "/recherche": "/search", "/donnees": "/dataset", "/donnees/trait": "/dataset/trait", "/voix": "/voice",
+    "/mo/appel": "/mo/call", "/compte": "/account", "/compte/connexion": "/account/login",
+    "/compte/connexion-mobile": "/account/mobile/login", "/compte/mobile": "/account/mobile",
+    "/compte/deconnexion": "/account/logout", "/compte/playlist": "/account/playlist", "/longue-vue": "/spyglass",
+}
 
 
 class Api(BaseHTTPRequestHandler):
@@ -560,52 +587,57 @@ class Api(BaseHTTPRequestHandler):
     def _get(self):
         url = urllib.parse.urlsplit(self.path)
         q = dict(urllib.parse.parse_qsl(url.query))
-        if url.path == "/test":
+        path = "/feedback" if url.path == "/retours" else LEGACY_ROUTES.get(url.path, url.path)
+        for prefix, nouveau in (("/artiste/", "/artists/"), ("/longue-vue/", "/spyglass/")):
+            if path.startswith(prefix):
+                path = nouveau + path[len(prefix):]
+                break
+        if path == "/test":
             self._page(PAGE_TEST)
-        elif url.path == "/recherche" and q.get("q"):
+        elif path == "/search" and q.get("q"):
             try:
                 self._repondre(200, {"titres": deezer.appel("/search", q=q["q"][:100], limit=12).get("data", [])})
             except deezer.ErreurDeezer as e:
                 self._repondre(502, {"erreur": str(e)})
-        elif url.path == "/sante":
+        elif path == "/health":
             self._repondre(200, {"ok": True, "base": len(base()), "emergent_max": EMERGENT_MAX, "voix": voix.configuree()})
-        elif url.path == "/donnees":
+        elif path == "/dataset":
             self._repondre(200, donnees.resume())
-        elif url.path == "/donnees/trait" and q.get("nom"):
+        elif path == "/dataset/trait" and q.get("nom"):
             self._repondre(200, {"morceaux": donnees.morceaux_avec(q["nom"], EMERGENT_MAX if q.get("emergents") else None)})
-        elif url.path == "/retours":
+        elif path == "/feedback":
             self._repondre(200, donnees.bilan_retours())
-        elif url.path.startswith("/artiste/") and url.path.rsplit("/", 1)[1].isdigit():
-            id_artiste = int(url.path.rsplit("/", 1)[1])
+        elif path.startswith("/artists/") and path.rsplit("/", 1)[1].isdigit():
+            id_artiste = int(path.rsplit("/", 1)[1])
             try:
                 a = deezer.appel(f"/artist/{id_artiste}")
                 titres = [t for t in deezer.top(id_artiste, 5) if t.get("preview")]
                 self._repondre(200, {"artiste": {k: a.get(k) for k in ("id", "name", "picture_xl", "picture_big", "nb_fan")}, "titres": titres})
             except deezer.ErreurDeezer as e:
                 self._repondre(502, {"erreur": str(e)})
-        elif url.path == "/voix":
+        elif path == "/voice":
             try:
-                self._son(voix.dire(q.get("texte", "")))
+                self._son(voix.dire(q.get("text", q.get("texte", ""))))
             except ValueError as e:
                 self._repondre(400, {"erreur": str(e)})
             except voix.ErreurVoix as e:
                 self._repondre(502 if voix.configuree() else 503, {"erreur": str(e)})
-        elif url.path == "/mo/appel":
+        elif path == "/mo/call":
             # Mo au téléphone : une adresse signée pour une conversation, la clé ElevenLabs reste ici.
             try:
                 self._repondre(200, mo.url_signee())
             except mo.ErreurMo as e:
                 self._repondre(502 if mo.configure() else 503, {"erreur": str(e)})
-        elif url.path == "/compte":
+        elif path == "/account":
             self._repondre(200, {"configure": compte.configure(), "connecte": compte.connecte(self._id_session()),
                                  "mobile": bool(compte.redirect_mobile())})
-        elif url.path == "/compte/connexion-mobile":
+        elif path == "/account/mobile/login":
             try:
                 id_session, adresse = compte.url_connexion(None, compte.RETOUR_MOBILE, q.get("defi", ""))
                 self._rediriger(adresse, id_session)
             except compte.ErreurCompte:
                 self._rediriger(compte.RETOUR_MOBILE + "?error=unavailable")
-        elif url.path == "/compte/connexion":
+        elif path == "/account/login":
             try:
                 id_session, adresse = compte.url_connexion(self._id_session(), q.get("retour"))
                 self._rediriger(adresse, id_session)
@@ -622,8 +654,8 @@ class Api(BaseHTTPRequestHandler):
             except compte.ErreurCompte as e:
                 self._rediriger(compte.RETOUR_MOBILE + "?error=denied" if compte.retour_mobile_en_attente(self._id_session())
                                 else "/spyglass?erreur=" + urllib.parse.quote(str(e)))
-        elif url.path.startswith("/longue-vue/"):
-            f = _fouilles.get(url.path.rsplit("/", 1)[1])
+        elif path.startswith("/spyglass/"):
+            f = _fouilles.get(path.rsplit("/", 1)[1])
             if not f or f["session"] != self._id_session():
                 self._repondre(404, {"erreur": "fouille inconnue"})
             else:
@@ -632,8 +664,9 @@ class Api(BaseHTTPRequestHandler):
             self._repondre(404, {"erreur": "route inconnue"})
 
     def _post(self):
-        route, route_compte = ROUTES.get(self.path), ROUTES_COMPTE.get(self.path)
-        mobile = self.path == "/compte/mobile"
+        path = "/feedback" if self.path == "/retour" else LEGACY_ROUTES.get(self.path, self.path)
+        route, route_compte = ROUTES.get(path), ROUTES_COMPTE.get(path)
+        mobile = path == "/account/mobile"
         if not route and not route_compte and not mobile:
             return self._repondre(404, {"erreur": "route inconnue"})
         try:
@@ -641,9 +674,9 @@ class Api(BaseHTTPRequestHandler):
             if mobile and not 0 < longueur <= 1024:
                 return self._repondre(400, {"erreur": "demande mobile invalide"})
             corps = json.loads(self.rfile.read(longueur) or b"{}")
+            if not isinstance(corps, dict):
+                return self._repondre(400, {"erreur": "le corps doit être un objet JSON"})
             if mobile:
-                if not isinstance(corps, dict):
-                    return self._repondre(400, {"erreur": "demande mobile invalide"})
                 return self._repondre(200, compte.session_mobile(corps.get("code"), corps.get("verificateur")))
             self._repondre(200, route(corps) if route else route_compte(corps, self._id_session()))
         except compte.ErreurCompte as e:
@@ -657,11 +690,19 @@ class Api(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--port", type=int, default=8787)
+    a.add_argument("--bind", default="0.0.0.0")
+    a.add_argument("--public-demo", action="store_true", help="enable the VPS demo route and request limits")
     a.add_argument("--base", type=int, help="analyse les N premiers titres du classement Deezer pour la base, puis quitte")
     args = a.parse_args()
     if args.base:
         print(f"base : {construire_base(args.base)} titres analysés")
     else:
         print(f"{donnees.recalculer()} morceaux du jeu de données remis aux règles du moment")
-        print(f"Moteur Keymotion sur http://localhost:{args.port} (base : {len(base())} titres)")
-        ThreadingHTTPServer(("0.0.0.0", args.port), Api).serve_forever()
+        print(f"Moteur Keymotion sur http://{args.bind}:{args.port} (base : {len(base())} titres)")
+        if args.public_demo:
+            from .public_demo import public_api
+
+            handler = public_api(Api)
+        else:
+            handler = Api
+        ThreadingHTTPServer((args.bind, args.port), handler).serve_forever()

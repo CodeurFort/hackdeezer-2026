@@ -1,7 +1,7 @@
 """Mo au téléphone : l'agent vocal (ElevenLabs Agents) qui appelle l'auditeur et l'envoie sur un des deux parcours.
 
 La clé ELEVENLABS_API_KEY reste dans le moteur : l'appli ne reçoit qu'une adresse signée, valable pour une seule
-conversation (GET /mo/appel). L'agent est privé (`enable_auth`) et s'installe une fois, puis se met à jour :
+conversation (GET /mo/call). L'agent est privé (`enable_auth`) et s'installe une fois, puis se met à jour :
 
     python -m keymotion.mo --installer --env ../prive/ia.env
 

@@ -1,7 +1,9 @@
 """Tests de la logique du moteur, sans audio : python -m unittest discover -s tests"""
 import io
 import json
+import time
 import unittest
+from concurrent.futures import Future
 from pathlib import Path
 from unittest import mock
 
@@ -421,9 +423,9 @@ class Pannes(unittest.TestCase):
             with mock.patch.dict(sv.ROUTES, {"/boum": boum}):
                 self.assertEqual(demander("POST", "/boum")[0], 500)
             with mock.patch.object(sv.deezer, "appel", boum):
-                self.assertEqual(demander("GET", "/recherche?q=x")[0], 500)
+                self.assertEqual(demander("GET", "/search?q=x")[0], 500)
             with mock.patch.object(sv.deezer, "appel", side_effect=sv.deezer.ErreurDeezer("/artist/1 : Deezer ne répond pas")):
-                statut, corps = demander("GET", "/artiste/1")
+                statut, corps = demander("GET", "/artists/1")
                 self.assertEqual((statut, "Deezer ne répond pas" in corps["erreur"]), (502, True))
 
 
@@ -518,7 +520,7 @@ class NombreDEmergents(unittest.TestCase):
 
         with mock.patch.object(sv, "_seeds", lambda ids: []), \
                 mock.patch.object(sv, "candidats_emergents", lambda titres: ([], {})), \
-                mock.patch.object(sv.cache, "squelettes", lambda titres: {}), \
+                mock.patch.object(sv.cache, "lancer", lambda titres: {}), \
                 mock.patch.object(sv, "base", lambda: []), \
                 mock.patch.object(sv.veine, "playlist", playlist):
             for n in (None, 0, 5, 50):
@@ -528,6 +530,88 @@ class NombreDEmergents(unittest.TestCase):
             for mauvais in ("beaucoup", None, [3]):
                 with self.assertRaises((ValueError, TypeError)):
                     sv.route_playlist({"seeds": [1], "n_emergents": mauvais})
+
+    def test_refuse_les_ids_invalides_avant_deezer(self):
+        with mock.patch.object(sv, "_seeds", side_effect=AssertionError("Deezer appelé avant la vérification")):
+            for route, cle, limite in ((sv.calculer_playlist, "seeds", 3), (sv.route_grappes, "ids", 40),
+                                       (sv.route_prechauffer, "ids", 40)):
+                for ids in ("123", [], [True], [0], ["1"], list(range(1, limite + 2))):
+                    with self.subTest(route=route.__name__, ids=ids), self.assertRaisesRegex(ValueError, cle):
+                        route({cle: ids})
+
+
+class MixRapide(unittest.TestCase):
+    def test_candidat_non_pret_ou_en_erreur_non_classe_et_stats_de_seeds_uniquement(self):
+        def fiche(i):
+            return {"id": i, "title": str(i), "preview": "x", "artist": {"id": i, "name": str(i)}}
+
+        def pret(s):
+            f = Future()
+            f.set_result(s)
+            return f
+
+        seed = faux(1, [], tempo=80, basse={"conjoints": 0.75})
+        seed["gamme"] = {"mode": "mineur"}
+        seed["harmonie"] = {"rythme_harmonique": 4}
+        lent = Future()
+        futurs = {1: pret(seed), 2: pret({"id": 2, "erreur": "x"}),
+                  10: pret(faux(10, [], tempo=180)), 11: lent, 12: pret({"id": 12, "erreur": "x"})}
+        candidats = [fiche(i) for i in (10, 11, 12)]
+        with mock.patch.object(sv, "candidats_emergents", return_value=(candidats, {})), \
+                mock.patch.object(sv.cache, "lancer", side_effect=lambda ts: {t["id"]: futurs[t["id"]] for t in ts}), \
+                mock.patch.object(sv, "base", return_value=[]):
+            r = sv.composer([fiche(1), fiche(2)], {"poids": {"tempo": 1}},
+                            5, "en", time.monotonic(), budget=0)
+        self.assertFalse(lent.done())
+        self.assertEqual([(t["id"], t["emerging"]) for t in r["tracks"]], [(1, False), (10, True)])
+        self.assertEqual(r["candidats_analyses"], 1)
+        self.assertEqual(r["stats"], [
+            {"layer": "scale", "label": "Scale", "detail": "Minor"},
+            {"layer": "chords", "label": "Chords", "detail": "Change every 4 beats (typical)"},
+            {"layer": "bass", "label": "Bass", "detail": "75% small steps between bass notes (typical)"},
+            {"layer": "rhythm", "label": "Rhythm", "detail": "30% offbeat hits (typical)"},
+            {"layer": "tempo", "label": "Tempo", "detail": "Slow · 80 BPM (counted)"},
+        ])
+
+    def test_par_defaut_le_mix_utilise_le_budget_candidats(self):
+        with mock.patch.object(sv, "_seeds", return_value=[]), mock.patch.object(sv, "composer") as composer:
+            sv.calculer_playlist({"seeds": [1]})
+        self.assertEqual(composer.call_args.kwargs["budget"], 8)
+
+
+class CheminsApi(unittest.TestCase):
+    def requete(self, method, path, body=None, session=""):
+        api = object.__new__(sv.Api)
+        api.path = path
+        contenu = json.dumps(body).encode() if body is not None else b""
+        api.rfile = io.BytesIO(contenu)
+        api.headers = {"X-Keymotion-Session": session, "Content-Length": str(len(contenu))}
+        api._repondre = mock.Mock()
+        api._son = mock.Mock()
+        getattr(api, f"do_{method}")()
+        return api
+
+    def test_voix_et_alias_preservent_le_texte_decode(self):
+        with mock.patch.object(sv.voix, "dire", return_value=b"WAV") as dire:
+            for path in ("/voice?text=Mo%20%26%20Co", "/voix?texte=Mo%20%26%20Co"):
+                self.requete("GET", path)._son.assert_called_once_with(b"WAV")
+                dire.assert_called_with("Mo & Co")
+
+    def test_alias_post_conserve_session_et_corps(self):
+        corps = {"ids": [1], "titre": "Mix"}
+        route = mock.Mock(return_value={"id": "42"})
+        with mock.patch.dict(sv.ROUTES_COMPTE, {"/account/playlist": route}):
+            for path in ("/account/playlist", "/compte/playlist"):
+                self.requete("POST", path, corps, "session")._repondre.assert_called_once_with(200, {"id": "42"})
+                route.assert_called_with(corps, "session")
+
+    def test_alias_spyglass_reste_prive(self):
+        with mock.patch.dict(sv._fouilles, {"id": {"session": "session", "etape": "veine"}}):
+            for path in ("/spyglass/id", "/longue-vue/id"):
+                self.requete("GET", path, session="session")._repondre.assert_called_once_with(200, {"etape": "veine"})
+                self.assertEqual(self.requete("GET", path)._repondre.call_args.args[0], 404)
+        self.assertEqual(self.requete("GET", "/retour")._repondre.call_args.args[0], 404)
+        self.assertEqual(self.requete("POST", "/retours", {})._repondre.call_args.args[0], 404)
 
 
 

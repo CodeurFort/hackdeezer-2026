@@ -72,7 +72,7 @@ Mo's scenes are in `mobile/assets/mo/` (5 s loops, H.264 720 px, and their first
 - **Expo Go, now, with no account at all**: on the same Wi-Fi as this computer, scan the QR code of `npx expo start --lan` with the iPhone's camera (or open `exp://<this computer's IP>:8081`). The dev server's manifest is anonymous (`scopeKey` `@anonymous/…`): neither an Expo login nor an Apple developer account is asked for, only Expo Go from the App Store and the local network permission. If Expo Go asks for an Expo login (it can, to open a published update), take this way: the app talks to the engine at the Mac's Wi-Fi address in both cases. Mo's call works there too; his line needs the phone to reach the internet.
 - **The EAS project**: `@aurianebgy/keymotion` (linked in `app.json`; this Mac has neither the Android SDK, nor a recent JDK, nor Xcode, so builds run in Expo's cloud). Logging in from a shell without prompts: `npx eas-cli login --device --non-interactive`, then `--resume <id> --match <number shown in the browser>`.
 - **Android, an APK to install**: [the APK 1.0.1](https://expo.dev/artifacts/eas/WhX8m_XMaay63uzsIn2zzgF76UurBMc6ntgVDeTLL8A.apk) (29 November: the web view for Mo's call, and the engine reachable over plain http; open the link on the phone, allow installing from the browser). The first APK (1.0.0) could not reach the engine and lacks the web view: replace it. It follows the `preview` channel, so each update published there reaches it at its next launch or the one after; build again only after a native change (a new library, `app.json`): `npx eas-cli build -p android --profile preview` (the build page gives the APK's link and QR code).
-- **iPhone, through Expo Go** (the team has no Apple Developer account): the app is published as an update on the `preview` channel; scan its QR code with the iPhone's camera (it opens Expo Go), or open `exp://u.expo.dev/cd5aa1c3-c7b1-49fc-a98c-0cd622b7dc6a/group/<update group>` (the group of the latest publish is on the project's Updates page). Republish after a change: `npx eas-cli update --channel preview --environment preview --message "…"`. The Android APK, on the same channel, also picks up these updates. `eas.json` carries the engine's address (`EXPO_PUBLIC_ENGINE_URL`, the Mac on the venue Wi-Fi): `.env.local` does not travel with the build. Without the engine, the app builds its mix with the stand-in.
+- **iPhone, through Expo Go** (the team has no Apple Developer account): the app is published as an update on the `preview` channel; scan its QR code with the iPhone's camera (it opens Expo Go), or open `exp://u.expo.dev/cd5aa1c3-c7b1-49fc-a98c-0cd622b7dc6a/group/<update group>` (the group of the latest publish is on the project's Updates page). The Android APK on the same channel also picks up compatible updates. `eas.json` gives cloud builds the VPS addresses. Before publishing with `npx eas-cli update --channel preview --environment preview --message "…"`, set the same `EXPO_PUBLIC_ENGINE_URL`, `EXPO_PUBLIC_DEEZER_URL` and `EXPO_PUBLIC_API_URL` in the EAS preview environment: EAS Update reads that environment, not the build profile. Set `EXPO_PUBLIC_API_TOKEN` there too for bass and the agent recap. Without an engine URL the app builds its mix with the stand-in.
 - Checked: `npx expo-doctor` (20 of 20), and the iOS and Android bundles build (`npx expo export --platform ios --platform android`), without the ElevenLabs SDK in them. Before each publish the exported bundle is searched for every private key we hold: the only one inside is `EXPO_PUBLIC_API_TOKEN`, public by design (Expo writes `EXPO_PUBLIC_*` into the app) and only good for the media server on the Wi-Fi.
 - The icons, the Android adaptive icon and the launch screen are Mo (from his call still); they were Expo's.
 
@@ -82,13 +82,13 @@ One small Node server, deployed on a single-node k3s on the team VPS by `app/ser
 
 | Route | What it does |
 |---|---|
-| `GET /voice?text=` | the sentence spoken by Gradium. The Gradium key lives only here |
+| `GET /voice?text=` | legacy Gradium endpoint for builds without an engine URL |
 | `GET /bass?id=` | 8 seconds of a Deezer preview with only what is under 200 Hz, raised one octave so a phone speaker can play it |
 | `POST /recap` | starts a **one-off Kubernetes job** running a headless Claude agent, and returns its result once ready (about 20 s). The agent rewords the recap slides and picks an album cover per artist; its only tool is fetching from `api.deezer.com` |
 
 Every result is cached on disk. Every route needs `?k=<token>`. Whatever the agent returns is checked: wrong shape, a text that is too long or an image that is not on Deezer's image host falls back to the app's own slide.
 
-For a local demo, run it next to the engine: `cd app/server && HOST=0.0.0.0 PORT=8080 API_TOKEN=<the app's EXPO_PUBLIC_API_TOKEN> GRADIUM_API_KEY=<…> node server.mjs` (read both from the env files without printing them). `mobile/.env.local` carries a random token and `EXPO_PUBLIC_API_URL=http://<this computer's IP>:8080`, so phones on the same Wi-Fi get the voice too, and anything without the token gets a 401. Without a token, keep it to this computer (`HOST=127.0.0.1`). Without the server the app stays silent: no promo, no voiced recap, no Mo in the Mix, no Compare bass.
+With `EXPO_PUBLIC_ENGINE_URL` configured, app narration goes straight to the engine's Gradium proxy; agent-written recap and Compare bass still use the media server. For a local demo run the media server next to the engine: `cd app/server && HOST=0.0.0.0 PORT=8080 API_TOKEN=<the app's EXPO_PUBLIC_API_TOKEN> GRADIUM_API_KEY=<…> node server.mjs` (load values without printing them). Use `EXPO_PUBLIC_API_URL=http://<this computer's IP>:8080` and the matching token for a phone on the same Wi-Fi. Without a token keep it on loopback (`HOST=127.0.0.1`).
 
 In development the app talks to `http://localhost:8080`. Point that at the deployed server with `ssh -N -L 8080:localhost:30080 ionos`, and for a phone over USB add `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:8081 tcp:8081`, then open `exp://localhost:8081`.
 
@@ -96,18 +96,19 @@ In development the app talks to `http://localhost:8080`. Point that at the deplo
 |---|---|---|
 | `mobile/.env.local` (git-ignored) | `GRADIUM_API_KEY` | read by `deploy.sh`, sent to the server as a Kubernetes secret |
 | same | `EXPO_PUBLIC_API_TOKEN` | the `k` token, shared by the app and the server |
-| same | `EXPO_PUBLIC_API_URL` | the server's public address, for an installed build |
-| same | `EXPO_PUBLIC_ENGINE_URL` | the Keymotion engine, e.g. `http://192.168.1.20:8787`. Without it a stand-in builds the mix |
+| same | `EXPO_PUBLIC_API_URL` | VPS media base: `https://abracadabra.whimbean.com` |
+| same | `EXPO_PUBLIC_ENGINE_URL` | VPS engine base: `https://abracadabra.whimbean.com/engine`. Without it a stand-in builds the mix |
+| same | `EXPO_PUBLIC_DEEZER_URL` | VPS mobile OAuth base: `https://abracadabra.whimbean.com/deezer`; needs the backend credentials and registered callback |
 
 The agent's Claude token is the one Happy Agent already has on the VPS; `deploy.sh` copies it into a Kubernetes secret there.
 
-**Known problem:** the public address, `https://keymotion.217-160-192-151.sslip.io`, is blocked on the Deezer venue network (category "Dynamic DNS"). It works from elsewhere. An installed build used at the venue needs a real domain pointing at the VPS, or mobile data.
+Use `abracadabra.whimbean.com` rather than the old `sslip.io` address, which the Deezer venue network blocks (category “Dynamic DNS”). Verify the new domain from the venue itself before the demo.
 
 ## Where each team task plugs in
 
 | Task | File | Today | To do |
 |---|---|---|---|
-| 1-2. Analysis and recommendation | `mobile/src/lib/recommend.ts` | Calls the engine's `POST /playlist` when `EXPO_PUBLIC_ENGINE_URL` is set: English `raisons` (one per line in the player), the weights Mo learned from the listener (`lib/learning.ts`), the Remix sentence, and a pool of 5 emerging artists of which 2 are drawn; `explore()` digs wide from a vein (`POST /grappes`), 5 of the 10 closest, kept closest first (`lib/emerging.ts`, Maxence's idea). Otherwise a stand-in: related artists, most fans first, then fewest | Played in a browser against the running engine on 28 November. For a pitch where the same two artists must come up, set `EMERGING_POOL` to 2 |
+| 1-2. Analysis and recommendation | `mobile/src/lib/recommend.ts` | Calls the engine's `POST /playlist` when `EXPO_PUBLIC_ENGINE_URL` is set: English `raisons`, measured seed `stats`, learned matching weights (`lib/learning.ts`), the Remix sentence, and up to 5 analyzed emerging artists of which 2 are drawn. `explore()` digs wide from a vein (`POST /clusters`). Without an engine, a stand-in uses related artists and supplies no measured stats. | Played in a browser against the running engine on 28 November. For a pitch where the same two artists must come up, set `EMERGING_POOL` to 2 |
 | 3. Promo and recap | `mobile/src/lib/promo.ts`, `recap.ts`, `signals.ts` | Rules decide what is said (played, liked, backed). The recap is reworded by the agent job; the promo sentences are still fixed | Let the agent write the promos too |
 | 4. Verynext | `mobile/src/lib/verynext.ts`, `src/app/artist/[id].tsx`, `src/app/support.tsx` | Goals, journey, listener counts and other supporters are made up from the artist id, and labelled as such. No payment | A backend for profiles and pledges |
 

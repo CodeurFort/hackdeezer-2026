@@ -12,17 +12,17 @@ import { Button, T } from './ui';
 export const useFloatingSpace = (): number | undefined => undefined;
 
 /** The list, then the picks bar under it (a phone floats the bar over the list instead: picks-bar.tsx). */
-export function PicksFrame({ children }: { children: ReactNode }) {
+export function PicksFrame({ children, onCreateMix }: { children: ReactNode; onCreateMix?: () => void }) {
   return (
     <>
       {children}
-      <PicksBar />
+      <PicksBar onCreateMix={onCreateMix} />
     </>
   );
 }
 
 /** Shows how many songs are picked, and opens the generated playlist once there are enough. */
-function PicksBar() {
+function PicksBar({ onCreateMix = () => router.push('/mix') }: { onCreateMix?: () => void }) {
   const theme = useTheme();
   const { picks } = useStore();
   if (picks.length === 0) return null;
@@ -37,7 +37,7 @@ function PicksBar() {
             ? `${picks.length} songs picked: the most Mo digs from.`
             : `${picks.length} picked. Add up to ${MAX_PICKS - picks.length} more, or dig now.`}
       </T>
-      {missing <= 0 && <Button label="Create my mix" onPress={() => router.push('/mix')} style={styles.button} />}
+      {missing <= 0 && <Button label="Create my mix" onPress={onCreateMix} style={styles.button} />}
     </View>
   );
 }

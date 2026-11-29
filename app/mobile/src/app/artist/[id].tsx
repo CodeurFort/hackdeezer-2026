@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { MiniPlayer } from '@/components/mini-player';
 import { Status } from '@/components/status';
 import { GoalBar } from '@/components/goal-bar';
+import { GoalPhoto } from '@/components/goal-photo';
 import { TrackRow } from '@/components/track-row';
 import { Button, Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -30,6 +31,7 @@ export default function ArtistPage() {
   const { artist, top } = data;
   const profile = verynextProfile(artist.id);
   const mine = supports[artist.id];
+  const place = mine && rankOf(artist.id, mine);
   const heard = [...top, ...(playlist?.tracks ?? [])].some((t) => t.artist.id === artist.id && plays[t.id]);
   const listeners = profile.listeners + (heard ? 1 : 0);
   const card = { backgroundColor: theme.backgroundElement };
@@ -47,19 +49,19 @@ export default function ArtistPage() {
             </T>
             <T type="title">{artist.name}</T>
             <T type="small" color="textSecondary">
-              {formatFans(artist.nb_fan)} fans on Deezer · {profile.supporters + (mine ? 1 : 0)} supporters
+              {formatFans(artist.nb_fan)} fans on Deezer · {profile.supporters + (mine ? 1 : 0)} demo supporters
             </T>
           </View>
         </View>
 
         <View style={styles.body}>
           <T type="small" color="textSecondary">
-            Demo: the goal, the numbers and the journey on this page are made up. The artist and the music are real.
+            The artist and music are real. The goal, milestones and support numbers are fictional. No money is collected.
           </T>
 
           <View style={[styles.card, card]}>
             <T type="small" color="textSecondary">
-              YOUR LISTENING COUNTS
+              DEMO LISTENER COUNT
             </T>
             <T type="heading">
               {heard ? `You are listener n° ${listeners} of ${DOUBLE_AT}` : `${listeners} of ${DOUBLE_AT} listeners this month`}
@@ -68,29 +70,30 @@ export default function ArtistPage() {
               <View style={[styles.fill, { backgroundColor: theme.text, width: `${(listeners / DOUBLE_AT) * 100}%` }]} />
             </View>
             <T type="small" color="textSecondary">
-              At {DOUBLE_AT} different listeners in a month, Deezer pays {artist.name} double for every stream.
-              {heard ? '' : ' Play a track to be one of them.'}
+              Deezer’s artist-centric model gives eligible streams double weight at 1,000 monthly streams from at least {DOUBLE_AT} listeners.
             </T>
           </View>
 
           <View style={[styles.card, card]}>
+            <GoalPhoto photo={profile.goal.photo} style={styles.goalPhoto} />
             <T type="small" color="textSecondary">
-              CURRENT GOAL
+              Demo goal · AI illustration
             </T>
             <T type="heading">{profile.goal.title}</T>
+            <T color="textSecondary">{profile.goal.costs}</T>
             <GoalBar artistId={artist.id} />
           </View>
 
-          {mine ? (
+          {mine && place ? (
             <View style={[styles.card, card]}>
               <T type="small" color="textSecondary">
-                YOUR SUPPORT
+                YOUR DEMO SUPPORT
               </T>
               <T type="heading">
                 {mine.amount} € {mine.monthly ? 'every month' : 'toward the goal'}
               </T>
               <T>
-                You are n° {rankOf(artist.id, mine).rank} of {rankOf(artist.id, mine).of} supporters.
+                You are n° {place.rank} of {place.of} supporters.
               </T>
               {mine.monthly &&
                 TIERS.map((t) => {
@@ -109,7 +112,7 @@ export default function ArtistPage() {
               <Button secondary label="Change my support" onPress={openSupport} />
             </View>
           ) : (
-            <Button label={`Support ${artist.name}`} onPress={openSupport} />
+            <Button label="Try a demo pledge" onPress={openSupport} />
           )}
         </View>
 
@@ -121,7 +124,7 @@ export default function ArtistPage() {
         ))}
 
         <T type="heading" style={styles.section}>
-          The journey so far
+          Example journey
         </T>
         <View style={styles.timeline}>
           {[
@@ -133,7 +136,7 @@ export default function ArtistPage() {
               <View style={{ flex: 1 }}>
                 <T>{step.title}</T>
                 <T type="small" color="textSecondary">
-                  {step.done ? `Funded by supporters · ${step.when}` : step.when}
+                  {step.when}
                 </T>
               </View>
             </View>
@@ -153,6 +156,7 @@ const styles = StyleSheet.create({
   kicker: { fontFamily: Fonts.strong, letterSpacing: 0.8 },
   body: { padding: Spacing.three, gap: Spacing.three },
   card: { padding: Spacing.three, borderRadius: 16, gap: Spacing.two },
+  goalPhoto: { width: '100%', aspectRatio: 1.8, maxHeight: 280, borderRadius: 12 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
   section: { paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },

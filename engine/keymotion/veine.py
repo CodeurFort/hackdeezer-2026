@@ -123,6 +123,30 @@ def profil_complet(seeds):
     return prof
 
 
+def stats_mix(prof, couches):
+    """Show measured values of the picked songs, not similarity scores or weights."""
+    stats = []
+    def ajouter(couche, label, detail):
+        stats.append({"layer": couche, "label": label, "detail": detail})
+
+    if (mineur := couches.get("gamme", {}).get("mineur")) is not None:
+        mode = "Major" if mineur == 0 else "Minor" if mineur == 1 else "Major and minor"
+        ajouter("scale", "Scale", mode)
+    if (rythme := couches.get("harmonie", {}).get("rythme_harmonique")) is not None:
+        battements = 2 ** rythme
+        ajouter("chords", "Chords", f"Change every {battements:.2g} {'beat' if battements == 1 else 'beats'} (typical)")
+    if (pas := couches.get("basse", {}).get("conjoints")) is not None:
+        ajouter("bass", "Bass", f"{pas:.0%} small steps between bass notes (typical)")
+    if (contretemps := prof["contretemps"]) is not None:
+        ajouter("rhythm", "Rhythm", f"{contretemps:.0%} offbeat hits (typical)")
+    elif (air := prof["air"]) is not None:
+        ajouter("rhythm", "Rhythm", f"{1 - air:.0%} of the beat grid has a hit (typical)")
+    if (bpm := prof["tempo"]) is not None:
+        vitesse = "Slow" if bpm < 90 else "Fast" if bpm >= 120 else "Midtempo"
+        ajouter("tempo", "Tempo", f"{vitesse} · {bpm:.0f} BPM (counted)")
+    return stats
+
+
 def similarites(s, prof, ech):
     """La ressemblance d'un titre avec tes titres, couche par couche, de 0 (rien à voir) à 1 (pareil)."""
     sims = {}
@@ -355,7 +379,7 @@ def playlist(seeds, candidats, base, reglages=None, n_aimes=3, n_emergents=2, la
                           "raisons": raisons(c, communs, seeds, sims, aimes, langue, priorites(pw))})
         if len(emergents) == n_emergents:
             break
-    return {"veine": ve, "profil": prof, "poids": pw, "reglages": notes, "emergents": emergents,
+    return {"veine": ve, "profil": prof, "poids": pw, "reglages": notes, "emergents": emergents, "stats": stats_mix(prof, pc),
             "aimes": [{"id": i, "score": notes_seeds[i][0], "similarites": notes_seeds[i][1]} for i in aimes]}
 
 

@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { StyleSheet, View } from 'react-native';
 import { WebView as WebViewTyped, type WebViewMessageEvent } from 'react-native-webview';
 
+import type { PlaybackAlignment } from '@/lib/mo-mouth';
+
 import { MO_VOICE_BASE, MO_VOICE_PAGE } from './mo-voice-page';
 
 // Mo's live line on a phone. ElevenLabs' native SDK needs native code (a development build), which an iPhone without an
@@ -17,6 +19,7 @@ type Handlers = {
   /** 'mic' (the microphone was refused), 'client' (ElevenLabs' client could not load: no internet), or what went wrong. */
   onError?: (message: string) => void;
   onMessage?: (m: { message: string; source: 'ai' | 'user' }) => void;
+  onAudioAlignmentPlayback?: (m: { alignment: PlaybackAlignment; startedAt?: number }) => void;
 };
 type Tools = Record<string, (params: Record<string, unknown>) => unknown>;
 type Session = { signedUrl: string; connectionType?: 'websocket'; dynamicVariables?: Record<string, string | number | boolean>; clientTools?: Tools };
@@ -103,6 +106,11 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
         return setSpeaking(m.speaking === true);
       case 'message':
         return handlers.current.onMessage?.({ message: String(m.message ?? ''), source: m.source === 'ai' ? 'ai' : 'user' });
+      case 'alignment':
+        if (m.alignment && typeof m.alignment === 'object' && typeof m.startedAt === 'number') {
+          handlers.current.onAudioAlignmentPlayback?.({ alignment: m.alignment as PlaybackAlignment, startedAt: m.startedAt });
+        }
+        return;
       case 'error':
         return handlers.current.onError?.(String(m.message ?? ''));
       case 'volume':

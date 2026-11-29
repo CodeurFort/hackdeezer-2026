@@ -203,8 +203,7 @@ class DejaAimes(unittest.TestCase):
             return {"aimes": [], "emergents": [], "veine": [], "profil": {}, "poids": {}, "reglages": []}
 
         with mock.patch.object(sv, "candidats_emergents", lambda t: (cands, {})), \
-                mock.patch.object(sv.cache, "lancer", lambda t: {}), \
-                mock.patch.object(sv.cache, "squelettes", lambda t: {x["id"]: {"id": x["id"]} for x in t}), \
+                mock.patch.object(sv.cache, "lancer", lambda t: {x["id"]: apres(0, {"id": x["id"]}) for x in t}), \
                 mock.patch.object(sv, "base", lambda: []), mock.patch.object(sv.veine, "playlist", playlist):
-            sv.composer(titres, {}, 5, "en", time.monotonic(), aimes={11, 12, 13})
+            sv.composer(titres, {}, 5, "en", time.monotonic(), budget=1, aimes={11, 12, 13})
         self.assertEqual(vus, [10, 11])

@@ -25,7 +25,7 @@ export function useFloatingSpace() {
 }
 
 /** The list in a blur target (Android blurs only inside one), its end fading into the tab bar, the bar floating over it. */
-export function PicksFrame({ children }: { children: ReactNode }) {
+export function PicksFrame({ children, onCreateMix }: { children: ReactNode; onCreateMix?: () => void }) {
   const list = useRef<ComponentRef<typeof View>>(null);
   return (
     <>
@@ -33,13 +33,13 @@ export function PicksFrame({ children }: { children: ReactNode }) {
         {children}
       </BlurTargetView>
       <BottomFade />
-      <PicksBar target={list} />
+      <PicksBar target={list} onCreateMix={onCreateMix} />
     </>
   );
 }
 
 /** Floats over the bottom of the list, blurring the rows under it, and opens the mix once a song is picked. */
-function PicksBar({ target }: { target: RefObject<ComponentRef<typeof View> | null> }) {
+function PicksBar({ target, onCreateMix = () => router.push('/mix') }: { target: RefObject<ComponentRef<typeof View> | null>; onCreateMix?: () => void }) {
   const { picks, current } = useStore();
   if (picks.length < MIN_PICKS) return null;
   const missing = MIN_PICKS - picks.length;
@@ -55,7 +55,7 @@ function PicksBar({ target }: { target: RefObject<ComponentRef<typeof View> | nu
             ? `${picks.length} songs picked: the most Mo digs from.`
             : `${picks.length} picked. Add up to ${MAX_PICKS - picks.length} more, or dig now.`}
       </T>
-      <Button glass label="Create my mix" onPress={() => router.push('/mix')} style={styles.button} />
+      <Button glass label="Create my mix" onPress={onCreateMix} style={styles.button} />
     </View>
   );
 }

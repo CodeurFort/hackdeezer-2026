@@ -280,7 +280,7 @@ $('#recherche').addEventListener('input', (e) => {
   minuterie = setTimeout(async () => {
     try {
       erreur('');
-      const { titres } = await appel(`/recherche?q=${encodeURIComponent(q)}`);
+      const { titres } = await appel(`/search?q=${encodeURIComponent(q)}`);
       if (numero !== derniere) return; // une recherche plus récente est partie : sa réponse seule compte
       zone.innerHTML = '';
       zone.dataset.q = q;
@@ -295,7 +295,7 @@ $('#preparer').onclick = async () => {
   etat.personne = $('#personne').value.trim() || 'sans repère';
   arreter(); erreur(''); montrer('attente');
   try {
-    const { paires } = await appel('/test-ecoute', { seeds: etat.favoris.map((t) => t.id), langue: 'fr' });
+    const { paires } = await appel('/listening-test', { seeds: etat.favoris.map((t) => t.id), langue: 'fr' });
     if (!paires.length) {
       montrer('debut');
       return erreur("Pas assez de titres différents pour former une paire : ajoute un ou deux favoris, puis réessaie.");
@@ -332,7 +332,7 @@ document.querySelectorAll('#boutons button').forEach((b) => {
     document.querySelectorAll('#boutons button').forEach((x) => { x.disabled = true; });
     arreter();
     try {
-      await appel('/retour', { personne: etat.personne, trait: p.trait, avec: p.avec.id, sans: p.sans.id, garde,
+      await appel('/feedback', { personne: etat.personne, trait: p.trait, avec: p.avec.id, sans: p.sans.id, garde,
                                seeds: etat.favoris.map((t) => t.id), similarites: p.similarites,
                                note: `A = ${p.aEstAvec ? 'le plus proche' : "l'autre"}${p.meme_voisinage ? ', même voisinage' : ''}` });
     } catch (err) {
@@ -364,7 +364,7 @@ $('#suivante').onclick = async () => {
   $('#merci').textContent = `Merci, ${etat.personne}.`;
   $('#perso').textContent = `Tu as gardé le titre le plus proche de tes favoris ${etat.gardes} fois sur ${etat.reponses}.`;
   try {
-    const b = await appel('/retours');
+    const b = await appel('/feedback');
     $('#nAvec').textContent = b.avec;
     $('#nSans').textContent = b.sans;
     $('#nAucun').textContent = b.aucun;

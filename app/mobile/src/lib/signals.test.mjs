@@ -36,10 +36,11 @@ test('a vein needs at least two distinct picks; use the first measured shared tr
   assert.equal(sharedVein([single, shared]), shared);
 });
 
-test('voice: one reminder, only at a natural finish in the mix, after a like', () => {
+test('voice: one reminder after a new like on the current emerging track in the mix', () => {
   assert.equal(canSpeakArtistGoal(true, false, true, true, false), true);
   assert.equal(canSpeakArtistGoal(false, false, true, true, false), false);
   assert.equal(canSpeakArtistGoal(true, true, true, true, false), false);
+  assert.equal(canSpeakArtistGoal(true, false, false, true, false), false);
   assert.equal(canSpeakArtistGoal(true, false, true, false, false), false);
   assert.equal(canSpeakArtistGoal(true, false, true, true, true), false);
 });

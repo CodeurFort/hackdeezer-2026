@@ -47,6 +47,9 @@ const SCRIPT = `
         onDisconnect: function () { clearInterval(beat); post({ type: 'disconnect' }); },
         onError: function (message) { post({ type: 'error', message: String(message) }); },
         onMessage: function (p) { post({ type: 'message', message: p.message, source: p.source }); },
+        onAudioAlignmentPlayback: function (p) {
+          post({ type: 'alignment', alignment: p.alignment, startedAt: Date.now() });
+        },
         onModeChange: function (p) { post({ type: 'mode', speaking: p.mode === 'speaking' }); },
         onStatusChange: function (p) { post({ type: 'status', status: p.status }); }
       });

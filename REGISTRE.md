@@ -4,6 +4,13 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
+### `desloppify` : moteur complet sur le VPS et finitions de l'appli
+
+- **Moteur** : le service `keymotion-full` sur IONOS sert `https://abracadabra.whimbean.com/engine` et garde son cache SQLite privé. L'ancien `/playlist` et le serveur média Kubernetes sont inchangés. Routes anglaises avec alias historiques et callback Deezer inchangé. Le mix limite l'attente des analyses candidates ; sans découverte, il n'est pas mémorisé et le Mix propose de creuser à nouveau.
+- **Appli** : Stats décrit les mesures des titres choisis pour le mix en cours. La phrase Gradium accompagne le premier like éligible sans arrêter la musique. La carte ne déborde plus, la longue-vue s'empile sur petit écran, Mo au téléphone tient avec son clavier et sa bouche suit la lecture. L'accueil et les onglets utilisent un verre translucide ; « Talk to Mo » reste en haut ; les veines changent avec les mesures de la piste, sans nouvelle bibliothèque native. Les scénarios de soutien restent fictifs et illustrés ; Search affiche les 12 playlists publiques qui ont servi au pré-calcul.
+- **Vérifié** : sur le VPS, santé HTTPS, WAV Gradium, et le morceau répété donne un choix de cinq découvertes et cinq couches mesurées en environ six secondes à cache chaud. Un morceau peut ne pas donner de découverte. Typage, lint, tests, export iOS/Android et build web. Scénarios de soutien et liens de recherche vérifiés dans Chrome à largeur de téléphone.
+- **Reste à vérifier** : le clavier et le micro sur un vrai téléphone, le réseau du lieu et l'appel signé / la connexion Deezer après configuration des identifiants serveur. Pas de publication Expo dans cette itération.
+
 ### Le téléphone à la main d'Aurian : le bas et la bannière d'Eugene, Mo à habiller, la carte et la longue-vue (5 h 38 – 6 h 25)
 
 - **Retours d'Aurian, l'iPhone en main** : la notification d'appel trop haute ; les boutons du bas d'Eugene étaient mieux ; reprendre sa bannière « Your mix » au premier plan ; réadapter la mascotte à habiller (« la 3D en scrollant sur téléphone pour du streaming, c'est un peu too much ») ; « Talk to Mo » mal placé ; Mo appelle trop vite (« laissez-nous découvrir ») ; Treasure map et Spyglass « non optimisés » (le clavier cache les résultats) ; « 5 tracks, with artists you have not heard yet », ce n'est pas exact ; un appui sur le ventre de Mo ouvre le mix ; la pose choisie n'est pas gardée ; pour les chemins, pas de mascotte mais une belle carte et une belle longue-vue, sur fond blanc.

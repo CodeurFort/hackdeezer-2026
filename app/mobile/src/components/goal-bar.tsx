@@ -17,7 +17,7 @@ export function GoalBar({ artistId }: { artistId: number }) {
     <View style={{ gap: Spacing.one }}>
       <View
         accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max: goal.target, now: raised }}
+        accessibilityValue={{ min: 0, max: goal.target, now: Math.min(raised, goal.target), text: `${raised} euros of ${goal.target}` }}
         style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
         <View style={[styles.fill, { backgroundColor: theme.accent, width: `${Math.min(100, (raised / goal.target) * 100)}%` }]} />
       </View>

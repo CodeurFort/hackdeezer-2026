@@ -34,30 +34,32 @@ export default function Verynext() {
             Back the artists you discover
           </T>
           <T type="small" style={{ color: '#FFFFFF', opacity: 0.9 }}>
-            A stream pays a fraction of a cent. A few euros a month, or one gift toward a goal, pays for the next record.
+            Explore what a gift or monthly pledge could fund. The artists are real; the goals and pledges are a demo.
           </T>
         </LinearGradient>
 
         {supported.length > 0 && (
           <>
             <T type="heading" style={styles.section}>
-              You support
+              Your demo pledges
             </T>
-            {supported.map(([id, s]) => (
-              <Pressable key={id} onPress={() => router.push(`/artist/${id}`)} style={styles.row}>
-                <View style={[styles.avatar, styles.center, { backgroundColor: theme.accent }]}>
-                  <Icon name="heartFill" color="#FFFFFF" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <T numberOfLines={1}>{s.name}</T>
-                  <T type="small" color="textSecondary">
-                    {s.monthly ? `${s.amount} € every month` : `${s.amount} € gift`} · n° {rankOf(Number(id), s).rank} of{' '}
-                    {rankOf(Number(id), s).of} supporters
-                  </T>
-                </View>
-                <Icon name="chevron" size={14} color={theme.textSecondary} />
-              </Pressable>
-            ))}
+            {supported.map(([id, s]) => {
+              const { rank, of } = rankOf(Number(id), s);
+              return (
+                <Pressable key={id} accessibilityRole="button" onPress={() => router.push(`/artist/${id}`)} style={styles.row}>
+                  <View style={[styles.avatar, styles.center, { backgroundColor: theme.accent }]}>
+                    <Icon name="heartFill" color="#FFFFFF" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T numberOfLines={1}>{s.name}</T>
+                    <T type="small" color="textSecondary">
+                      {s.monthly ? `${s.amount} € every month` : `${s.amount} € gift`} · n° {rank} of {of} supporters
+                    </T>
+                  </View>
+                  <Icon name="chevron" size={14} color={theme.textSecondary} />
+                </Pressable>
+              );
+            })}
           </>
         )}
 

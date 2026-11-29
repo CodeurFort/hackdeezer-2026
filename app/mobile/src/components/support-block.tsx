@@ -27,11 +27,12 @@ export function SupportBlock({ artist, text }: { artist: Artist; text?: string }
         <Image source={artist.picture_medium} style={styles.avatar} />
         <View style={{ flex: 1 }}>
           <T type="small" color="accent" style={styles.kicker}>EMERGING ARTIST</T>
-          <T type="small" numberOfLines={text ? undefined : 2}>
-            {text ?? `${artist.name} is raising money to: ${goal.title.toLowerCase()}.`}
+          {text && <T type="small">{text}</T>}
+          <T type="small" color="textSecondary">
+            Demo goal: {goal.title}
           </T>
         </View>
-        <T type="small" color="accent" style={{ fontFamily: Fonts.strong }}>{mine ? 'Backed' : 'Support'}</T>
+        <T type="small" color="accent" style={{ fontFamily: Fonts.strong }}>{mine ? 'View pledge' : 'View demo'}</T>
       </View>
       <GoalBar artistId={artist.id} />
     </Pressable>

@@ -8,26 +8,29 @@ import { markCallOffered } from '@/lib/mo-call';
 import { MAX_PICKS } from '@/lib/store';
 
 import { Icon } from './icon';
-import { Fonts, T } from './ui';
+import { Fonts, GlassFill, T } from './ui';
 
 // What the home shows in the browser and on a phone alike, under its top (components/home-top.tsx and .web.tsx).
 
-/** A call with Mo, who helps choose how to dig. */
+export function openFromHome(pathname: '/call' | '/map' | '/explore' | '/mix') {
+  router.push({ pathname, params: { fromHome: '1' } });
+}
+
+/** Home's fixed call control; the glass is decoration, not a second hit target. */
 export function TalkToMo() {
-  const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Call Mo: he helps you choose how to dig"
+      accessibilityLabel="Talk to Mo"
+      accessibilityHint="Mo helps you choose how to dig"
       onPress={() => {
         markCallOffered(); // called by the listener: Mo will not ring on top of it
-        router.push('/call');
+        openFromHome('/call');
       }}
-      style={({ pressed }) => [styles.talk, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
-      <View style={styles.talkIcon}>
-        <Icon name="call" size={16} color="#FFFFFF" />
-      </View>
-      <T style={{ fontFamily: Fonts.strong }}>Talk to Mo</T>
+      style={({ pressed }) => [styles.talk, pressed && { backgroundColor: 'rgba(162,56,255,0.31)' }]}>
+      <GlassFill tint="rgba(162,56,255,0.14)" />
+      <Icon name="call" size={15} color="#EACFFF" />
+      <T type="small" style={styles.callText}>Talk to Mo</T>
     </Pressable>
   );
 }
@@ -68,16 +71,16 @@ export function Paths({ spyglass }: { spyglass: string }) {
         title="Treasure map"
         line={`Pick up to ${MAX_PICKS} songs you love. Mo follows the map and sorts out the gems that match them.`}
         label="A treasure map"
-        onPress={() => router.push('/map')}
+        onPress={() => openFromHome('/map')}
       />
-      <Path art="spyglass" title="Spyglass" line={spyglass} label="A brass spyglass" onPress={() => router.push('/explore')} />
+      <Path art="spyglass" title="Spyglass" line={spyglass} label="A brass spyglass" onPress={() => openFromHome('/explore')} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  talk: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingLeft: 6, paddingRight: 16, borderRadius: 22 },
-  talkIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#A238FF' },
+  talk: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, minWidth: 44, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 22, overflow: 'hidden' },
+  callText: { color: '#FFFFFF', fontFamily: Fonts.strong, flexShrink: 1 },
   paths: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   path: {
     flexGrow: 1,

@@ -36,9 +36,9 @@ export default function Playlist() {
   const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
   const gen = useAsync(stale ? `mix:${keyOf(picks)}` : null, async () => {
     // The engine's whole pool is kept with the mix, so other emerging artists can be drawn without asking again.
-    const { tracks, pool, veine } = await recommendMix(picks, learned, undefined, true);
+    const { tracks, pool, veine, stats } = await recommendMix(picks, learned, undefined, true);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
-    setPlaylist({ seeds: picks, tracks, pool, veine });
+    setPlaylist({ seeds: picks, tracks, pool, veine, stats });
   });
   const ear = strongest(learned).map((id) => layer(id).label);
 
@@ -51,8 +51,8 @@ export default function Playlist() {
     if (!command.trim() || !playlist || remixing) return;
     setRemixing(true);
     try {
-      const { tracks: next, pool, veine } = await recommendMix(playlist.seeds, learned, command.trim(), true);
-      if (next.length > 0) setPlaylist({ seeds: playlist.seeds, tracks: next, pool, veine });
+      const { tracks: next, pool, veine, stats } = await recommendMix(playlist.seeds, learned, command.trim(), true);
+      if (next.length > 0) setPlaylist({ seeds: playlist.seeds, tracks: next, pool, veine, stats: stats ?? playlist.stats });
     } finally {
       setRemixing(false);
     }
@@ -79,10 +79,13 @@ export default function Playlist() {
   const drawOthers = async () => {
     if (!playlist || drawing) return;
     let pool = playlist.pool;
+    let stats = playlist.stats;
     if (!pool) {
       setDrawing(true);
       try {
-        pool = (await recommendMix(playlist.seeds, learned)).pool;
+        const result = await recommendMix(playlist.seeds, learned);
+        pool = result.pool;
+        stats = result.stats ?? stats;
       } catch {
         // Engine out of reach: the mix on screen stays.
       } finally {
@@ -91,8 +94,8 @@ export default function Playlist() {
     }
     if (!pool) return; // the engine did not answer: the button stays, for another try
     // The engine ranked no more artists than the mix shows: the pool is kept, and the button goes.
-    if (pool.filter((t) => t.emerging).length <= emerging.length) return setPlaylist({ ...playlist, pool });
-    setPlaylist({ ...playlist, pool, tracks: redraw(pool, tracks) });
+    if (pool.filter((t) => t.emerging).length <= emerging.length) return setPlaylist({ ...playlist, pool, stats }, true);
+    setPlaylist({ ...playlist, pool, stats, tracks: redraw(pool, tracks) }, true);
   };
 
   const row = (t: Track) => (

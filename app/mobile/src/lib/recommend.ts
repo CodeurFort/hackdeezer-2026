@@ -9,24 +9,22 @@ export const engineConfigured = Boolean(ENGINE);
 
 /**
  * Head start: as soon as a song is picked, liked or added, the engine analyses it and the emerging artists around it
- * (POST /prechauffer answers at once). "Start the mix" and Exploration then find most of the work done.
+ * (POST /warmup answers at once). "Start the mix" and Exploration then find most of the work done.
  */
 export function warm(ids: number[]) {
   if (!ENGINE || ids.length === 0) return;
-  fetch(`${ENGINE}/prechauffer`, {
+  fetch(`${ENGINE}/warmup`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids }),
   }).catch(() => {}); // a missed head start only means the real request does the work
 }
 
-// Exploration waits at most this long for the emerging artists' analyses, then digs with those ready.
-const EXPLORE_BUDGET_S = 8;
-
 // One request per mix asked for, shared by the head start the store gives it and by "Create my mix".
 export type VeinTrait = { phrase: string; chez: number[] };
-type Mix = { tracks: Track[]; pool?: Track[]; veine: VeinTrait[]; unkept: string[] };
-type EngineMix = { tracks: Track[]; veine?: VeinTrait[]; reglages?: { reglage: string; tenu: boolean }[] };
+export type MixStat = { layer: 'scale' | 'chords' | 'bass' | 'rhythm' | 'tempo'; label: string; detail: string };
+type Mix = { tracks: Track[]; pool?: Track[]; veine: VeinTrait[]; unkept: string[]; stats?: MixStat[] };
+type EngineMix = { tracks: Track[]; veine?: VeinTrait[]; reglages?: { reglage: string; tenu: boolean }[]; stats?: MixStat[] };
 const asked = new Map<string, Promise<EngineMix>>();
 
 function once(key: string, make: () => Promise<EngineMix>) {
@@ -34,7 +32,8 @@ function once(key: string, make: () => Promise<EngineMix>) {
   if (!p) {
     p = make();
     const request = p;
-    p.catch(() => { if (asked.get(key) === request) asked.delete(key); });
+    const forget = () => { if (asked.get(key) === request) asked.delete(key); };
+    p.then(({ tracks }) => { if (!key.startsWith('fallback:') && !tracks.some((t) => t.emerging)) forget(); }, forget);
     asked.set(key, p);
     if (asked.size > 20) asked.delete(asked.keys().next().value!);
   }
@@ -63,8 +62,8 @@ export async function recommendMix(
     if (command) body.commande = command;
     try {
       // The draw happens on every call, so the same picks still give a fresh mix.
-      const { tracks: pool, veine, reglages } = await once(JSON.stringify(body), () => engineMix(body));
-      return { tracks: drawEmerging(pool), pool, veine: veine ?? [], unkept: (reglages ?? []).filter((r) => !r.tenu).map((r) => r.reglage) };
+      const { tracks: pool, veine, reglages, stats } = await once(JSON.stringify(body), () => engineMix(body));
+      return { tracks: drawEmerging(pool), pool, veine: veine ?? [], unkept: (reglages ?? []).filter((r) => !r.tenu).map((r) => r.reglage), stats };
     } catch (e) {
       if (!fallback) throw e;
     }
@@ -90,7 +89,7 @@ async function engineMix(body: object): Promise<EngineMix> {
 }
 
 // Exploration: different styles, the same skeleton. Mo starts from everything the listener loved, groups it into
-// veins (Maxence's POST /grappes), draws one vein, the bigger ones more often, and digs wide from its three songs:
+// veins (POST /clusters), draws one vein, the bigger ones more often, and digs wide from its three songs:
 // 5 emerging artists drawn from the 10 closest, and no song the listener already knows.
 const WIDE_POOL = 10;
 const WIDE_SHOWN = 5;
@@ -98,7 +97,7 @@ const WIDE_SHOWN = 5;
 /** One of the listener's veins, drawn at random: its name and its three songs. Null when no vein stands out. */
 async function veinOf(ids: number[]): Promise<{ name: string; seeds: number[] } | null> {
   if (ids.length < 3) return null;
-  const res = await fetch(`${ENGINE}/grappes`, {
+  const res = await fetch(`${ENGINE}/clusters`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids: ids.slice(0, 40), langue: 'en' }),
@@ -117,19 +116,18 @@ export async function explore(loved: number[], picks: Track[], weights: Partial<
   const vein = await veinOf(loved).catch(() => null);
   const seeds = vein?.seeds ?? (loved.length > 0 ? loved : picks.map((t) => t.id)).slice(0, 3);
   if (seeds.length === 0) return { tracks: [] as Track[], vein: null };
-  const body: { seeds: number[]; langue: 'en'; n_emergents: number; budget_s: number; poids?: typeof weights } = {
+  const body: { seeds: number[]; langue: 'en'; n_emergents: number; poids?: typeof weights } = {
     seeds,
     langue: 'en',
     n_emergents: WIDE_POOL,
-    budget_s: EXPLORE_BUDGET_S,
   };
   if (Object.keys(weights).length > 0) body.poids = weights;
-  const { tracks } = await once(JSON.stringify(body), () => engineMix(body));
+  const { tracks, stats } = await once(JSON.stringify(body), () => engineMix(body));
   // Only the emerging artists: aiming wide, Mo does not play back what the listener already knows.
   // At most one of the songs the listener already loved among the 5 shown.
   const known = new Set(loved);
   const pool = atMostOneKnown(tracks.filter((t) => t.emerging), (t) => known.has(t.id));
-  return { tracks: drawEmerging(pool, WIDE_SHOWN), vein: vein?.name ?? null };
+  return { tracks: drawEmerging(pool, WIDE_SHOWN), vein: vein?.name ?? null, stats };
 }
 
 type Related = Required<Artist> & { via: string; viaId: number };

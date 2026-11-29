@@ -13,7 +13,11 @@ const hooks = registerHooks({
   },
 });
 const { players } = await import('expo-audio');
-const { say, stopSpeaking } = await import('./voice.ts');
+const oldEngine = process.env.EXPO_PUBLIC_ENGINE_URL;
+process.env.EXPO_PUBLIC_ENGINE_URL = 'https://engine.example/engine/';
+const { prepare, say, stopSpeaking } = await import('./voice.ts');
+if (oldEngine === undefined) delete process.env.EXPO_PUBLIC_ENGINE_URL;
+else process.env.EXPO_PUBLIC_ENGINE_URL = oldEngine;
 hooks.deregister();
 
 function newPlayer() {
@@ -33,6 +37,12 @@ function newPlayer() {
   };
 }
 players.push(newPlayer());
+
+test('synthesis warms the engine proxy with the encoded text and no media token', (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response());
+  prepare('Mo & Co?');
+  assert.equal(fetch.mock.calls[0].arguments[0], 'https://engine.example/engine/voice?text=Mo%20%26%20Co%3F');
+});
 
 test('taking over pauses first; stale cleanup and late events cannot stop the new voice', async () => {
   const first = say('First card');
@@ -85,6 +95,21 @@ test('media errors and global stop both release the current clip', async () => {
   stopSpeaking();
   assert.equal(await interrupted.finished, 'stopped');
   assert.equal(players.at(-1).removed, true);
+});
+
+test('web narration without progress settles on the ended flag even without a final event', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  globalThis.document = {};
+  t.after(() => { delete globalThis.document; });
+  const clip = say('Discovery line');
+  const player = players.at(-1);
+  player.currentStatus = { didJustFinish: false };
+  t.mock.timers.tick(100);
+  assert.equal(player.playing, true);
+  player.currentStatus.didJustFinish = true;
+  t.mock.timers.tick(100);
+  assert.equal(await clip.finished, 'ended');
+  assert.equal(player.playing, false);
 });
 
 test('recap progress measures the audio timeline and only completion reports a natural end', async () => {

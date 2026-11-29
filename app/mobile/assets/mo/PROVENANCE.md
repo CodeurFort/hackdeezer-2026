@@ -1,6 +1,10 @@
 # Mo's scenes in the app: where they come from
 
-All made with Higgsfield on 28 November 2026, from Mo's reference render (`docs/mascotte/pistes-28-novembre/A-mo-taupe-gpt_image_2_6.jpg`) and the web app's mining still (`app/web/public/mo/mo-mine-poster.webp`). Each loop is 5 s, re-encoded to H.264 720 px; each `.webp` is the loop's first frame. `map.webp` is the web app's map pose (`app/web/public/mo/mo-carte.webp`).
+The original scenes were made with Higgsfield from Mo's reference render (`docs/mascotte/pistes-28-novembre/A-mo-taupe-gpt_image_2_6.jpg`) and the web app's mining still (`app/web/public/mo/mo-mine-poster.webp`). The H.264 loops are 720 px with matching WebP stills; `map.webp` is the web app's map pose (`app/web/public/mo/mo-carte.webp`).
+
+## mouth-closed.webp, mouth-small.webp, mouth-medium.webp, mouth-wide.webp
+
+OpenAI image edits based on the call still, with the mouth region composited onto the same closed-mouth image so the face and background stay still across frames. These are four mouth shapes, not prerecorded speech; the call selects them from playback volume and, when available, character timing.
 
 ## mine.mp4, mine.webp
 The web app's mining loop (`app/web/public/mo/mo-mine.mp4`; its prompts are in `mo-mine-poster.webp.json` there), re-encoded to 720 px.

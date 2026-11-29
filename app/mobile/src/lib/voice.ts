@@ -2,8 +2,13 @@ import { createAudioPlayer, type AudioStatus } from 'expo-audio';
 
 import { apiUrl } from './api';
 
+const ENGINE = process.env.EXPO_PUBLIC_ENGINE_URL;
+const voiceUrl = (text: string) => ENGINE
+  ? `${ENGINE.replace(/\/$/, '')}/voice?text=${encodeURIComponent(text)}`
+  : apiUrl('voice', { text });
+
 /** Asks the server to synthesize `text` now, so that saying it later starts at once. */
-export const prepare = (text: string) => void fetch(apiUrl('voice', { text })).catch(() => {});
+export const prepare = (text: string) => void fetch(voiceUrl(text)).catch(() => {});
 
 let active: (() => void) | undefined;
 /** Cuts off whichever clip currently owns playback. */
@@ -47,8 +52,8 @@ function playClip(url: string, { startWithin = 8000, endWithin = 20000, onStart,
     const sub = player.addListener('playbackStatusUpdate', update);
     const startup = setTimeout(() => finish('unavailable'), startWithin);
     const cap = setTimeout(() => finish('unavailable'), endWithin);
-    // Expo web's final timeupdate can be throttled; read the real ended flag for timed slides.
-    const webEnd = onProgress && typeof document !== 'undefined'
+    // Expo web's final timeupdate can be throttled; read the real ended flag so clips release playback promptly.
+    const webEnd = typeof document !== 'undefined'
       ? setInterval(() => { if (player.currentStatus.didJustFinish) finish('ended'); }, 100)
       : undefined;
     active = stop;
@@ -58,7 +63,7 @@ function playClip(url: string, { startWithin = 8000, endWithin = 20000, onStart,
 }
 
 /** Says `text` in the Gradium voice. */
-export const say = (text: string, options?: ClipOptions) => playClip(apiUrl('voice', { text }), options);
+export const say = (text: string, options?: ClipOptions) => playClip(voiceUrl(text), options);
 
 /** Plays 8 seconds of a track with only its bass line. */
 export const playBass = (trackId: number) => playClip(apiUrl('bass', { id: trackId })).finished;

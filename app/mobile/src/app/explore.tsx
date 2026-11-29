@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { GemCard } from '@/components/gem-card';
 import { MiniPlayer } from '@/components/mini-player';
@@ -27,6 +27,9 @@ WebBrowser.maybeCompleteAuthSession();
  */
 export default function Explore() {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  // Leave room for the 220 dp art, 320 dp text, and the gap and page gutters.
+  const narrow = width < 640;
   const { kept, liked, plays, picks, learned, play } = useStore();
   const [round, setRound] = useState(0);
   const [fromApp, setFromApp] = useState(false);
@@ -98,28 +101,28 @@ export default function Explore() {
         <View style={styles.page}>
           {/* The door: the Deezer account first; the app's own songs only when asked for, and named. */}
           {deezer !== 'checking' && !fromDeezer && !appDig && (
-            <View style={styles.gate}>
+            <View style={[styles.gate, narrow && styles.gateStacked]}>
               {/* The Spyglass's tool, drawn like Mo; Mo himself digs below once the tunnel starts. */}
               <View style={styles.pose}>
                 <Image source={require('../../assets/paths/spyglass.webp')} style={styles.poseArt} contentFit="contain" accessibilityLabel="A brass spyglass" />
               </View>
-              <View style={styles.gateText}>
+              <View style={[styles.gateText, narrow && styles.gateTextStacked]}>
                 {/* Where Deezer cannot be reached (a phone, until its HTTPS login is set), the songs loved here stand in for
                     the Deezer likes, and the screen says so. */}
-                <T type="title" style={styles.gateTitle}>
+                <T type="title" style={!narrow && styles.gateTitle}>
                   {deezer === 'unset' ? 'Look through the songs you love' : 'Look through your Deezer likes'}
                 </T>
                 <T color="textSecondary">
                   Mo reads the songs you {deezer === 'unset' ? 'love here' : 'liked on Deezer'}, finds the ones that hold together, your
                   vein, and digs wide from there: 5 emerging artists, and nothing you already know.
                 </T>
-                {deezer === 'off' && <Button label="Connect Deezer" onPress={connect} style={styles.gateButton} />}
+                {deezer === 'off' && <Button label="Connect Deezer" onPress={connect} style={narrow ? styles.gateButtonStacked : styles.gateButton} />}
                 {deezer === 'unset' && loved.length === 0 && (
                   <View style={styles.orApp}>
                     <T type="small" color="textSecondary">
                       Like a few songs, or put one on the Treasure map: Mo digs from there.
                     </T>
-                    <Button label="Open the Treasure map" onPress={() => router.push('/map')} style={styles.gateButton} />
+                    <Button label="Open the Treasure map" onPress={() => router.push('/map')} style={narrow ? styles.gateButtonStacked : styles.gateButton} />
                   </View>
                 )}
                 {loved.length > 0 && (
@@ -131,7 +134,7 @@ export default function Explore() {
                       secondary
                       label={loved.length === 1 ? 'Dig from that song' : `Dig from these ${loved.length} songs`}
                       onPress={() => setFromApp(true)}
-                      style={styles.gateButton}
+                      style={narrow ? styles.gateButtonStacked : styles.gateButton}
                     />
                   </View>
                 )}
@@ -217,17 +220,20 @@ const STEPS: Partial<Record<DigStep, string>> = {
 };
 
 const styles = StyleSheet.create({
-  // Centred on a large screen, at the web app's width; the room decides the columns, never a width read from the window.
+  // Centred on a large screen, at the web app's width.
   page: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: Spacing.three },
   // Mo at his spyglass beside the words on a large screen, above them on a phone.
-  gate: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: Spacing.five, paddingVertical: Spacing.five },
+  gate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.five, paddingVertical: Spacing.five },
+  gateStacked: { flexDirection: 'column', gap: Spacing.three, paddingVertical: Spacing.three },
   // On white, as on the home's path cards.
   pose: { width: 220, height: 220, borderRadius: 28, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   poseArt: { width: 184, height: 184 },
   // 560 px and 36 px: the title holds on one line beside Mo on a computer (measured about 20 px a character).
   gateText: { flexGrow: 1, flexShrink: 1, flexBasis: 320, maxWidth: 560, gap: Spacing.three },
+  gateTextStacked: { width: '100%', flexGrow: 0, flexBasis: 'auto' },
   gateTitle: { fontSize: 36, lineHeight: 40, letterSpacing: -0.9 },
   gateButton: { alignSelf: 'flex-start', minWidth: 220 },
+  gateButtonStacked: { alignSelf: 'stretch' },
   orApp: { gap: Spacing.two, marginTop: Spacing.two, paddingTop: Spacing.three, borderTopWidth: 1, borderTopColor: '#2A2234' },
   // The invitation to connect: its words, and the button beside them, or under them on a phone.
   connect: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, marginTop: Spacing.three, padding: Spacing.three, borderRadius: 20 },
