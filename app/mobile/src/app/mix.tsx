@@ -2,11 +2,12 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, FlatList, Platform, Pressable, StyleSheet, View, type FlatListProps } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Platform, Pressable, StyleSheet, View, type FlatListProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { MoLoop, MoScene } from '@/components/mo';
+import { mixForDeezer, useSaveToDeezer } from '@/components/save-to-deezer';
 import { Status } from '@/components/status';
 import { Button, Fonts, T } from '@/components/ui';
 import { Gradients, Spacing } from '@/constants/theme';
@@ -43,6 +44,9 @@ export default function Mix() {
   }, [generated]);
 
   const tracks = stale ? [] : (playlist?.tracks ?? []);
+  const exported = mixForDeezer(playlist?.seeds ?? [], tracks);
+  const deezer = useSaveToDeezer(tracks, exported.title, exported.description);
+  const [bar, setBar] = useState(Infinity);
   // The recap agent takes about 20 s, so start it once listening signals have settled.
   const recapKey = JSON.stringify(buildRecap(tracks, { liked, plays }, playlist?.veine));
   useEffect(() => {
@@ -80,26 +84,68 @@ export default function Mix() {
           )}
         </View>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Close mix"
-        style={[styles.back, { top: insets.top + Spacing.two }]}
-        onPress={() => router.back()}>
-        <Icon name="back" size={22} />
-      </Pressable>
-      {/* The songs the mix is dug from: back on the treasure map to change them (× takes one off, the search adds one);
-          "Dig" there makes the new mix. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Edit the songs this mix is dug from"
-        style={({ pressed }) => [styles.edit, { top: insets.top + Spacing.two }, pressed && { opacity: 0.7 }]}
-        onPress={() => router.push('/map')}>
-        <Icon name="edit" size={18} color="#FFFFFF" />
-        <T type="small" style={styles.editText}>
-          Edit songs
-        </T>
-      </Pressable>
+      {/* The mix's own actions, over the feed: close it, keep it in Deezer, change the songs it is dug from. */}
+      <View pointerEvents="box-none" style={[styles.bar, { top: insets.top + Spacing.two }]} onLayout={(e) => setBar(e.nativeEvent.layout.width)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close mix" style={styles.back} onPress={() => router.back()}>
+          <Icon name="back" size={22} />
+        </Pressable>
+        <View pointerEvents="box-none" style={styles.barEnd}>
+          {deezer.shown && <SaveMix {...deezer} />}
+          {/* The songs the mix is dug from: back on the treasure map to change them (× takes one off, the search adds one);
+              "Dig" there makes the new mix. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit the songs this mix is dug from"
+            style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+            onPress={() => router.push('/map')}>
+            <Icon name="edit" size={18} color="#FFFFFF" />
+            <T type="small" style={styles.chipText}>
+              {deezer.shown && bar < ROOM_FOR_BOTH ? 'Edit' : 'Edit songs'}
+            </T>
+          </Pressable>
+        </View>
+      </View>
     </View>
+  );
+}
+
+// Close (40 px), "Save to Deezer" (148) and "Edit songs" (118) take 322 px with their gaps (measured on the web build):
+// under 352 px of bar they would nearly touch, so on a 360 px phone (328 px of bar) "Edit songs" says "Edit", its pencil
+// beside it.
+const ROOM_FOR_BOTH = 352;
+
+/**
+ * The mix kept in the listener's Deezer account in one tap: Deezer's login first when they are not connected (Maxence's
+ * account), then the playlist is written once and the pill opens it (components/save-to-deezer.tsx).
+ */
+function SaveMix({ link, state, busy, save }: ReturnType<typeof useSaveToDeezer>) {
+  const label = link
+    ? 'Open in Deezer'
+    : state === 'connecting'
+      ? 'Connecting…'
+      : state === 'saving'
+        ? 'Saving…'
+        : state === 'error'
+          ? 'Try again'
+          : 'Save to Deezer';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={link ? 'Open this mix in Deezer' : state === 'error' ? 'Deezer did not take the playlist. Try again' : 'Save this mix to Deezer'}
+      accessibilityHint={link ? 'Opens the playlist on Deezer' : 'Writes this mix as a playlist in your Deezer account'}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={save}
+      style={({ pressed }) => [styles.chip, styles.save, state === 'error' && styles.chipError, pressed && styles.chipPressed]}>
+      {busy ? (
+        <ActivityIndicator size="small" color="#FFFFFF" style={styles.chipSpinner} />
+      ) : (
+        <Icon name={link ? 'playlistAdded' : 'playlistAdd'} size={18} color={link ? '#C995FF' : '#FFFFFF'} />
+      )}
+      <T type="small" style={styles.chipText} accessibilityLiveRegion="polite">
+        {label}
+      </T>
+    </Pressable>
   );
 }
 
@@ -387,9 +433,17 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: Spacing.four },
   digging: { alignItems: 'center', gap: Spacing.three },
-  edit: { position: 'absolute', right: Spacing.three, height: 40, borderRadius: 20, paddingLeft: 12, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.35)' },
-  editText: { color: '#FFFFFF', fontFamily: Fonts.strong },
-  back: { position: 'absolute', left: Spacing.three, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  bar: { position: 'absolute', left: Spacing.three, right: Spacing.three, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  chip: { height: 40, borderRadius: 20, paddingLeft: 12, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'transparent' },
+  chipPressed: { opacity: 0.7 },
+  // As wide as "Save to Deezer" (147 px measured), whatever it says: the pill does not jump while it connects and saves.
+  save: { minWidth: 148, justifyContent: 'center' },
+  // The pink of the app's flow gradient: the playlist was not written.
+  chipError: { borderColor: Gradients.flow[0] },
+  chipSpinner: { width: 18, height: 18 },
+  chipText: { color: '#FFFFFF', fontFamily: Fonts.strong },
   pill: { position: 'absolute', alignSelf: 'center', height: 48, borderRadius: 24, overflow: 'hidden', paddingHorizontal: Spacing.three, flexDirection: 'row', alignItems: 'center', gap: 10 },
   page: { overflow: 'hidden' },
   // On a computer the page is one column (640 px) with the cover and its words together; on a phone, the whole width.

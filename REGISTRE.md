@@ -4,7 +4,15 @@ Chaque étape a ici une entrée datée, la plus récente en haut. La préparatio
 
 ## 29 novembre 2026
 
-### Mo enlève et échange un titre ; « Edit songs » dans le mix (4 h 10 – 4 h 30)
+### « Save to Deezer » revient dans le Mix (4 h 18 – 4 h 28)
+
+- **Retour d'Aurian** : « tu as aussi enlevé la connexion rapide à Deezer pour transmettre le mix actuel à Deezer ».
+- **Ce qui s'était passé** : le bouton existait toujours, mais dans la liste du mix ; depuis que « Dig », « Your mix » et « Create my mix » ouvrent le Mix d'Eugene (3 h 08), on n'y passait plus.
+- **Fait** : en haut du Mix, à côté de « Edit songs », la pastille **Save to Deezer**. Sans connexion, le geste ouvre la connexion Deezer (« Connecting… »), puis écrit la playlist (« Saving… ») ; ensuite elle dit **Open in Deezer**. Le Mix et la liste partagent le même enregistrement (`useSaveToDeezer`), et la playlist porte le nom des artistes du mix, chacun une fois (avant, deux titres de Drake donnaient « Drake, Drake »). Sur un téléphone de 360 px, « Edit songs » devient « Edit » pour que les trois boutons ne se touchent pas.
+- **Vérifié dans Chrome**, à 390 px, 360 px et 1280 × 800 : le geste ouvre la vraie page de connexion de Deezer ; si on la ferme, la pastille redevient « Save to Deezer » ; une fois le mix enregistré, le Mix et la liste disent « Open in Deezer ». La largeur de la pastille ne bouge pas d'un état à l'autre (148 px). 46 tests, typage, lint.
+- **Sur les téléphones**, la pastille n'apparaît pas encore : la connexion Deezer y passe par l'adresse HTTPS que Maxence prépare (`EXPO_PUBLIC_DEEZER_URL`).
+
+### Mo enlève et échange un titre ; « Edit songs » dans le mix (4 h 07 – 4 h 18)
 
 - **Retours d'Aurian** : « la voix ne comprend pas quand je lui dis d'enlever un morceau de la carte pour en mettre un autre, pourtant c'est elle qui propose » ; « le mix n'a pas d'endroit pour modifier ses sons facilement ».
 - **Ce que disait son appel de 4 h 09** : la carte était pleine ; Mo demandait lequel enlever, Aurian disait « God's Plan », Mo répondait « je le jette ! » sans rien faire (il n'avait aucun outil pour enlever), puis butait encore sur la carte pleine.

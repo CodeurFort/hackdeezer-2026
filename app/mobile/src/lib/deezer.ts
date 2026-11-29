@@ -54,3 +54,7 @@ export const relatedArtists = (id: number) => list<Required<Artist>>(`/artist/${
 
 export const formatFans = (n = 0) =>
   n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n);
+
+/** The artists of these songs, each named once (two picks by Drake say "Drake", not "Drake, Drake"). */
+export const artistNames = (tracks: Track[], max = Infinity) =>
+  [...new Set(tracks.map((t) => t.artist.name.trim()))].slice(0, max).join(', ');

@@ -6,7 +6,7 @@ import { CoverMosaic } from '@/components/cover-mosaic';
 import { GemCard } from '@/components/gem-card';
 import { MiniPlayer } from '@/components/mini-player';
 import { MoEmpty, MoScene } from '@/components/mo';
-import { SaveToDeezer } from '@/components/save-to-deezer';
+import { mixForDeezer, SaveToDeezer } from '@/components/save-to-deezer';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
 import { Icon } from '@/components/icon';
@@ -14,7 +14,7 @@ import { Button, Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
-import type { Track } from '@/lib/deezer';
+import { artistNames, type Track } from '@/lib/deezer';
 import { redraw } from '@/lib/emerging';
 import { strongest } from '@/lib/learning';
 import { layer } from '@/lib/priorities';
@@ -139,7 +139,7 @@ export default function Playlist() {
                     <T type="title" style={styles.h1}>
                       Your mix
                     </T>
-                    <T color="textSecondary">Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}</T>
+                    <T color="textSecondary">Inspired by {artistNames(playlist?.seeds ?? [], 3)}</T>
                     {/* Change the songs the mix is dug from, on the treasure map; "Dig" there makes the new mix. */}
                     <Pressable accessibilityRole="link" accessibilityLabel="Edit the songs this mix is dug from" onPress={() => router.push('/map')} style={({ pressed }) => [styles.editLink, pressed && { opacity: 0.6 }]}>
                       <Icon name="edit" size={16} color={theme.accent} />
@@ -155,12 +155,7 @@ export default function Playlist() {
                 </View>
                 {/* Play opens Eugene's Mix: the same songs as a feed, one per screen, each playing as it comes into view. */}
                 <Button label="Play" onPress={() => router.push('/mix')} style={styles.playAll} />
-                <SaveToDeezer
-                  tracks={tracks}
-                  title={`Keymotion: inspired by ${(playlist?.seeds ?? []).map((p) => p.artist.name).slice(0, 3).join(', ')}`}
-                  description={`Your songs, then emerging artists Mo, the mole, found under their style: ${emerging.map((t) => t.artist.name.trim()).join(', ')}.`}
-                  style={styles.playAll}
-                />
+                <SaveToDeezer tracks={tracks} {...mixForDeezer(playlist?.seeds ?? [], tracks)} style={styles.playAll} />
               </View>
 
               <T type="heading" style={styles.section}>

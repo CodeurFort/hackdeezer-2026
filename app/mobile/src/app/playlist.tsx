@@ -4,12 +4,12 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TrackRow } from '@/components/track-row';
-import { SaveToDeezer } from '@/components/save-to-deezer';
+import { mixForDeezer, SaveToDeezer } from '@/components/save-to-deezer';
 import { Icon } from '@/components/icon';
 import { Button, Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { Track } from '@/lib/deezer';
+import { artistNames, type Track } from '@/lib/deezer';
 import { EMERGING_SHOWN, redraw } from '@/lib/emerging';
 import { recommendMix } from '@/lib/recommend';
 import { useStore } from '@/lib/store';
@@ -74,7 +74,7 @@ export default function Playlist() {
       <View style={styles.header}>
         <T type="heading">Your mix</T>
         <T type="small" color="textSecondary">
-          Inspired by {playlist?.seeds.map((p) => p.artist.name).slice(0, 3).join(', ')}
+          Inspired by {artistNames(playlist?.seeds ?? [], 3)}
         </T>
         {/* Change the songs the mix is dug from, on the treasure map; "Dig" there makes the new mix. */}
         <Pressable accessibilityRole="link" accessibilityLabel="Edit the songs this mix is dug from" onPress={() => router.push('/map')} style={({ pressed }) => [styles.editLink, pressed && { opacity: 0.6 }]}>
@@ -124,7 +124,7 @@ export default function Playlist() {
       </View>
 
       <View style={styles.footer}>
-        <SaveToDeezer tracks={tracks} title={`Keymotion: ${(playlist?.seeds ?? []).map((t) => t.artist.name).join(', ')}`} description="Familiar sounds and emerging artists from your Keymotion mix." />
+        <SaveToDeezer tracks={tracks} {...mixForDeezer(playlist?.seeds ?? [], tracks)} />
         <T type="small" color="textSecondary" style={{ textAlign: 'center' }}>
           {emerging.length} emerging artists in this mix. See who they are.
         </T>

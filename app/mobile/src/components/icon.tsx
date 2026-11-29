@@ -25,6 +25,8 @@ const ICONS = {
   music: { ios: 'music.note.house', android: 'home' },
   call: { ios: 'phone.fill', android: 'call' },
   edit: { ios: 'pencil', android: 'edit' },
+  playlistAdd: { ios: 'text.badge.plus', android: 'playlist_add' },
+  playlistAdded: { ios: 'text.badge.checkmark', android: 'playlist_add_check' },
   hangup: { ios: 'phone.down.fill', android: 'call_end' },
   mic: { ios: 'mic.fill', android: 'mic' },
   micOff: { ios: 'mic.slash.fill', android: 'mic_off' },
