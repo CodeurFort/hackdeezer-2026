@@ -2,6 +2,8 @@
 
 **Appliqué sur `main` le 28 novembre à 18 h 46**, à la demande d'Aurian, avec deux ajouts vérifiés dans un navigateur : une raison par ligne dans le lecteur, et le tirage de 2 artistes émergents parmi 5 (`app/mobile/src/lib/emerging.ts`, idée de Maxence). La suite de cette page est la notice d'origine.
 
+Depuis (gardé pour mémoire, le code a changé) : la playlist n'est plus « 3 + 2 » (tes 1 à 3 titres puis 2 émergents sur la carte, 5 émergents et aucun titre connu avec la longue-vue), et les poids ne viennent plus d'un écran de priorités mais des gestes de l'auditeur (`app/mobile/src/lib/learning.ts`).
+
 Pour Eugene. Refait et vérifié le 28 novembre à 17 h 46 sur le code de `db13921`, après la fusion des priorités de Vadim, qui avait changé `recommend.ts` et `playlist.tsx` : le typage passe, le lint passe, les 12 tests passent, et l'appel exact de l'appli (raisons en anglais, priorités et commande ensemble) a été joué contre le vrai moteur.
 
 ## Ce qui est déjà fait

@@ -1,6 +1,6 @@
 # La web app de Keymotion
 
-La démo du pitch, sur ordinateur. Elle s'ouvre sur Mo, la taupe, en train de miner, puis propose deux chemins :
+La première démo, sur ordinateur (28 novembre au soir). Depuis le 28 novembre à 23 h 20, la démo du pitch est l'appli Expo ([`app/mobile`](../README.md)), qui a repris ce que celle-ci avait de mieux ; cette web app sert encore à la connexion Deezer dans le navigateur, puisque son serveur tient l'adresse `localhost:3000`. Elle s'ouvre sur Mo, la taupe, en train de miner, puis propose deux chemins :
 
 - **Treasure map** (exploration ciblée) : tu choisis de 1 à 3 titres que tu aimes et ce qui compte pour toi ; Mo creuse vers les titres qui le partagent. Elle finit sur « Your mix » : tes titres, puis 2 artistes émergents tirés au sort parmi les 5 plus proches (l'idée de Maxence).
 - **Spyglass** (exploration large) : tu connectes ton compte Deezer ; Mo regarde tes favoris, trouve les 3 qui se ressemblent le plus, ta veine, et creuse à partir d'elle. Elle vise large et finit sur « What Mo found » : 5 artistes émergents tirés parmi les 10 plus proches, et aucun titre que tu connais déjà.

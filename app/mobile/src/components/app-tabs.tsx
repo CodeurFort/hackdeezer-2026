@@ -46,9 +46,10 @@ export default function AppTabs() {
               md="volunteer_activism"
             />
           </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="settings">
-            <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf="slider.horizontal.3" md="tune" />
+          {/* Stats, Eugene's name for what Mo learned of the listener's ear (29 November): it shows, it asks nothing. */}
+          <NativeTabs.Trigger name="stats">
+            <NativeTabs.Trigger.Label>Stats</NativeTabs.Trigger.Label>
+            <NativeTabs.Trigger.Icon sf="chart.bar.xaxis" md="bar_chart" />
           </NativeTabs.Trigger>
         </NativeTabs>
       </BlurTargetView>

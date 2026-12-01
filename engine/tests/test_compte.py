@@ -208,3 +208,65 @@ class RetourAppli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConnexionDansLAppli(unittest.TestCase):
+    """Le téléphone sans adresse HTTPS : il montre la page de Deezer et rend au moteur le code attrapé au retour."""
+
+    def setUp(self):
+        import threading
+        from http.server import ThreadingHTTPServer
+        from keymotion import serveur as sv
+        self.sv = sv
+        env = mock.patch.dict(os.environ, {"DEEZER_CLIENT_ID": "appli-test"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.serveur = ThreadingHTTPServer(("127.0.0.1", 0), sv.Api)
+        self.addCleanup(self.serveur.server_close)
+        threading.Thread(target=self.serveur.serve_forever, daemon=True).start()
+        self.addCleanup(self.serveur.shutdown)
+        p = mock.patch.object(sv, "prechauffer", lambda id_session: None)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _ouvrir(self, chemin, corps=None, session=None):
+        import json, urllib.request
+        req = urllib.request.Request(f"http://127.0.0.1:{self.serveur.server_port}{chemin}",
+                                     data=json.dumps(corps).encode() if corps is not None else None,
+                                     headers={"Content-Type": "application/json", **({"X-Keymotion-Session": session} if session else {})},
+                                     method="POST" if corps is not None else "GET")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.load(r), r.headers
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code, json.load(e), e.headers
+
+    def test_le_depart_donne_session_et_adresse_sans_cookie(self):
+        import urllib.parse
+        statut, d, entetes = self._ouvrir("/compte/connexion-appli")
+        self.assertEqual(statut, 200)
+        self.assertIsNone(entetes.get("Set-Cookie"))
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(d["url"]).query)
+        self.assertEqual(q["redirect_uri"], [compte.RETOUR])
+        self.assertEqual(d["retour"], compte.RETOUR)
+        self.assertTrue(d["session"] and q["state"][0])
+
+    def test_le_code_attrape_connecte_la_session(self):
+        import urllib.parse
+        _, d, _ = self._ouvrir("/compte/connexion-appli")
+        etat = urllib.parse.parse_qs(urllib.parse.urlsplit(d["url"]).query)["state"][0]
+        with mock.patch.object(compte, "_poster", return_value=(200, {"access_token": "test", "expires_in": 3600})) as poster:
+            statut, r, _ = self._ouvrir("/compte/rappel-appli", {"code": "c", "etat": etat}, d["session"])
+        self.assertEqual((statut, r), (200, {"connecte": True}))
+        self.assertTrue(compte.connecte(d["session"]))
+        self.assertEqual(poster.call_args[0][1]["redirect_uri"], compte.RETOUR)
+
+    def test_un_mauvais_etat_est_refuse_sans_appeler_deezer(self):
+        _, d, _ = self._ouvrir("/compte/connexion-appli")
+        with mock.patch.object(compte, "_poster") as poster:
+            statut, r, _ = self._ouvrir("/compte/rappel-appli", {"code": "c", "etat": "faux"}, d["session"])
+        self.assertEqual(statut, 401)
+        self.assertTrue(r["reconnecter"])
+        poster.assert_not_called()
+        self.assertFalse(compte.connecte(d["session"]))

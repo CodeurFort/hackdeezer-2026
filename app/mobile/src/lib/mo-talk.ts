@@ -123,3 +123,39 @@ export function bestSong<T extends Found>(results: T[], heard: string): T | unde
     .sort((a, b) => score(b) - score(a))[0];
 }
 
+const ORDINALS: Record<string, number> = {
+  first: 0, '1st': 0, one: 0, premier: 0, premiere: 0, 'première': 0,
+  second: 1, '2nd': 1, two: 1, deuxieme: 1, 'deuxième': 1, seconde: 1,
+  third: 2, '3rd': 2, three: 2, troisieme: 2, 'troisième': 2,
+};
+const plain = (x: string) =>
+  x
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Which song on the map the listener means ("God's Plan", "the one by Drake", "the third", "the last"): its index, or
+ * -1 when none or several match. The title or the artist first; a place ("the second") only when no name matches.
+ */
+export function matchPick(picks: { title: string; artist: { name: string } }[], heard: string): number {
+  const q = plain(heard);
+  if (!q || picks.length === 0) return -1;
+  const scores = picks.map((p) => {
+    const title = plain(p.title);
+    const artist = plain(p.artist.name);
+    return (q.includes(title) || title.includes(q) ? 2 : 0) + (artist && q.includes(artist) ? 1 : 0);
+  });
+  const best = Math.max(...scores);
+  if (best > 0) return scores.filter((x) => x === best).length === 1 ? scores.indexOf(best) : -1;
+  if (/\b(last|derniere|dernier)\b/.test(q)) return picks.length - 1;
+  for (const [word, i] of Object.entries(ORDINALS)) {
+    if (new RegExp(`\\b${plain(word)}\\b`).test(q) && i < picks.length) return i;
+  }
+  return -1;
+}
+

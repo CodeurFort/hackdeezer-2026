@@ -34,7 +34,10 @@ function once(key: string, make: () => Promise<EngineMix>) {
   if (!p) {
     p = make();
     const request = p;
-    p.catch(() => { if (asked.get(key) === request) asked.delete(key); });
+    // An error is not kept, nor a mix with no emerging artist (the engine's analyses were not ready in time): the next
+    // ask goes back to the engine, which has finished them by then (Eugene, 29 November).
+    const forget = () => { if (asked.get(key) === request) asked.delete(key); };
+    p.then(({ tracks }) => { if (!key.startsWith('fallback:') && !tracks.some((t) => t.emerging)) forget(); }, forget);
     asked.set(key, p);
     if (asked.size > 20) asked.delete(asked.keys().next().value!);
   }

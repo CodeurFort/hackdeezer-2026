@@ -187,6 +187,24 @@ class PrechaufferTitres(unittest.TestCase):
         with self.assertRaises(ValueError):
             sv.calculer_playlist({"seeds": [1], "budget_s": 0})
 
+    def test_sans_budget_le_mix_attend_au_plus_le_budget_par_defaut(self):
+        with mock.patch.object(sv, "_seeds", return_value=[{"id": 1}]), mock.patch.object(sv, "composer", return_value={"tracks": []}) as composer:
+            sv.calculer_playlist({"seeds": [1]})
+            self.assertEqual(composer.call_args.kwargs["budget"], sv.PLAYLIST_BUDGET_S)
+            sv.calculer_playlist({"seeds": [1], "budget_s": 20})
+            self.assertEqual(composer.call_args.kwargs["budget"], 20)
+
+    def test_un_mix_sans_emergent_ne_se_garde_pas(self):
+        sans = {"tracks": [{"id": 1, "emerging": False}]}
+        avec = {"tracks": [{"id": 1, "emerging": False}, {"id": 2, "emerging": True}]}
+        with mock.patch.object(sv, "calculer_playlist", side_effect=[sans, avec, sans]) as calcul:
+            corps = {"seeds": [987654321]}
+            self.assertEqual(sv.route_playlist(corps), sans)  # pas gardé : la demande suivante recalcule
+            self.assertEqual(sv.route_playlist(corps), avec)  # gardé
+            self.assertEqual(sv.route_playlist(corps), avec)
+            self.assertEqual(calcul.call_count, 2)
+        sv._playlists.clear()
+
 
 class DejaAimes(unittest.TestCase):
     def test_au_plus_un_titre_deja_aime_le_premier(self):

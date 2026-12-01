@@ -6,7 +6,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Stop } from
 import type { Track } from '@/lib/deezer';
 
 import { Icon } from './icon';
-import { T } from './ui';
+import { Fonts, T } from './ui';
 
 // The Treasure map from the web app (app/web/src/components/Parchment.tsx), drawn the same way: ink on parchment.
 // The listener's songs (1 to 3) land on its crosses in turn, and the dashed path runs from the last of them to the
@@ -19,6 +19,7 @@ const SPOTS = [
   { x: 43, y: 31 },
   { x: 70, y: 52 },
 ];
+const PIN_WIDTH = 24; // Percent of the sheet: the label stays inside the inked area, even on a phone.
 const TREASURE = { x: 86, y: 82 };
 const at = (p: { x: number; y: number }) => `${p.x * 6} ${p.y * 4.4}`;
 
@@ -105,14 +106,14 @@ export function Parchment({ picks, onRemove }: { picks: Track[]; onRemove: (t: T
         <Cross {...TREASURE} size={20} strong />
       </Svg>
       {picks.map((t, i) => (
-        <Animated.View key={t.id} entering={ZoomIn.springify().damping(14)} style={[styles.pin, { left: `${SPOTS[i].x}%`, top: `${SPOTS[i].y}%` }]}>
+        <Animated.View key={t.id} entering={ZoomIn.springify().damping(14)} style={[styles.pin, { left: `${SPOTS[i].x - PIN_WIDTH / 2}%`, top: `${SPOTS[i].y}%` }]}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Take ${t.title} off the map`} onPress={() => onRemove(t)} style={styles.cover}>
             <Image source={t.album.cover_medium} style={styles.coverImage} />
             <View style={styles.remove}>
               <Icon name="close" size={14} color="#FFFFFF" />
             </View>
           </Pressable>
-          <T type="small" numberOfLines={1} style={styles.label}>
+          <T type="small" numberOfLines={1} style={[styles.label, i === 1 ? styles.labelBelow : styles.labelAbove]}>
             {t.title}
           </T>
         </Animated.View>
@@ -124,7 +125,7 @@ export function Parchment({ picks, onRemove }: { picks: Track[]; onRemove: (t: T
 const PIN = 64;
 const styles = StyleSheet.create({
   sheet: { width: '100%', aspectRatio: 600 / 440 },
-  pin: { position: 'absolute', width: 120, marginLeft: -60, marginTop: -PIN / 2, alignItems: 'center', gap: 4 },
+  pin: { position: 'absolute', width: `${PIN_WIDTH}%`, marginTop: -PIN / 2, alignItems: 'center' },
   cover: {
     width: PIN,
     height: PIN,
@@ -147,5 +148,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { color: INK, fontWeight: '700', textAlign: 'center' },
+  label: { position: 'absolute', maxWidth: '100%', paddingHorizontal: 4, borderRadius: 4, backgroundColor: '#F2DCAB', color: INK, fontFamily: Fonts.strong, textAlign: 'center' },
+  labelAbove: { bottom: '100%', marginBottom: 4 },
+  labelBelow: { top: '100%', marginTop: 4 },
 });

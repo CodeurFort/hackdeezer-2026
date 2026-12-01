@@ -1,17 +1,17 @@
-import { BlurTargetView } from 'expo-blur';
 import { Stack } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Platform, StyleSheet, TextInput, View } from 'react-native';
 
-import { PicksBar, useFloatingSpace } from '@/components/picks-bar';
+import { MoEmpty } from '@/components/mo';
+import { PicksFrame, useFloatingSpace } from '@/components/picks-bar';
 import { Status } from '@/components/status';
 import { TrackRow } from '@/components/track-row';
-import { BottomFade } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { searchTracks } from '@/lib/deezer';
-import { useStore } from '@/lib/store';
+import { MAX_PICKS, useStore } from '@/lib/store';
+import { T } from '@/components/ui';
 
 const PLACEHOLDER = 'Songs, artists, albums';
 
@@ -20,7 +20,6 @@ export default function Search() {
   const { picks, togglePick } = useStore();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
-  const list = useRef<ComponentRef<typeof View>>(null);
   const floating = useFloatingSpace();
 
   // Wait for a pause in typing before calling the API.
@@ -59,50 +58,48 @@ export default function Search() {
           style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
         />
       )}
-      <BlurTargetView ref={list} style={{ flex: 1 }}>
-        <FlatList
-          data={tracks}
-          keyExtractor={(t) => String(t.id)}
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingBottom: floating }}
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={
-            <Status
-              loading={results.loading}
-              error={results.error}
-              label={
-                results.loading
-                  ? undefined
-                  : query
-                    ? `Nothing found for "${query}".`
-                    : 'Search for a song you love and tap + next to it.'
-              }
+      <PicksFrame>
+      <FlatList
+        data={tracks}
+        keyExtractor={(t) => String(t.id)}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingBottom: floating }}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          // Status shows only loading and errors: the two other cases need their own words.
+          results.loading || results.error ? (
+            <Status loading={results.loading} error={results.error} />
+          ) : query ? (
+            <T type="small" color="textSecondary" style={styles.none}>
+              Nothing found for “{query}”.
+            </T>
+          ) : (
+            <MoEmpty title="Where should Mo dig?" line={`Search for up to ${MAX_PICKS} songs you love and tap + on each. One is enough.`} />
+          )
+        }
+        renderItem={({ item }) => {
+          const picked = picks.some((p) => p.id === item.id);
+          return (
+            <TrackRow
+              track={item}
+              queue={tracks}
+              action={{
+                icon: picked ? 'added' : 'add',
+                label: picked ? 'Remove from picks' : 'Add to picks',
+                active: picked,
+                onPress: () => togglePick(item),
+              }}
             />
-          }
-          renderItem={({ item }) => {
-            const picked = picks.some((p) => p.id === item.id);
-            return (
-              <TrackRow
-                track={item}
-                queue={tracks}
-                action={{
-                  icon: picked ? 'added' : 'add',
-                  label: picked ? 'Remove from your songs' : 'Add to your songs',
-                  active: picked,
-                  onPress: () => togglePick(item),
-                }}
-              />
-            );
-          }}
-        />
-      </BlurTargetView>
-      <BottomFade />
-      <PicksBar target={list} />
+          );
+        }}
+      />
+      </PicksFrame>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   input: { margin: Spacing.three, height: 44, borderRadius: 12, paddingHorizontal: Spacing.three, fontSize: 16 },
+  none: { textAlign: 'center', padding: Spacing.five },
 });

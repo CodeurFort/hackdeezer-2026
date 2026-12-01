@@ -1,6 +1,7 @@
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
 import type { ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -10,9 +11,10 @@ import { Icon, type IconName } from './icon';
 import { MiniPlayer } from './mini-player';
 import { Fonts, T } from './ui';
 
-// Web has no native tab bar; this bottom bar stands in for it, with the native bar's icons (Material Symbols, as on
-// Android) and the tab you are on marked: its icon lit in Mo's violet on a soft pill, its name in bold. On a large
-// screen the four tabs stay together in the middle rather than spread across the whole width.
+// The browser has no native tab bar; this bottom bar stands in for it, with the native bar's icons (Material Symbols,
+// as on Android) and the tab you are on marked: its icon lit in Mo's violet on a soft pill, its name in bold. On a large
+// screen the four tabs stay together in the middle rather than spread across the whole width. A phone keeps Eugene's
+// native bar (app-tabs.tsx), which Aurian prefers there.
 
 function TabButton({ icon, label, isFocused, ref, ...props }: TabTriggerSlotProps & { icon: IconName; label: string }) {
   const theme = useTheme();
@@ -32,6 +34,7 @@ function TabButton({ icon, label, isFocused, ref, ...props }: TabTriggerSlotProp
 export default function AppTabs() {
   const theme = useTheme();
   const { current, promo } = useStore();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs>
       <TabSlot style={{ flex: 1 }} />
@@ -40,7 +43,7 @@ export default function AppTabs() {
           <MiniPlayer />
         </View>
       )}
-      <TabList style={[styles.list, { backgroundColor: theme.backgroundElement }]}>
+      <TabList style={[styles.list, { backgroundColor: theme.backgroundElement, paddingBottom: Math.max(Spacing.three, insets.bottom) }]}>
         <TabTrigger name="home" href="/" asChild>
           <TabButton icon="music" label="Music" />
         </TabTrigger>
@@ -50,8 +53,8 @@ export default function AppTabs() {
         <TabTrigger name="verynext" href="/verynext" asChild>
           <TabButton icon="backing" label="Verynext" />
         </TabTrigger>
-        <TabTrigger name="settings" href="/settings" asChild>
-          <TabButton icon="tune" label="Settings" />
+        <TabTrigger name="stats" href="/stats" asChild>
+          <TabButton icon="stats" label="Stats" />
         </TabTrigger>
       </TabList>
     </Tabs>

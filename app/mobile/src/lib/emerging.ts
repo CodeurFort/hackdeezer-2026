@@ -41,3 +41,9 @@ export function atMostOneKnown<T>(tracks: T[], known: (t: T) => boolean): T[] {
     return true;
   });
 }
+
+/**
+ * Whether the bass is one of the reasons the engine gives for this track ("A bass line that moves like yours"): only
+ * then is "Compare bass" offered, and hearing both bass lines shows something. English or French reasons ("basse").
+ */
+export const bassIsAReason = (t: { raisons?: string[] }) => !!t.raisons?.some((r) => /bass/i.test(r));

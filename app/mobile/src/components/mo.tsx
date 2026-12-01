@@ -6,7 +6,10 @@ import { Animated, AppState, Platform, Pressable, StyleSheet, View, type Dimensi
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { Spacing } from '@/constants/theme';
+import type { Pose as MascotPose } from '@/lib/mascot';
 
+import { Mascot } from './mascot';
+import { KeymotionWord } from './keymotion-word';
 import { T } from './ui';
 
 // Mo, the mole: the Keymotion mascot. He shows up when he is doing something for the listener (docs/marque.md):
@@ -99,15 +102,37 @@ export function MoScene({ scene, max = 360, label, style }: { scene: Scene; max?
       return () => setFocused(false);
     }, []),
   );
+  const pose = flat(scene);
+  if (pose) {
+    return (
+      <View style={[styles.flatScene, style]}>
+        <Mascot pose={pose} size={Math.min(max, 260)} label={label} />
+      </View>
+    );
+  }
   return <Loop scene={scene} width="100%" max={max} label={label} playing={focused} style={{ borderRadius: 24, overflow: 'hidden', ...style }} />;
 }
 
 /** A still of Mo, for places where he waits with the listener (an empty list) rather than works. */
 /** Mo's poses on a clear ground: holding his treasure map, looking through his spyglass. */
 const POSES = { map: require('../../assets/mo/map.webp'), spyglass: require('../../assets/mo/spyglass.webp') } as const;
+
+// On a phone, Mo in the app is the mole to dress, drawn flat (components/mascot.tsx), in the coat and accessories the
+// listener chose: a 3D loop while a streaming app scrolls is too much (Aurian, 29 November). The 3D stays for the
+// opening, the call and the browser.
+const FLAT: Partial<Record<Scene | Pose, MascotPose>> = { map: 'map', spyglass: 'telescope', coherence: 'sorting', exploration: 'tunnel' };
+const flat = (scene: Scene | Pose) => (Platform.OS === 'web' ? undefined : FLAT[scene]);
 export type Pose = keyof typeof POSES;
 
 export function MoStill({ scene, size, label, style }: { scene: Scene | Pose; size: number; label: string; style?: ImageStyle }) {
+  const drawn = flat(scene);
+  if (drawn) {
+    return (
+      <View style={[{ width: size, height: size }, style as ViewStyle]}>
+        <Mascot pose={drawn} size={size} label={label} />
+      </View>
+    );
+  }
   const pose = scene === 'map' || scene === 'spyglass';
   return (
     <Image
@@ -208,9 +233,7 @@ export function MoIntro() {
           onReady={() => setReady(true)}
           style={{ borderRadius: 28, overflow: 'hidden' }}
         />
-        <T type="title" style={{ fontSize: 40, lineHeight: 46, letterSpacing: -0.8 }}>
-          Keymotion
-        </T>
+        <KeymotionWord size={46} />
         <T color="textSecondary" style={{ textAlign: 'center', maxWidth: 320 }}>
           Mo digs under the style of the songs you love, down to the artists just starting out.
         </T>
@@ -221,6 +244,7 @@ export function MoIntro() {
 
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
+  flatScene: { alignItems: 'center', justifyContent: 'center' },
   over: { position: 'absolute', top: 0, left: 0 },
   empty: { alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.five },
   intro: { backgroundColor: MINE, zIndex: 10 },

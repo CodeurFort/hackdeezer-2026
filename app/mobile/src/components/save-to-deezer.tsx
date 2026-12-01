@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { account, AccountError, connectDeezer, savePlaylist } from '@/lib/account';
-import type { Track } from '@/lib/deezer';
+import { artistNames, type Track } from '@/lib/deezer';
 import { useStore } from '@/lib/store';
 
 import { Button, T } from './ui';
@@ -14,7 +14,14 @@ import { Button, T } from './ui';
 
 type State = 'idle' | 'connecting' | 'saving' | 'error';
 
-export function SaveToDeezer({ tracks, title, description, style }: { tracks: Track[]; title: string; description: string; style?: ViewStyle }) {
+/** How a mix is named in Deezer: by the artists of the songs it was dug from, then the emerging artists it found. */
+export const mixForDeezer = (seeds: Track[], tracks: Track[]) => ({
+  title: `Keymotion: inspired by ${artistNames(seeds, 3)}`,
+  description: `Your songs, then emerging artists Mo, the mole, found under their style: ${artistNames(tracks.filter((t) => t.emerging))}.`,
+});
+
+/** The saving itself, shared by the button of the lists and the pill of the Mix feed: the same mix is written once. */
+export function useSaveToDeezer(tracks: Track[], title: string, description: string) {
   const { exported, rememberExport } = useStore();
   const key = tracks.map((t) => t.id).join(',');
   const link = exported[key];
@@ -55,7 +62,18 @@ export function SaveToDeezer({ tracks, title, description, style }: { tracks: Tr
     }
   };
 
-  if (deezer === 'checking' || deezer === 'unset' || tracks.length === 0) return null;
+  return {
+    shown: deezer !== 'checking' && deezer !== 'unset' && tracks.length > 0,
+    link,
+    state,
+    busy: state === 'connecting' || state === 'saving',
+    save,
+  };
+}
+
+export function SaveToDeezer({ tracks, title, description, style }: { tracks: Track[]; title: string; description: string; style?: ViewStyle }) {
+  const { shown, link, state, busy, save } = useSaveToDeezer(tracks, title, description);
+  if (!shown) return null;
   const label = link
     ? 'Open in Deezer'
     : state === 'connecting'
@@ -65,7 +83,7 @@ export function SaveToDeezer({ tracks, title, description, style }: { tracks: Tr
         : 'Save to Deezer';
   return (
     <View style={[styles.wrap, style]}>
-      <Button secondary label={label} onPress={save} disabled={state === 'connecting' || state === 'saving'} accessibilityHint={link ? 'Opens the playlist on Deezer' : 'Writes this mix as a playlist in your Deezer account'} />
+      <Button secondary label={label} onPress={save} disabled={busy} accessibilityHint={link ? 'Opens the playlist on Deezer' : 'Writes this mix as a playlist in your Deezer account'} />
       {(link || state === 'error') && (
         <T type="small" color="textSecondary" style={styles.note} accessibilityLiveRegion="polite">
           {link ? 'Saved in your Deezer account.' : 'Deezer did not take the playlist. Try again.'}

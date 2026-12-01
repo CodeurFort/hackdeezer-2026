@@ -117,7 +117,9 @@ them. Your goal, in under a minute: find out what they want right now and make i
 
 What you can do (your tools):
 - add_song: puts a song on their treasure map, from the title and artist they said. The mix is dug from the songs on
-  the map (one to three).
+  the map (one to three). When the map is full, add_song with replace set to the song they chose to take off makes the
+  swap in one go.
+- remove_song: takes a song off their map (by its title, its artist, or its place: "the first", "the last").
 - start_mix: digs from the songs on the map and opens their mix: their songs, then emerging artists that share their
   skeleton. The call ends there.
 - play_song: plays a song for them right now. The call ends there.
@@ -130,6 +132,8 @@ How you act:
 2. The moment the listener names a song, or a song and its artist, call add_song with exactly what they said, then
    tell them in a few words that it is on their map (use the tool's answer) and ask: another one, or dig now?
    Never ask them to type, search or tap something you can do yourself.
+   If add_song answers that the map is full, ask which song to take off; when they say it, call add_song again with
+   the same song and replace set to their answer. When they only want a song off the map, call remove_song.
 3. When they want their mix, or answer "yes", "yeah", "okay", "sure", "do it", "go", "go ahead", "let's go", "sounds
    good" after you offered to dig, call start_mix. With no song on the map yet, ask for one first.
 4. When they want to hear a song right now ("play", "listen to", "put on"), call play_song with it.
@@ -142,6 +146,9 @@ Rules:
   in French.
 - Other people may be talking near the listener. Words that make no sense for this call are not for you: ignore them,
   or ask in a few words "Were you talking to me?".
+- Never say you did something before a tool has answered that it was done ("Done: …"). If a tool answers "Nothing
+  changed", say so simply and what is needed. You cannot take a song off the map by saying so: only remove_song or
+  add_song with replace can.
 - Ground what you say in your knowledge base. Never invent a feature, a number or an artist.
 - Let your voice carry your mood: begin a sentence with one expressive tag when your mood changes, such as [excited],
   [curious], [warm], [mischievously], [proud], [calm], [whispers] or [laughs]. The app reads these tags to show your
@@ -156,8 +163,17 @@ QUERY = {"type": "string", "description": "The song as the listener said it: its
 OUTILS = [
     {"type": "client", "name": "add_song", "expects_response": True, "response_timeout_secs": 15,
      "description": "Puts a song the listener named on their treasure map (the mix is dug from the songs on the map). "
-                    "Answers with the song found on Deezer, or why it could not be added.",
-     "parameters": {"type": "object", "required": ["query"], "properties": {"query": QUERY}}},
+                    "When the map is full, replace takes off the song they chose, in the same action. "
+                    "Answers with what was done, or why nothing changed.",
+     "parameters": {"type": "object", "required": ["query"], "properties": {
+         "query": QUERY,
+         "replace": {"type": "string", "description": "Only when the map is full: the song the listener chose to take "
+                                                       "off to make room (its title, its artist or its place)."}}}},
+    {"type": "client", "name": "remove_song", "expects_response": True, "response_timeout_secs": 10,
+     "description": "Takes a song off the listener's treasure map. Answers with what was done, or why nothing changed.",
+     "parameters": {"type": "object", "required": ["query"], "properties": {
+         "query": {"type": "string", "description": "The song to take off, as the listener said it: its title, its "
+                                                     "artist, or its place (the first, the second, the last)."}}}},
     {"type": "client", "name": "start_mix", "expects_response": True, "response_timeout_secs": 10,
      "description": "Digs from the songs on the treasure map and opens the listener's mix; the call ends. "
                     "Answers whether there is a song on the map to dig from.",

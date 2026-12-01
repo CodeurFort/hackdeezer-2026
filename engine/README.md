@@ -34,7 +34,7 @@ flowchart TB
 | [`keymotion/cache.py`](keymotion/cache.py) | ne mesurer qu'une fois | `lancer(titres)` demande les analyses sans les attendre : une analyse déjà demandée n'est pas refaite, et la demande la plus récente passe devant ; `squelettes(titres)` les attend |
 | [`keymotion/deezer.py`](keymotion/deezer.py) | parler à Deezer | `appel` (8 requêtes par seconde au plus, nouvel essai sur l'erreur de quota, réponses gardées 10 minutes en mémoire), `titre`, `proches`, `top`, `classement`, `telecharger`, `nom_simple` |
 | [`keymotion/serveur.py`](keymotion/serveur.py) | l'API pour l'appli | `candidats_emergents`, `choisir_artistes`, `dedoublonner`, `construire_base`, les routes |
-| [`tests/`](tests/) | 126 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le jeu de données (7), le compte Deezer (12, dont la playlist écrite par Maxence), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
+| [`tests/`](tests/) | 131 tests, sans audio : la logique (65, dont les pannes réseau et la voix), le compte Deezer (21, dont la playlist écrite par Maxence), la Spyglass (15), les veines des favoris (13), le jeu de données (7), Mo au téléphone (6), la file d'analyse et le partage des demandes (4) | `python -m unittest discover -s tests` |
 
 ## Les cinq couches du squelette
 
@@ -95,6 +95,8 @@ C'est le contrat avec le code de pondération de l'équipe.
 
 ## Les priorités de l'auditeur
 
+**Depuis le 28 novembre à 23 h 15 (Aurian), il n'y a plus d'écran : les poids viennent de ce que l'auditeur fait** (`app/mobile/src/lib/learning.ts` : réécoute depuis le début, écoute longue, like, ajout à sa playlist ; quitter un titre en moins de 10 s compte contre ; un quart du poids reste réparti également), et l'appli les envoie par le même contrat (`poids`, somme 1). L'onglet Stats les montre. L'écran de classement décrit ci-dessous a été retiré ; la règle du moteur, elle, n'a pas changé.
+
 L'idée et l'écran sont de Vadim. Dans l'appli, l'écran « What should the new songs share with yours? » laisse l'auditeur classer les couches en rangées, sans lui montrer l'algorithme. Plus une rangée est haute, plus elle compte ; deux couches de la même rangée comptent autant ; une couche hors du classement vaut 0. L'appli en tire les poids par la méthode des centroïdes de rang (Barron et Barrett, 1996), dans `app/mobile/src/lib/priorities.ts` :
 
 | Classement | Poids |
@@ -139,11 +141,12 @@ Un réglage qui ne laisserait pas 2 titres est relâché, et la réponse le dit 
 | `GET /artiste/<id>` | | `{"artiste": {id, name, picture_xl, picture_big, nb_fan}, "titres": [ses 5 titres les plus écoutés, avec extrait]}` : la page Verynext de la web app |
 | `GET /compte` | | `{"configure": bool, "connecte": bool}` : la Spyglass est-elle prête, l'auditeur connecté ? |
 | `GET /compte/connexion` | | redirige vers Deezer (PKCE, scope `all`) ; Deezer revient sur `GET /callback`, qui pose la session (un cookie) et renvoie vers `/spyglass` |
+| `GET /compte/connexion-appli`, puis `POST /compte/rappel-appli` | La même connexion depuis l'appli sur téléphone, par le Wi-Fi : le moteur donne une session et l'adresse de Deezer (JSON, sans cookie) ; l'appli montre la page de Deezer, attrape son retour vers le port 3000 sans le charger, et rend ici le code et l'état (`{"code", "etat"}`, session dans `X-Keymotion-Session`) |
 | `POST /longue-vue` | `{"langue": "en", "n_emergents": 5, "poids": {…}}` | `{"fouille": id}` : la Spyglass démarre en arrière-plan |
 | `POST /compte/playlist` | `{"titre": "…", "description": "…", "ids": [1 à 100 ids Deezer]}` | écrit la playlist dans le compte Deezer connecté (Maxence, testé sur le compte de l'équipe), titres dans l'ordre donné : `{"id", "lien"}`. Chaque appel crée une nouvelle playlist, **publique** ; 401 sans connexion |
 | `GET /longue-vue/<id>` | | où en est la fouille (`etape`, `fait`, `total`, `favoris_total`, `pochettes`), puis `resultat` (la playlist, `trio`, `favoris`) ou `erreur` ; seule la session qui l'a lancée la lit |
 
-La même demande à `POST /playlist`, en cours ou faite il y a moins de 10 minutes, n'est calculée qu'une fois. L'appli s'en sert : elle envoie la demande dès qu'on choisit un titre, et « Create my mix » retrouve ce calcul au lieu de le recommencer.
+La même demande à `POST /playlist`, en cours ou faite il y a moins de 10 minutes, n'est calculée qu'une fois. L'appli s'en sert : elle envoie la demande dès qu'on choisit un titre, et « Create my mix » retrouve ce calcul au lieu de le recommencer. Un mix revenu sans émergent ne se garde pas : la demande suivante recalcule, avec les analyses finies entre-temps. **Le mix n'attend les analyses des candidats que 8 s** (`PLAYLIST_BUDGET_S`, Eugene, 29 novembre ; `budget_s` le change, de 1 à 60) : au bout de ce temps, il continue avec celles qui sont prêtes, s'il y en a au moins le nombre d'émergents demandés plus 2.
 
 ```bash
 curl -X POST localhost:8787/playlist -d '{"seeds": [4273247042, 3757199932, 4358409682, 4382329891, 4049283551], "commande": "garde cette basse, plus lent"}'
@@ -190,7 +193,7 @@ L'appli appelle déjà le moteur (`recommend.ts`, variable `EXPO_PUBLIC_ENGINE_U
 ```bash
 cd engine
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m unittest discover -s tests          # 126 tests, sans audio
+.venv/bin/python -m unittest discover -s tests          # 131 tests, sans audio
 .venv/bin/python -m keymotion.mo --installer --env ../prive/ia.env   # une fois : la voix, le savoir, les outils et l'agent de Mo au téléphone
 .venv/bin/python -m keymotion.serveur --base 100        # une fois : la base de comparaison, 3 à 4 minutes
 .venv/bin/python -m keymotion.serveur                   # http://localhost:8787

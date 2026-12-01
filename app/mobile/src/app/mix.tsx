@@ -2,18 +2,21 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, FlatList, Platform, Pressable, StyleSheet, View, type FlatListProps } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Platform, Pressable, StyleSheet, View, type FlatListProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { Mascot } from '@/components/mascot';
 import { MoLoop, MoScene } from '@/components/mo';
+import { mixForDeezer, useSaveToDeezer } from '@/components/save-to-deezer';
 import { Status } from '@/components/status';
-import { Button, T } from '@/components/ui';
+import { Button, Fonts, T } from '@/components/ui';
 import { Gradients, Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { formatFans, type Track } from '@/lib/deezer';
 import { agentRecap, buildRecap } from '@/lib/recap';
+import { bassIsAReason } from '@/lib/emerging';
 import { recommendMix } from '@/lib/recommend';
 import { DISCOVERY_LINE, mixPages, sharedVein, showArtistGoal } from '@/lib/signals';
 import { MIN_PICKS, useStore } from '@/lib/store';
@@ -28,9 +31,18 @@ export default function Mix() {
   const { picks, playlist, setPlaylist, liked, plays, learned } = useStore();
 
   // Listening changes the next mix, not the one on screen.
-  const stale = picks.length >= MIN_PICKS && keyOf(picks) !== keyOf(playlist?.seeds);
+  const picksKey = keyOf(picks);
+  const stale = picks.length >= MIN_PICKS && picksKey !== keyOf(playlist?.seeds);
   const [tries, setTries] = useState(0);
-  const gen = useAsync(stale ? `mix:${keyOf(picks)}:${tries}` : null, async () => {
+  // A mix that came back without an emerging artist can be dug again with the same songs (Eugene, 29 November): neither
+  // the engine nor the app keeps such a mix, so the second dig finds the analyses finished in the meantime.
+  const [retryPicks, setRetryPicks] = useState<string | null>(null);
+  const retry = () => {
+    setRetryPicks(picksKey);
+    setTries((n) => n + 1);
+  };
+  const refreshing = retryPicks === picksKey && !playlist?.tracks.some((t) => t.emerging);
+  const gen = useAsync(stale || refreshing ? `mix:${picksKey}:${tries}` : null, async () => {
     const { tracks, pool, veine } = await recommendMix(picks, learned);
     if (tracks.length === 0) throw new Error('No similar artists found for these songs. Try other picks.');
     return { seeds: picks, tracks, pool, veine };
@@ -42,6 +54,9 @@ export default function Mix() {
   }, [generated]);
 
   const tracks = stale ? [] : (playlist?.tracks ?? []);
+  const exported = mixForDeezer(playlist?.seeds ?? [], tracks);
+  const deezer = useSaveToDeezer(tracks, exported.title, exported.description);
+  const [bar, setBar] = useState(Infinity);
   // The recap agent takes about 20 s, so start it once listening signals have settled.
   const recapKey = JSON.stringify(buildRecap(tracks, { liked, plays }, playlist?.veine));
   useEffect(() => {
@@ -54,7 +69,7 @@ export default function Mix() {
   return (
     <View style={styles.screen}>
       {tracks.length > 0 ? (
-        <Feed key={keyOf(tracks)} tracks={tracks} />
+        <Feed key={keyOf(tracks)} tracks={tracks} retry={retry} retrying={gen.loading} />
       ) : (
         <View style={styles.empty}>
           {gen.loading || generated ? (
@@ -79,18 +94,72 @@ export default function Mix() {
           )}
         </View>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Close mix"
-        style={[styles.back, { top: insets.top + Spacing.two }]}
-        onPress={() => router.back()}>
-        <Icon name="back" size={22} />
-      </Pressable>
+      {/* The mix's own actions, over the feed: close it, keep it in Deezer, change the songs it is dug from. */}
+      <View pointerEvents="box-none" style={[styles.bar, { top: insets.top + Spacing.two }]} onLayout={(e) => setBar(e.nativeEvent.layout.width)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close mix" style={styles.back} onPress={() => router.back()}>
+          <Icon name="back" size={22} />
+        </Pressable>
+        <View pointerEvents="box-none" style={styles.barEnd}>
+          {deezer.shown && <SaveMix {...deezer} />}
+          {/* The songs the mix is dug from: back on the treasure map to change them (× takes one off, the search adds one);
+              "Dig" there makes the new mix. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit the songs this mix is dug from"
+            style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+            onPress={() => router.push('/map')}>
+            <Icon name="edit" size={18} color="#FFFFFF" />
+            <T type="small" style={styles.chipText}>
+              {deezer.shown && bar < ROOM_FOR_BOTH ? 'Edit' : 'Edit songs'}
+            </T>
+          </Pressable>
+        </View>
+      </View>
     </View>
   );
 }
 
-function Feed({ tracks }: { tracks: Track[] }) {
+// Close (40 px), "Save to Deezer" (148) and "Edit songs" (118) take 322 px with their gaps (measured on the web build):
+// under 352 px of bar they would nearly touch, so on a 360 px phone (328 px of bar) "Edit songs" says "Edit", its pencil
+// beside it.
+const ROOM_FOR_BOTH = 352;
+
+/**
+ * The mix kept in the listener's Deezer account in one tap: Deezer's login first when they are not connected (Maxence's
+ * account), then the playlist is written once and the pill opens it (components/save-to-deezer.tsx).
+ */
+function SaveMix({ link, state, busy, save }: ReturnType<typeof useSaveToDeezer>) {
+  const label = link
+    ? 'Open in Deezer'
+    : state === 'connecting'
+      ? 'Connecting…'
+      : state === 'saving'
+        ? 'Saving…'
+        : state === 'error'
+          ? 'Try again'
+          : 'Save to Deezer';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={link ? 'Open this mix in Deezer' : state === 'error' ? 'Deezer did not take the playlist. Try again' : 'Save this mix to Deezer'}
+      accessibilityHint={link ? 'Opens the playlist on Deezer' : 'Writes this mix as a playlist in your Deezer account'}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={save}
+      style={({ pressed }) => [styles.chip, styles.save, state === 'error' && styles.chipError, pressed && styles.chipPressed]}>
+      {busy ? (
+        <ActivityIndicator size="small" color="#FFFFFF" style={styles.chipSpinner} />
+      ) : (
+        <Icon name={link ? 'playlistAdded' : 'playlistAdd'} size={18} color={link ? '#C995FF' : '#FFFFFF'} />
+      )}
+      <T type="small" style={styles.chipText} accessibilityLiveRegion="polite">
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+function Feed({ tracks, retry, retrying }: { tracks: Track[]; retry: () => void; retrying: boolean }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -198,9 +267,14 @@ function Feed({ tracks }: { tracks: Track[] }) {
                     <View style={[styles.content, styles.end, cardPadding]}>
                       <View style={styles.chapterArt}>
                         {onChapter && moSpeaking ? (
-                          <View style={styles.moTalk}>
-                            <MoLoop scene="talk" label="Mo, the mole, talking" />
-                          </View>
+                          // On a phone, the mole to dress, flat: no 3D loop in the middle of a scrolling feed.
+                          Platform.OS === 'web' ? (
+                            <View style={styles.moTalk}>
+                              <MoLoop scene="talk" label="Mo, the mole, talking" />
+                            </View>
+                          ) : (
+                            <Mascot pose="telescope" size={144} label="Mo, the mole, talking" />
+                          )
                         ) : (
                           <Icon name="sparkles" size={42} />
                         )}
@@ -227,11 +301,17 @@ function Feed({ tracks }: { tracks: Track[] }) {
                           <Image key={t.id} source={t.album.cover_medium} style={styles.tile} transition={200} />
                         ))}
                       </View>
-                      <T type="title" style={styles.white}>That&apos;s your mix</T>
+                      <T type="title" style={styles.white}>{emerging.length ? "That's your mix" : 'No discoveries yet'}</T>
                       <T style={[styles.center, styles.white, { opacity: 0.9 }]}>
-                        {emerging.length} emerging artists in this mix. Revisit your discoveries.
+                        {emerging.length
+                          ? `${emerging.length} emerging artists in this mix. Revisit your discoveries.`
+                          : 'Mo couldn’t find emerging artists this time. Try digging again with the same songs.'}
                       </T>
-                      <Button glass secondary label="Watch the recap" onPress={() => router.push('/recap')} style={{ alignSelf: 'stretch' }} />
+                      {emerging.length ? (
+                        <Button glass secondary label="Watch the recap" onPress={() => router.push('/recap')} style={{ alignSelf: 'stretch' }} />
+                      ) : (
+                        <Button glass secondary label={retrying ? 'Digging…' : 'Dig again'} onPress={retry} disabled={retrying} style={{ alignSelf: 'stretch' }} />
+                      )}
                     </View>
                   </View>
                 );
@@ -240,6 +320,8 @@ function Feed({ tracks }: { tracks: Track[] }) {
               const { artist } = track;
               const active = page.key === playingKey;
               const comparing = active && hearing;
+              const bassReason = bassIsAReason(track);
+              const showGoal = showArtistGoal(track.emerging, liked[track.id], !!supports[artist.id]);
               // On one of the listener's own songs: what it shares with the others, in the engine's words.
               const vein = (playlist?.veine ?? []).filter((v) => v.phrase && v.chez.includes(track.id)).slice(0, 2).map((v) => v.phrase[0].toUpperCase() + v.phrase.slice(1));
               const mine = playlist?.seeds.find((s) => s.id === track.viaId) ?? playlist?.seeds[0];
@@ -301,19 +383,23 @@ function Feed({ tracks }: { tracks: Track[] }) {
                         </T>
                       </View>
                     )}
-                    {track.emerging && (
+                    {track.emerging && (bassReason || comparing || showGoal) && (
                       <View pointerEvents="box-none" style={styles.actions}>
-                        <Button
-                          glass secondary
-                          label={comparing ? 'Stop' : 'Compare bass'}
-                          style={{ flex: 1 }}
-                          onPress={() => {
-                            if (comparing) togglePlay();
-                            else compareBass(track);
-                            setPausedKey(page.key);
-                          }}
-                        />
-                        {showArtistGoal(track.emerging, liked[track.id], !!supports[artist.id]) && (
+                        {/* Only when the bass is one of Mo's reasons for this track ("a bass line that moves like yours"): then
+                            hearing both bass lines shows it. Shown on every discovery, it was a button for nothing. */}
+                        {(bassReason || comparing) && (
+                          <Button
+                            glass secondary
+                            label={comparing ? 'Stop' : 'Compare bass'}
+                            style={{ flex: 1 }}
+                            onPress={() => {
+                              if (comparing) togglePlay();
+                              else compareBass(track);
+                              setPausedKey(page.key);
+                            }}
+                          />
+                        )}
+                        {showGoal && (
                           <Pressable
                             accessibilityRole="link"
                             style={styles.goalLink}
@@ -344,7 +430,7 @@ function Feed({ tracks }: { tracks: Track[] }) {
         style={[styles.pill, { bottom: insets.bottom + 12, backgroundColor: theme.backgroundSelected }]}
         onPress={() => router.push('/playlist')}>
         <Icon name="list" size={20} />
-        <T type="small" style={{ fontWeight: '700' }}>Your mix</T>
+        <T type="small" style={{ fontFamily: Fonts.strong }}>Your mix</T>
         <T type="small" color="textSecondary">{position}</T>
         <Icon name="up" size={18} color={theme.textSecondary} />
       </Pressable>
@@ -368,7 +454,17 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   empty: { flex: 1, justifyContent: 'center', paddingHorizontal: Spacing.four },
   digging: { alignItems: 'center', gap: Spacing.three },
-  back: { position: 'absolute', left: Spacing.three, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  bar: { position: 'absolute', left: Spacing.three, right: Spacing.three, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  barEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  chip: { height: 40, borderRadius: 20, paddingLeft: 12, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'transparent' },
+  chipPressed: { opacity: 0.7 },
+  // As wide as "Save to Deezer" (147 px measured), whatever it says: the pill does not jump while it connects and saves.
+  save: { minWidth: 148, justifyContent: 'center' },
+  // The pink of the app's flow gradient: the playlist was not written.
+  chipError: { borderColor: Gradients.flow[0] },
+  chipSpinner: { width: 18, height: 18 },
+  chipText: { color: '#FFFFFF', fontFamily: Fonts.strong },
   pill: { position: 'absolute', alignSelf: 'center', height: 48, borderRadius: 24, overflow: 'hidden', paddingHorizontal: Spacing.three, flexDirection: 'row', alignItems: 'center', gap: 10 },
   page: { overflow: 'hidden' },
   // On a computer the page is one column (640 px) with the cover and its words together; on a phone, the whole width.
@@ -376,7 +472,7 @@ const styles = StyleSheet.create({
   coverSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   playIcon: { position: 'absolute', width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  kicker: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  kicker: { fontSize: 10, fontFamily: Fonts.strong, letterSpacing: 0.5 },
   panel: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 12, gap: Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two },
   progress: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)' },

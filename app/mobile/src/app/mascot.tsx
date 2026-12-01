@@ -1,28 +1,27 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Mascot } from '@/components/mascot';
-import { T } from '@/components/ui';
+import { Fonts, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { ACCESSORIES, SKINS, type Accessory, type Pose, type Skin, type Slot } from '@/lib/mascot';
+import { ACCESSORIES, POSES, SKINS, type Accessory, type Skin, type Slot } from '@/lib/mascot';
 import { useStore } from '@/lib/store';
 
-const POSES: Pose[] = ['telescope', 'sorting', 'tunnel', 'map'];
 const SLOTS: { slot: Slot; label: string }[] = [
   { slot: 'head', label: 'Head' },
   { slot: 'face', label: 'Face' },
   { slot: 'neck', label: 'Neck' },
 ];
 
-/** Dress La Taupe: a skin, and one accessory per slot. Every pose can be previewed, which also checks the anchors. */
+/** Dress Mo: a coat, and one accessory per slot. Every pose can be previewed, which also checks the anchors. */
 export default function MascotSheet() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { mascot, setMascot } = useStore();
-  const [pose, setPose] = useState<Pose>('telescope');
+  // The pose is part of the look: it is the one Mo stands in on the home's banner.
+  const pose = mascot.pose ?? 'telescope';
 
   const chip = (key: string, label: string, selected: boolean, onPress: () => void, image?: number) => (
     <Pressable
@@ -40,14 +39,15 @@ export default function MascotSheet() {
   return (
     <ScrollView contentContainerStyle={{ paddingTop: Spacing.four, paddingBottom: insets.bottom + Spacing.four, gap: Spacing.three }}>
       <View style={styles.header}>
-        <T type="heading">Your mole</T>
-        <T type="small" color="textSecondary">La Taupe digs up the artists in your mix. Make it yours.</T>
+        <T type="heading">Dress Mo</T>
+        <T type="small" color="textSecondary">Mo digs up the artists in your mix. Dress him your way: he wears it everywhere in the app.</T>
       </View>
 
       <Mascot pose={pose} size={240} style={styles.preview} />
-      <View style={styles.row}>{POSES.map((p) => chip(p, p[0].toUpperCase() + p.slice(1), p === pose, () => setPose(p)))}</View>
+      <T type="small" color="textSecondary" style={styles.label}>POSE</T>
+      <View style={styles.row}>{POSES.map((p) => chip(p, p[0].toUpperCase() + p.slice(1), p === pose, () => setMascot({ ...mascot, pose: p })))}</View>
 
-      <T type="small" color="textSecondary" style={styles.label}>SKIN</T>
+      <T type="small" color="textSecondary" style={styles.label}>COAT</T>
       <View style={styles.row}>
         {(Object.keys(SKINS) as Skin[]).map((skin) =>
           chip(skin, SKINS[skin].name, skin === mascot.skin, () => setMascot({ ...mascot, skin }), SKINS[skin].poses[pose]),
@@ -78,7 +78,7 @@ export default function MascotSheet() {
 const styles = StyleSheet.create({
   header: { paddingHorizontal: Spacing.three, gap: Spacing.one },
   preview: { alignSelf: 'center' },
-  label: { paddingHorizontal: Spacing.three, fontWeight: '700', letterSpacing: 0.5 },
+  label: { paddingHorizontal: Spacing.three, fontFamily: Fonts.strong, letterSpacing: 0.5 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingHorizontal: Spacing.three },
   chip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: 12, minHeight: 44, borderRadius: 22, borderWidth: 2 },
   chipImage: { width: 28, height: 28 },
